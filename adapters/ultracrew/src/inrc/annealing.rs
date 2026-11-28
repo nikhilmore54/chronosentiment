@@ -84,7 +84,7 @@ impl SimulatedAnnealingEngine {
             ..Default::default()
         };
 
-        while start.elapsed().as_millis() < self.config.time_budget_ms as u128 {
+        while (telemetry.total_iterations & 63) != 0 || start.elapsed().as_millis() < self.config.time_budget_ms as u128 {
             telemetry.total_iterations += 1;
 
             if let Some((candidate_genome, delta)) = domain.propose_move(&current_genome, rng) {

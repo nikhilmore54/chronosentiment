@@ -1166,7 +1166,7 @@ impl InrcOptimizer {
             }
 
             // Pass 2: Pairwise Rotation Kempe Swaps
-            let mut map: HashMap<String, Vec<usize>> = HashMap::new();
+            let mut map: std::collections::BTreeMap<String, Vec<usize>> = std::collections::BTreeMap::new();
             for n in 0..num_nurses {
                 let contract_id = self.context.scenario.nurses[n].contract.clone();
                 map.entry(contract_id).or_default().push(n);
@@ -1408,10 +1408,14 @@ impl<'a> InrcAnnealingDomain<'a> {
             s.sort();
             skill_groups.entry(s).or_default().push(n);
         }
-        let eligible_groups: Vec<Vec<usize>> = skill_groups
+        let mut eligible_groups: Vec<Vec<usize>> = skill_groups
             .into_values()
             .filter(|g| g.len() >= 2)
             .collect();
+        for g in &mut eligible_groups {
+            g.sort();
+        }
+        eligible_groups.sort();
 
         let mut contract_skill_map: HashMap<(String, u8), Vec<usize>> = HashMap::new();
         for n in 0..num_nurses {
@@ -1419,10 +1423,14 @@ impl<'a> InrcAnnealingDomain<'a> {
             let mask = optimizer.context.nurse_skill_masks[n];
             contract_skill_map.entry((contract_id, mask)).or_default().push(n);
         }
-        let contract_skill_groups: Vec<Vec<usize>> = contract_skill_map
+        let mut contract_skill_groups: Vec<Vec<usize>> = contract_skill_map
             .into_values()
             .filter(|g| g.len() >= 2)
             .collect();
+        for g in &mut contract_skill_groups {
+            g.sort();
+        }
+        contract_skill_groups.sort();
 
         let days_map = [
             "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday",
@@ -1563,6 +1571,7 @@ impl<'a> AnnealingDomain<InrcGenome> for InrcAnnealingDomain<'a> {
                     return Some((cand, delta as f64));
                 }
             }
+            return None;
         } else if op_choice < 30 {
             // Operator 10: Dynamic RCSP Pricing on DAG (On-the-fly line of work without static caching)
             let n = if rng_core.gen_bool(0.75) {
@@ -1612,6 +1621,7 @@ impl<'a> AnnealingDomain<InrcGenome> for InrcAnnealingDomain<'a> {
                     }
                 }
             }
+            return None;
         } else if op_choice < 42 {
             // Operator 5: Targeted Weekend Kempe Harmonizer (Directly eliminates S6 incomplete weekends)
             let mut sat_only = Vec::new();
@@ -1658,6 +1668,7 @@ impl<'a> AnnealingDomain<InrcGenome> for InrcAnnealingDomain<'a> {
                     }
                 }
             }
+            return None;
         } else if op_choice < 54 {
             // Operator 6: Targeted Optimal Demand Staffing (Directly reduces S8 optimal coverage deficit)
             let d = rng_core.gen_range(0..num_days);
@@ -1676,13 +1687,72 @@ impl<'a> AnnealingDomain<InrcGenome> for InrcAnnealingDomain<'a> {
                             return false;
                         }
                         if d == 0 {
-                            !self.optimizer.context.inverted.history_forbidden[n][s_idx]
+                            if self.optimizer.context.inverted.history_forbidden[n][s_idx] {
+                                return false;
+                            }
                         } else {
                             match self.optimizer.get_assigned_shift(current, n, d - 1) {
-                                Some(prev_s) => !self.optimizer.context.inverted.forbidden_matrix[prev_s][s_idx],
-                                None => true,
+                                Some(prev_s) => {
+                                    if self.optimizer.context.inverted.forbidden_matrix[prev_s][s_idx] {
+                                        return false;
+                                    }
+                                }
+                                None => (),
                             }
                         }
+                        if d + 1 < num_days {
+                            match self.optimizer.get_assigned_shift(current, n, d + 1) {
+                                Some(next_s) => {
+                                    if self.optimizer.context.inverted.forbidden_matrix[s_idx][next_s] {
+                                        return false;
+                                    }
+                                }
+                                None => (),
+                            }
+                        }
+
+                        // Enforce primary clinical specialization
+                        if self.optimizer.context.inverted.nurse_primary_skill[n] != slot.skill {
+                            return false;
+                        }
+
+                        // Enforce capacity ceiling (do not exceed target maximum assignments)
+                        let mut cur_shifts = 0;
+                        for day in 0..num_days {
+                            if self.optimizer.get_assigned_shift(current, n, day).is_some() {
+                                cur_shifts += 1;
+                            }
+                        }
+                        let (_, max_a) = self.nurse_target_bands[n];
+                        if cur_shifts >= max_a {
+                            return false;
+                        }
+
+                        // Enforce streak coherence (avoid isolated 1-day stubs)
+                        let contract = self
+                            .optimizer
+                            .context
+                            .scenario
+                            .contracts
+                            .iter()
+                            .find(|c| c.id == self.optimizer.context.scenario.nurses[n].contract)
+                            .unwrap();
+                        let has_adjacent = (d > 0 && self.optimizer.get_assigned_shift(current, n, d - 1).is_some())
+                            || (d + 1 < num_days && self.optimizer.get_assigned_shift(current, n, d + 1).is_some());
+                        if !has_adjacent && contract.min_consecutive_working_days > 1 {
+                            return false;
+                        }
+
+                        // Weekend coherence: complete weekends must not be broken
+                        if contract.complete_weekends > 0 {
+                            if d == 5 && self.optimizer.get_assigned_shift(current, n, 6).is_none() {
+                                return false;
+                            } else if d == 6 && self.optimizer.get_assigned_shift(current, n, 5).is_none() {
+                                return false;
+                            }
+                        }
+
+                        true
                     })
                     .collect();
 
@@ -1704,6 +1774,7 @@ impl<'a> AnnealingDomain<InrcGenome> for InrcAnnealingDomain<'a> {
                     }
                 }
             }
+            return None;
         } else if op_choice < 66 {
             // Operator 7: Daily Min-Cost Flow Augmentation (Exact bipartite S8 <-> S1 co-optimization)
             let d = rng_core.gen_range(0..num_days);
@@ -1712,14 +1783,14 @@ impl<'a> AnnealingDomain<InrcGenome> for InrcAnnealingDomain<'a> {
             if gain > 0 {
                 return Some((cand, -gain as f64));
             }
+            return None;
         } else if op_choice < 76 {
             // Operator 8: Cluster Ruin-and-Recreate LNS (Multi-nurse escape from local minima)
             if let Some((cand, delta)) = self.ruin_recreate.step(self.optimizer, current, rng_core, &self.contract_clusters) {
                 return Some((cand, delta));
             }
-        }
-
-        if op_choice < 88 {
+            return None;
+        } else if op_choice < 84 {
             // Operator 1: 3-Day Contiguous Streak-Repair / Stub Ejection & Consolidation (S2/S4)
             let n = rng_core.gen_range(0..num_nurses);
             let mut stub_d = None;
@@ -1779,9 +1850,7 @@ impl<'a> AnnealingDomain<InrcGenome> for InrcAnnealingDomain<'a> {
                 }
             }
             return None;
-        }
-
-        if op_choice < 88 {
+        } else if op_choice < 92 {
             // Operator 2: Multi-Day Kempe-Chain Workload Transfer (S1)
             let mut over_nurses = Vec::new();
             let mut under_nurses = Vec::new();
@@ -1802,20 +1871,40 @@ impl<'a> AnnealingDomain<InrcGenome> for InrcAnnealingDomain<'a> {
             }
 
             let (u, v) = if !over_nurses.is_empty() && !under_nurses.is_empty() {
-                let u_idx = rng_core.gen_range(0..over_nurses.len());
-                let v_idx = rng_core.gen_range(0..under_nurses.len());
-                (over_nurses[u_idx], under_nurses[v_idx])
+                let u = over_nurses[rng_core.gen_range(0..over_nurses.len())];
+                let u_skill = &self.optimizer.context.inverted.nurse_primary_skill[u];
+                let matching: Vec<usize> = under_nurses
+                    .iter()
+                    .copied()
+                    .filter(|&cand_v| &self.optimizer.context.inverted.nurse_primary_skill[cand_v] == u_skill)
+                    .collect();
+                let v = if !matching.is_empty() {
+                    matching[rng_core.gen_range(0..matching.len())]
+                } else {
+                    under_nurses[rng_core.gen_range(0..under_nurses.len())]
+                };
+                (u, v)
             } else {
                 let i1 = rng_core.gen_range(0..num_nurses);
                 let mut i2 = rng_core.gen_range(0..num_nurses);
-                if i1 == i2 { i2 = (i1 + 1) % num_nurses; }
+                if i1 == i2 {
+                    i2 = (i1 + 1) % num_nurses;
+                }
                 (i1, i2)
             };
 
             if u != v {
                 let block_len = if rng_core.gen_bool(0.65) { 2 } else { 3 };
-                let max_start = if num_days >= block_len { num_days - block_len } else { 0 };
-                let start_d = if max_start > 0 { rng_core.gen_range(0..=max_start) } else { 0 };
+                let max_start = if num_days >= block_len {
+                    num_days - block_len
+                } else {
+                    0
+                };
+                let start_d = if max_start > 0 {
+                    rng_core.gen_range(0..=max_start)
+                } else {
+                    0
+                };
                 let days: Vec<usize> = (start_d..start_d + block_len).collect();
 
                 let mut u_works_all = true;
@@ -1825,8 +1914,14 @@ impl<'a> AnnealingDomain<InrcGenome> for InrcAnnealingDomain<'a> {
                 for &d in &days {
                     let s_u = self.optimizer.get_assigned_shift(current, u, d);
                     let s_v = self.optimizer.get_assigned_shift(current, v, d);
-                    if s_u.is_none() { u_works_all = false; break; }
-                    if s_v.is_some() { v_off_all = false; break; }
+                    if s_u.is_none() {
+                        u_works_all = false;
+                        break;
+                    }
+                    if s_v.is_some() {
+                        v_off_all = false;
+                        break;
+                    }
                     if let Some(s) = s_u {
                         if !self.nurse_can_work[v][d][s] {
                             v_can_work_all = false;
@@ -1864,9 +1959,7 @@ impl<'a> AnnealingDomain<InrcGenome> for InrcAnnealingDomain<'a> {
                 }
             }
             return None;
-        }
-
-        if op_choice < 94 {
+        } else if op_choice < 96 {
             // Operator 3: Single-nurse shift block reassignment (rebalance S8 optimal coverage & S1 assignment quotas)
             let n = rng_core.gen_range(0..num_nurses);
             let block_len = if rng_core.gen_bool(0.60) { 2 } else { 1 };
@@ -1924,9 +2017,8 @@ impl<'a> AnnealingDomain<InrcGenome> for InrcAnnealingDomain<'a> {
             let new_pen = self.optimizer.eval_nurse_soft_penalty(&cand, n);
             let delta = (new_pen - old_p_n) + (new_s8 - old_s8);
             return Some((cand, delta as f64));
-        }
-
-        // Operator 4: Intra-group or cross-skill day swap
+        } else {
+            // Operator 4: Intra-group or cross-skill day swap
         let is_cross_skill = rng_core.gen_bool(0.20) || self.eligible_groups.is_empty();
         let (n1, n2) = if !is_cross_skill && !self.eligible_groups.is_empty() {
             let group_idx = rng_core.gen_range(0..self.eligible_groups.len());
@@ -2022,6 +2114,7 @@ impl<'a> AnnealingDomain<InrcGenome> for InrcAnnealingDomain<'a> {
         let delta = (new_pen_1 + new_pen_2) - (old_p_1 + old_p_2) + (new_s8 - old_s8);
 
         Some((cand, delta as f64))
+        }
     }
 }
 

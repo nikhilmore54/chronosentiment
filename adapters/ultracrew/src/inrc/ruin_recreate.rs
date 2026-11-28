@@ -64,10 +64,11 @@ impl ClusterRuinRecreate {
         let (selected_nurses, days) = match destroy_mode {
             0 => {
                 // Destroy 1: Temporal Window Ruin on a contract cluster
-                let viable_clusters: Vec<&Vec<usize>> = clusters
+                let mut viable_clusters: Vec<&Vec<usize>> = clusters
                     .values()
                     .filter(|group| group.len() >= 4)
                     .collect();
+                viable_clusters.sort_by_key(|c| (c.len(), c.first().copied().unwrap_or(0)));
 
                 if viable_clusters.is_empty() {
                     return None;

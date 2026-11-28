@@ -1003,10 +1003,14 @@ impl ReasoningEngine for CoralysInrcVndEngine {
             let mask = optimizer.context.nurse_skill_masks[n];
             contract_skill_map.entry((contract_id, mask)).or_default().push(n);
         }
-        let contract_skill_groups: Vec<Vec<usize>> = contract_skill_map
+        let mut contract_skill_groups: Vec<Vec<usize>> = contract_skill_map
             .into_values()
             .filter(|g| g.len() >= 2)
             .collect();
+        for g in &mut contract_skill_groups {
+            g.sort();
+        }
+        contract_skill_groups.sort();
 
         // Pre-compute skill groups
         let mut skill_groups_map: HashMap<Vec<String>, Vec<usize>> = HashMap::new();
@@ -1015,10 +1019,14 @@ impl ReasoningEngine for CoralysInrcVndEngine {
             s.sort();
             skill_groups_map.entry(s).or_default().push(n);
         }
-        let eligible_groups: Vec<Vec<usize>> = skill_groups_map
+        let mut eligible_groups: Vec<Vec<usize>> = skill_groups_map
             .into_values()
             .filter(|g| g.len() >= 2)
             .collect();
+        for g in &mut eligible_groups {
+            g.sort();
+        }
+        eligible_groups.sort();
 
         // Nurse can work matrix [n][d][s]
         let days_map = [
