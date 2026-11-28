@@ -73,6 +73,10 @@ struct Cli {
     /// Run instances in parallel across available CPU cores
     #[arg(short = 'P', long)]
     parallel: bool,
+
+    /// Verbose output showing violation details
+    #[arg(short, long)]
+    verbose: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -134,6 +138,7 @@ fn run_single_instance(
     pop: usize,
     gen: usize,
     seed: u64,
+    verbose: bool,
 ) -> Result<InstanceBenchmarkTelemetry, String> {
     let scenario_dir = data_dir.join(entry.scenario);
     let scenario_path = scenario_dir.join(format!("Sc-{}.json", entry.scenario));
@@ -209,6 +214,11 @@ fn run_single_instance(
                 eval.metrics.get("preferences_penalty").unwrap_or(&0.0),
                 eval.metrics.get("optimal_coverage_penalty").unwrap_or(&0.0),
             );
+            if verbose {
+                for v in &eval.soft_constraint_violations {
+                    println!("       [{}] {}", v.constraint_id, v.description);
+                }
+            }
 
             // Extract next history for rolling horizon
             let genome = InrcGenome {
@@ -313,7 +323,7 @@ fn main() {
             .par_iter()
             .filter_map(|entry| {
                 println!(">> Starting instance: {} (N={}, W={})", entry.instance_code, entry.num_nurses, entry.num_weeks);
-                match run_single_instance(entry, &data_dir, args.pop, args.gen, args.seed) {
+                match run_single_instance(entry, &data_dir, args.pop, args.gen, args.seed, args.verbose) {
                     Ok(telemetry) => {
                         let status_str = if telemetry.is_feasible {
                             "FEASIBLE (0 HC)"
@@ -345,7 +355,7 @@ fn main() {
                 idx + 1, instances_to_run.len(), entry.instance_code, entry.num_nurses, entry.num_weeks);
             std::io::stdout().flush().unwrap();
 
-            match run_single_instance(entry, &data_dir, args.pop, args.gen, args.seed) {
+            match run_single_instance(entry, &data_dir, args.pop, args.gen, args.seed, args.verbose) {
                 Ok(telemetry) => {
                     let status_str = if telemetry.is_feasible {
                         "FEASIBLE (0 HC)"

@@ -86,6 +86,27 @@ impl DailyOptimalFlow {
                     continue; // Strict H4 cap: never exceed max total assignments
                 }
 
+                let target = &pacing.nurse_targets[n];
+                if week_assignments >= target.max_assignments {
+                    continue; // Pacing cap: never exceed weekly maximum assignments
+                }
+
+                let has_adjacent = (day > 0 && optimizer.get_assigned_shift(genome, n, day - 1).is_some())
+                    || (day + 1 < 7 && optimizer.get_assigned_shift(genome, n, day + 1).is_some())
+                    || (day == 0 && hist.map(|h| h.number_of_consecutive_working_days > 0).unwrap_or(false));
+                if !has_adjacent && contract.min_consecutive_working_days > 1 {
+                    continue; // Avoid creating isolated 1-day assignment that violates min working days
+                }
+
+                if contract.complete_weekends > 0 {
+                    if day == 6 && optimizer.get_assigned_shift(genome, n, 5).is_none() {
+                        continue; // Cannot assign Sunday without Saturday
+                    }
+                    if day == 5 && week_assignments + 2 > target.max_assignments {
+                        continue; // Cannot assign Saturday if no capacity for Sunday
+                    }
+                }
+
                 let old_p_n = optimizer.eval_nurse_soft_penalty(genome, n);
 
                 for s in 0..num_shifts {
