@@ -279,7 +279,11 @@ impl InvertedContext {
         for req in &week_data.shift_off_requests {
             if let Some(n_idx) = scenario.nurses.iter().position(|n| n.id == req.nurse) {
                 if let Some(d_idx) = days_map.iter().position(|&d| d == req.day) {
-                    if let Some(s_idx) = shift_types.iter().position(|s| s == &req.shift_type) {
+                    if req.shift_type == "Any" || req.shift_type.is_empty() {
+                        for s_idx in 0..num_shifts {
+                            nurse_requested_off[n_idx][d_idx][s_idx] = true;
+                        }
+                    } else if let Some(s_idx) = shift_types.iter().position(|s| s == &req.shift_type) {
                         nurse_requested_off[n_idx][d_idx][s_idx] = true;
                     }
                 }
@@ -494,7 +498,7 @@ impl InvertedContext {
                         }
 
                         if self.nurse_requested_off[n][d][slot.shift_idx] {
-                            score += 900; // S5 preference avoidance
+                            score += 60; // S5 preference avoidance (mild tie-breaker, avoids dominating streak/capacity constraints)
                         }
 
                         if self.nurse_complete_weekends[n] {
@@ -662,7 +666,7 @@ impl InvertedContext {
                         }
 
                         if self.nurse_requested_off[n][d][slot.shift_idx] {
-                            score += 900;
+                            score += 60; // S5 preference avoidance
                         }
 
                         (score, self.nurse_skills_count[n], shift_counts[n])

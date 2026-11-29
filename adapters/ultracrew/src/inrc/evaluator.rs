@@ -1879,6 +1879,23 @@ impl<'a> InrcAnnealingDomain<'a> {
                     }
                 }
 
+                if stub_d.is_none() {
+                    // Check for shift-type stubs (isolated single shift of type with min_consecutive > 1)
+                    for d in 0..num_days {
+                        if let Some(s) = self.optimizer.get_assigned_shift(current, n, d) {
+                            let min_c = self.optimizer.context.scenario.shift_types[s].min_consecutive;
+                            if min_c > 1 {
+                                let prev_same = d > 0 && self.optimizer.get_assigned_shift(current, n, d - 1) == Some(s);
+                                let next_same = d + 1 < num_days && self.optimizer.get_assigned_shift(current, n, d + 1) == Some(s);
+                                if !prev_same && !next_same {
+                                    stub_d = Some(d);
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+
                 if let Some(d) = stub_d {
                     let s_n = self.optimizer.get_assigned_shift(current, n, d);
                     let mut donor = None;
