@@ -263,6 +263,23 @@ Detail: addendum in `rp608_sci_adapter_rec_elr_sci_clean_observe_008_d5d8_2026_1
 
 ---
 
+## ELR-SCI-CLEAN-OBSERVE-009 — CLEAN-only provenance (2026-11-29 ~22:45 Asia/Calcutta)
+
+| Field | Value |
+| --- | --- |
+| Result | **DIAGNOSTIC** · `DO_NOT_ADVANCE` · twins frozen · D5.1 blocked |
+| Snapshot | SCI **1/127 −$297.85** · CLEAN **0/88 −$171.55** · +5/−$10.23 each · PATH **81/88** |
+| Shared +5 | Identical five plan_ids on both twins (Σ reported net **−$10.23**) |
+| CLEAN-only | **7/7** closed · Σ reported net **−$15.87** · opens 0 |
+| Key test | Stacked DI/regime reject while CLEAN OK? **2/7 yes** (same-plan `DI_SKEW`); **5/7** are `SUPPRESSED_OPEN_PLAN` concurrency |
+| Learning | CLEAN-only ≠ DI-only — split DI vs OPEN_PLAN before any DNA claim; nets = reported journal net only |
+| Next | Continue soak; keep taxonomies separate; no retune / remine / Gate5 |
+| Decision | **hold** |
+
+Detail: `rp608_sci_adapter_rec_elr_sci_clean_observe_009_2026_11_29.md` · store `sci-adapter-rec-elr-sci-clean-observe-009-2026-11-29.md`
+
+---
+
 ## Non-negotiables
 
 1. Coralys remains sealed intelligence foundation.  
@@ -274,4 +291,4 @@ Detail: addendum in `rp608_sci_adapter_rec_elr_sci_clean_observe_008_d5d8_2026_1
 
 ---
 
-*End — ELR · 2026-11-28 Asia/Calcutta.*
+*End — ELR · 2026-11-29 Asia/Calcutta.*
