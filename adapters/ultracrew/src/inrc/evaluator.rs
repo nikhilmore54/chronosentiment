@@ -4,6 +4,7 @@ use coralys_core::{EvaluationResult, Violation};
 use coralys_matching::{AssignmentSolver, BipartiteMatchingSolver};
 use coralys_moga::traits::FitnessEvaluator;
 use rand::rngs::StdRng;
+use std::cell::RefCell;
 use std::collections::HashMap;
 
 #[inline(always)]
@@ -1061,12 +1062,17 @@ impl InrcOptimizer {
         // Pre-SA Min-Cost Flow Augmentation (staff unmet optimal slots with qualified idle nurses)
         domain.optimal_flow.optimize_all_days(self, genome, &domain.pacing);
 
+        let budget = if time_budget_ms > 0 {
+            time_budget_ms
+        } else {
+            (self.context.num_nurses as u64 * 60).max(3000)
+        };
         let sa_config = AnnealingConfig {
             initial_temperature: 50.0,
             cooling_rate: 0.99998,
             min_temperature: 0.1,
             restart_temperature: 50.0,
-            time_budget_ms,
+            time_budget_ms: budget,
         };
         let sa_engine = SimulatedAnnealingEngine::new(sa_config);
 
@@ -1378,6 +1384,80 @@ impl InrcOptimizer {
     }
 }
 
+pub const NUM_ALNS_OPERATORS: usize = 10;
+pub const ALNS_WINDOW_SIZE: usize = 256;
+pub const MIN_OPERATOR_WEIGHT: u32 = 150;
+
+/// Adaptive Large Neighborhood Search (ALNS) sliding-window weight tracker.
+/// Dynamically re-weights the 10 domain move operators based on recent empirical success.
+#[derive(Clone, Debug)]
+pub struct AlnsState {
+    pub weights: [u32; NUM_ALNS_OPERATORS],
+    pub scores: [u32; NUM_ALNS_OPERATORS],
+    pub attempts: [u32; NUM_ALNS_OPERATORS],
+    pub window_iterations: usize,
+}
+
+impl Default for AlnsState {
+    fn default() -> Self {
+        Self {
+            weights: [1500, 1500, 1200, 1200, 1200, 1000, 800, 800, 400, 400],
+            scores: [0; NUM_ALNS_OPERATORS],
+            attempts: [0; NUM_ALNS_OPERATORS],
+            window_iterations: 0,
+        }
+    }
+}
+
+impl AlnsState {
+    pub fn select_operator(&mut self, rng_core: &mut dyn rand::RngCore) -> usize {
+        let total: u32 = self.weights.iter().sum();
+        let mut pick = if total > 0 { rng_core.next_u32() % total } else { 0 };
+        let mut chosen = 0;
+        for (i, &w) in self.weights.iter().enumerate() {
+            if pick < w {
+                chosen = i;
+                break;
+            }
+            pick -= w;
+        }
+        self.attempts[chosen] += 1;
+        self.window_iterations += 1;
+        chosen
+    }
+
+    pub fn record_result(&mut self, op: usize, res: &Option<(InrcGenome, f64)>) {
+        let reward = match res {
+            None => 0u32,
+            Some((_, delta)) => {
+                if *delta <= -100.0 {
+                    25
+                } else if *delta < 0.0 {
+                    12
+                } else if *delta == 0.0 {
+                    3
+                } else {
+                    1
+                }
+            }
+        };
+        self.scores[op] += reward;
+
+        if self.window_iterations >= ALNS_WINDOW_SIZE {
+            self.window_iterations = 0;
+            for i in 0..NUM_ALNS_OPERATORS {
+                let att = self.attempts[i].max(1);
+                let avg_score = (self.scores[i] as f64) / (att as f64);
+                let perf_weight = (avg_score * 400.0).round() as u32;
+                let smoothed = (self.weights[i] as f64 * 0.80 + perf_weight as f64 * 0.20).round() as u32;
+                self.weights[i] = smoothed.max(MIN_OPERATOR_WEIGHT);
+                self.scores[i] = 0;
+                self.attempts[i] = 0;
+            }
+        }
+    }
+}
+
 /// Passive domain adapter for Coralys Simulated Annealing Decision Engine.
 /// Provides state evaluation and candidate neighborhood move proposals.
 /// ALL decisions (acceptance gates, cooling schedules, budget termination)
@@ -1394,6 +1474,7 @@ pub struct InrcAnnealingDomain<'a> {
     pub contract_clusters: HashMap<String, Vec<usize>>,
     pub lookahead: super::lookahead::SundayLookahead,
     pub pricing_solver: super::pricing::NursePricingSolver,
+    pub alns_state: RefCell<AlnsState>,
 }
 
 impl<'a> InrcAnnealingDomain<'a> {
@@ -1510,6 +1591,608 @@ impl<'a> InrcAnnealingDomain<'a> {
             contract_clusters,
             lookahead,
             pricing_solver,
+            alns_state: RefCell::new(AlnsState::default()),
+        }
+    }
+
+    pub fn apply_operator(
+        &self,
+        op: usize,
+        current: &InrcGenome,
+        rng_core: &mut dyn rand::RngCore,
+    ) -> Option<(InrcGenome, f64)> {
+        use rand::Rng;
+        let num_nurses = self.optimizer.context.num_nurses;
+        let num_days = self.optimizer.context.num_days;
+        let num_shifts = self.optimizer.context.shift_types.len();
+
+        match op {
+            0 => {
+                // Operator 9: Pairwise Full-Week Rotation Kempe Swap (Zero Coverage Disruption)
+                if !self.contract_skill_groups.is_empty() {
+                    let grp_idx = rng_core.gen_range(0..self.contract_skill_groups.len());
+                    let grp = &self.contract_skill_groups[grp_idx];
+                    let i1 = rng_core.gen_range(0..grp.len());
+                    let mut i2 = rng_core.gen_range(0..grp.len());
+                    if i1 == i2 {
+                        i2 = (i1 + 1) % grp.len();
+                    }
+                    let (u, v) = (grp[i1], grp[i2]);
+
+                    let old_p_u = self.optimizer.eval_nurse_soft_penalty(current, u);
+                    let old_p_v = self.optimizer.eval_nurse_soft_penalty(current, v);
+
+                    let mut cand = current.clone();
+                    for d in 0..num_days {
+                        let s_u = self.optimizer.get_assigned_shift(current, u, d);
+                        let s_v = self.optimizer.get_assigned_shift(current, v, d);
+                        self.optimizer.set_assigned_shift(&mut cand, u, d, s_v);
+                        self.optimizer.set_assigned_shift(&mut cand, v, d, s_u);
+                    }
+
+                    if !self.optimizer.nurse_has_forbidden_succession(&cand, u)
+                        && !self.optimizer.nurse_has_forbidden_succession(&cand, v)
+                    {
+                        let new_p_u = self.optimizer.eval_nurse_soft_penalty(&cand, u);
+                        let new_p_v = self.optimizer.eval_nurse_soft_penalty(&cand, v);
+                        let delta = (new_p_u + new_p_v) - (old_p_u + old_p_v);
+                        return Some((cand, delta as f64));
+                    }
+                }
+                None
+            }
+            1 => {
+                // Operator 10: Dynamic RCSP Pricing on DAG (On-the-fly line of work without static caching)
+                let n = if rng_core.gen_bool(0.75) {
+                    let mut candidate_nurses = Vec::new();
+                    for u in 0..num_nurses {
+                        if self.optimizer.eval_nurse_soft_penalty(current, u) > 0 {
+                            candidate_nurses.push(u);
+                        }
+                    }
+                    if !candidate_nurses.is_empty() {
+                        candidate_nurses[rng_core.gen_range(0..candidate_nurses.len())]
+                    } else {
+                        rng_core.gen_range(0..num_nurses)
+                    }
+                } else {
+                    rng_core.gen_range(0..num_nurses)
+                };
+                let shadow_credits = self.pricing_solver.compute_shadow_credits(self.optimizer, current);
+                let (target_min, target_max) = self.nurse_target_bands[n];
+                let target = (target_min + target_max) / 2;
+
+                if let Some(cand_rot) = self.pricing_solver.solve_optimal_rotation(
+                    self.optimizer,
+                    n,
+                    &shadow_credits,
+                    target,
+                ) {
+                    let mut cand = current.clone();
+                    let mut changed_days = Vec::new();
+                    for d in 0..num_days {
+                        let cur_s = self.optimizer.get_assigned_shift(current, n, d);
+                        let rot_s = cand_rot[d];
+                        if cur_s != rot_s {
+                            changed_days.push(d);
+                            self.optimizer.set_assigned_shift(&mut cand, n, d, rot_s);
+                        }
+                    }
+
+                    if !changed_days.is_empty() && !self.optimizer.nurse_has_forbidden_succession(&cand, n) {
+                        let (is_feas, new_s8) = self.optimizer.eval_days_coverage(&cand, &changed_days);
+                        if is_feas {
+                            let (_, old_s8) = self.optimizer.eval_days_coverage(current, &changed_days);
+                            let old_p = self.optimizer.eval_nurse_soft_penalty(current, n);
+                            let new_p = self.optimizer.eval_nurse_soft_penalty(&cand, n);
+                            let delta = (new_p - old_p) + (new_s8 - old_s8);
+                            return Some((cand, delta as f64));
+                        }
+                    }
+                }
+                None
+            }
+            2 => {
+                // Operator 5: Targeted Weekend Kempe Harmonizer (Directly eliminates S6 incomplete weekends)
+                let mut sat_only = Vec::new();
+                let mut sun_only = Vec::new();
+
+                for n in 0..num_nurses {
+                    let sat = self.optimizer.get_assigned_shift(current, n, 5);
+                    let sun = self.optimizer.get_assigned_shift(current, n, 6);
+                    if sat.is_some() && sun.is_none() {
+                        sat_only.push((n, sat.unwrap()));
+                    } else if sat.is_none() && sun.is_some() {
+                        sun_only.push((n, sun.unwrap()));
+                    }
+                }
+
+                if !sat_only.is_empty() && !sun_only.is_empty() {
+                    let u_idx = rng_core.gen_range(0..sat_only.len());
+                    let v_idx = rng_core.gen_range(0..sun_only.len());
+                    let (u, s_sat) = sat_only[u_idx];
+                    let (v, s_sun) = sun_only[v_idx];
+
+                    let u_can_work_sun = self.nurse_can_work[u][6][s_sun];
+                    let u_succ_ok = !self.optimizer.context.inverted.forbidden_matrix[s_sat][s_sun];
+
+                    if u_can_work_sun && u_succ_ok {
+                        let mut cand = current.clone();
+                        let old_p_u = self.optimizer.eval_nurse_soft_penalty(current, u);
+                        let old_p_v = self.optimizer.eval_nurse_soft_penalty(current, v);
+
+                        self.optimizer.set_assigned_shift(&mut cand, v, 6, None);
+                        self.optimizer.set_assigned_shift(&mut cand, u, 6, Some(s_sun));
+
+                        if !self.optimizer.nurse_has_forbidden_succession(&cand, u)
+                            && !self.optimizer.nurse_has_forbidden_succession(&cand, v)
+                        {
+                            let (new_feas, new_s8) = self.optimizer.eval_days_coverage(&cand, &[6]);
+                            if new_feas {
+                                let (_, old_s8) = self.optimizer.eval_days_coverage(current, &[6]);
+                                let new_p_u = self.optimizer.eval_nurse_soft_penalty(&cand, u);
+                                let new_p_v = self.optimizer.eval_nurse_soft_penalty(&cand, v);
+                                let delta = (new_p_u + new_p_v) - (old_p_u + old_p_v) + (new_s8 - old_s8);
+                                return Some((cand, delta as f64));
+                            }
+                        }
+                    }
+                }
+                None
+            }
+            3 => {
+                // Operator 6: Targeted Optimal Demand Staffing (Directly reduces S8 optimal coverage deficit)
+                let d = rng_core.gen_range(0..num_days);
+                let opt_slots = &self.optimizer.context.inverted.opt_slots_by_day[d];
+                if !opt_slots.is_empty() {
+                    let sid = opt_slots[rng_core.gen_range(0..opt_slots.len())];
+                    let slot = &self.optimizer.context.inverted.slots[sid];
+                    let s_idx = slot.shift_idx;
+
+                    let candidates: Vec<usize> = slot
+                        .eligible_nurses
+                        .iter()
+                        .copied()
+                        .filter(|&n| {
+                            if self.optimizer.get_assigned_shift(current, n, d).is_some() {
+                                return false;
+                            }
+                            if d == 0 {
+                                if self.optimizer.context.inverted.history_forbidden[n][s_idx] {
+                                    return false;
+                                }
+                            } else {
+                                match self.optimizer.get_assigned_shift(current, n, d - 1) {
+                                    Some(prev_s) => {
+                                        if self.optimizer.context.inverted.forbidden_matrix[prev_s][s_idx] {
+                                            return false;
+                                        }
+                                    }
+                                    None => (),
+                                }
+                            }
+                            if d + 1 < num_days {
+                                match self.optimizer.get_assigned_shift(current, n, d + 1) {
+                                    Some(next_s) => {
+                                        if self.optimizer.context.inverted.forbidden_matrix[s_idx][next_s] {
+                                            return false;
+                                        }
+                                    }
+                                    None => (),
+                                }
+                            }
+
+                            // Enforce primary clinical specialization
+                            if self.optimizer.context.inverted.nurse_primary_skill[n] != slot.skill {
+                                return false;
+                            }
+
+                            // Enforce capacity ceiling (do not exceed target maximum assignments)
+                            let mut cur_shifts = 0;
+                            for day in 0..num_days {
+                                if self.optimizer.get_assigned_shift(current, n, day).is_some() {
+                                    cur_shifts += 1;
+                                }
+                            }
+                            let (_, max_a) = self.nurse_target_bands[n];
+                            if cur_shifts >= max_a {
+                                return false;
+                            }
+
+                            // Enforce streak coherence (avoid isolated 1-day stubs)
+                            let contract = self
+                                .optimizer
+                                .context
+                                .scenario
+                                .contracts
+                                .iter()
+                                .find(|c| c.id == self.optimizer.context.scenario.nurses[n].contract)
+                                .unwrap();
+                            let has_adjacent = (d > 0 && self.optimizer.get_assigned_shift(current, n, d - 1).is_some())
+                                || (d + 1 < num_days && self.optimizer.get_assigned_shift(current, n, d + 1).is_some());
+                            if !has_adjacent && contract.min_consecutive_working_days > 1 {
+                                return false;
+                            }
+
+                            // Weekend coherence: complete weekends must not be broken
+                            if contract.complete_weekends > 0 {
+                                if d == 5 && self.optimizer.get_assigned_shift(current, n, 6).is_none() {
+                                    return false;
+                                } else if d == 6 && self.optimizer.get_assigned_shift(current, n, 5).is_none() {
+                                    return false;
+                                }
+                            }
+
+                            true
+                        })
+                        .collect();
+
+                    if !candidates.is_empty() {
+                        let u = candidates[rng_core.gen_range(0..candidates.len())];
+                        let mut cand = current.clone();
+                        let (_, old_s8) = self.optimizer.eval_days_coverage(current, &[d]);
+                        let old_p_u = self.optimizer.eval_nurse_soft_penalty(current, u);
+
+                        self.optimizer.set_assigned_shift(&mut cand, u, d, Some(s_idx));
+
+                        if !self.optimizer.nurse_has_forbidden_succession(&cand, u) {
+                            let (new_feas, new_s8) = self.optimizer.eval_days_coverage(&cand, &[d]);
+                            if new_feas {
+                                let new_p_u = self.optimizer.eval_nurse_soft_penalty(&cand, u);
+                                let delta = (new_p_u - old_p_u) + (new_s8 - old_s8);
+                                return Some((cand, delta as f64));
+                            }
+                        }
+                    }
+                }
+                None
+            }
+            4 => {
+                // Operator 7: Daily Min-Cost Flow Augmentation (Exact bipartite S8 <-> S1 co-optimization)
+                let d = rng_core.gen_range(0..num_days);
+                let mut cand = current.clone();
+                let gain = self.optimal_flow.optimize_day(self.optimizer, &mut cand, d, &self.pacing);
+                if gain > 0 {
+                    return Some((cand, -gain as f64));
+                }
+                None
+            }
+            5 => {
+                // Operator 8: Cluster Ruin-and-Recreate LNS (Multi-nurse escape from local minima)
+                if let Some((cand, delta)) = self.ruin_recreate.step(self.optimizer, current, rng_core, &self.contract_clusters) {
+                    return Some((cand, delta));
+                }
+                None
+            }
+            6 => {
+                // Operator 1: 3-Day Contiguous Streak-Repair / Stub Ejection & Consolidation (S2/S4)
+                let n = rng_core.gen_range(0..num_nurses);
+                let mut stub_d = None;
+                for d in 0..num_days {
+                    if self.optimizer.get_assigned_shift(current, n, d).is_some() {
+                        let prev = d > 0 && self.optimizer.get_assigned_shift(current, n, d - 1).is_some();
+                        let next = d + 1 < num_days && self.optimizer.get_assigned_shift(current, n, d + 1).is_some();
+                        if !prev && !next {
+                            stub_d = Some(d);
+                            break;
+                        }
+                    }
+                }
+
+                if let Some(d) = stub_d {
+                    let s_n = self.optimizer.get_assigned_shift(current, n, d);
+                    let mut donor = None;
+                    for _ in 0..15 {
+                        let u = rng_core.gen_range(0..num_nurses);
+                        if u != n && self.optimizer.get_assigned_shift(current, u, d).is_none() {
+                            let u_adj_works = (d > 0 && self.optimizer.get_assigned_shift(current, u, d - 1).is_some())
+                                || (d + 1 < num_days && self.optimizer.get_assigned_shift(current, u, d + 1).is_some());
+                            if u_adj_works {
+                                if let Some(s) = s_n {
+                                    if self.nurse_can_work[u][d][s] {
+                                        donor = Some(u);
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if let Some(u) = donor {
+                        let mut cand = current.clone();
+                        let (_, old_s8) = self.optimizer.eval_days_coverage(current, &[d]);
+                        let old_p_n = self.optimizer.eval_nurse_soft_penalty(current, n);
+                        let old_p_u = self.optimizer.eval_nurse_soft_penalty(current, u);
+
+                        self.optimizer.set_assigned_shift(&mut cand, n, d, None);
+                        self.optimizer.set_assigned_shift(&mut cand, u, d, s_n);
+
+                        let valid = !self.optimizer.nurse_has_forbidden_succession(&cand, n)
+                            && !self.optimizer.nurse_has_forbidden_succession(&cand, u);
+                        let (new_feas, new_s8) = if valid {
+                            self.optimizer.eval_days_coverage(&cand, &[d])
+                        } else {
+                            (false, 0)
+                        };
+
+                        if new_feas {
+                            let new_p_n = self.optimizer.eval_nurse_soft_penalty(&cand, n);
+                            let new_p_u = self.optimizer.eval_nurse_soft_penalty(&cand, u);
+                            let delta = (new_p_n + new_p_u) - (old_p_n + old_p_u) + (new_s8 - old_s8);
+                            return Some((cand, delta as f64));
+                        }
+                    }
+                }
+                None
+            }
+            7 => {
+                // Operator 2: Multi-Day Kempe-Chain Workload Transfer (S1)
+                let mut over_nurses = Vec::new();
+                let mut under_nurses = Vec::new();
+
+                for n in 0..num_nurses {
+                    let mut count = 0;
+                    for d in 0..num_days {
+                        if self.optimizer.get_assigned_shift(current, n, d).is_some() {
+                            count += 1;
+                        }
+                    }
+                    let (min_a, max_a) = self.nurse_target_bands[n];
+                    if count > max_a {
+                        over_nurses.push(n);
+                    } else if count < min_a {
+                        under_nurses.push(n);
+                    }
+                }
+
+                let (u, v) = if !over_nurses.is_empty() && !under_nurses.is_empty() {
+                    let u = over_nurses[rng_core.gen_range(0..over_nurses.len())];
+                    let u_skill = &self.optimizer.context.inverted.nurse_primary_skill[u];
+                    let matching: Vec<usize> = under_nurses
+                        .iter()
+                        .copied()
+                        .filter(|&cand_v| &self.optimizer.context.inverted.nurse_primary_skill[cand_v] == u_skill)
+                        .collect();
+                    let v = if !matching.is_empty() {
+                        matching[rng_core.gen_range(0..matching.len())]
+                    } else {
+                        under_nurses[rng_core.gen_range(0..under_nurses.len())]
+                    };
+                    (u, v)
+                } else {
+                    let i1 = rng_core.gen_range(0..num_nurses);
+                    let mut i2 = rng_core.gen_range(0..num_nurses);
+                    if i1 == i2 {
+                        i2 = (i1 + 1) % num_nurses;
+                    }
+                    (i1, i2)
+                };
+
+                if u != v {
+                    let block_len = if rng_core.gen_bool(0.65) { 2 } else { 3 };
+                    let max_start = if num_days >= block_len {
+                        num_days - block_len
+                    } else {
+                        0
+                    };
+                    let start_d = if max_start > 0 {
+                        rng_core.gen_range(0..=max_start)
+                    } else {
+                        0
+                    };
+                    let days: Vec<usize> = (start_d..start_d + block_len).collect();
+
+                    let mut u_works_all = true;
+                    let mut v_off_all = true;
+                    let mut v_can_work_all = true;
+
+                    for &d in &days {
+                        let s_u = self.optimizer.get_assigned_shift(current, u, d);
+                        let s_v = self.optimizer.get_assigned_shift(current, v, d);
+                        if s_u.is_none() {
+                            u_works_all = false;
+                            break;
+                        }
+                        if s_v.is_some() {
+                            v_off_all = false;
+                            break;
+                        }
+                        if let Some(s) = s_u {
+                            if !self.nurse_can_work[v][d][s] {
+                                v_can_work_all = false;
+                                break;
+                            }
+                        }
+                    }
+
+                    if u_works_all && v_off_all && v_can_work_all {
+                        let mut cand = current.clone();
+                        let (_, old_s8) = self.optimizer.eval_days_coverage(current, &days);
+                        let old_p_u = self.optimizer.eval_nurse_soft_penalty(current, u);
+                        let old_p_v = self.optimizer.eval_nurse_soft_penalty(current, v);
+
+                        for &d in &days {
+                            let s = self.optimizer.get_assigned_shift(current, u, d);
+                            self.optimizer.set_assigned_shift(&mut cand, u, d, None);
+                            self.optimizer.set_assigned_shift(&mut cand, v, d, s);
+                        }
+
+                        let valid = !self.optimizer.nurse_has_forbidden_succession(&cand, u)
+                            && !self.optimizer.nurse_has_forbidden_succession(&cand, v);
+                        let (new_feas, new_s8) = if valid {
+                            self.optimizer.eval_days_coverage(&cand, &days)
+                        } else {
+                            (false, 0)
+                        };
+
+                        if new_feas {
+                            let new_p_u = self.optimizer.eval_nurse_soft_penalty(&cand, u);
+                            let new_p_v = self.optimizer.eval_nurse_soft_penalty(&cand, v);
+                            let delta = (new_p_u + new_p_v) - (old_p_u + old_p_v) + (new_s8 - old_s8);
+                            return Some((cand, delta as f64));
+                        }
+                    }
+                }
+                None
+            }
+            8 => {
+                // Operator 3: Single-nurse shift block reassignment (rebalance S8 optimal coverage & S1 assignment quotas)
+                let n = rng_core.gen_range(0..num_nurses);
+                let block_len = if rng_core.gen_bool(0.60) { 2 } else { 1 };
+                let start_d = if block_len > 1 {
+                    rng_core.gen_range(0..num_days - 1)
+                } else {
+                    rng_core.gen_range(0..num_days)
+                };
+                let days: Vec<usize> = (start_d..start_d + block_len).collect();
+
+                let new_shift = if rng_core.gen_bool(0.35) {
+                    None
+                } else {
+                    Some(rng_core.gen_range(0..num_shifts))
+                };
+
+                let mut can_work_all = true;
+                if let Some(s_idx) = new_shift {
+                    for &d in &days {
+                        if !self.nurse_can_work[n][d][s_idx] {
+                            can_work_all = false;
+                            break;
+                        }
+                    }
+                }
+                if !can_work_all {
+                    return None;
+                }
+
+                let mut old_shifts = Vec::with_capacity(days.len());
+                for &d in &days {
+                    old_shifts.push(self.optimizer.get_assigned_shift(current, n, d));
+                }
+                if old_shifts.iter().all(|&s| s == new_shift) {
+                    return None;
+                }
+
+                let mut cand = current.clone();
+                let (_, old_s8) = self.optimizer.eval_days_coverage(current, &days);
+                let old_p_n = self.optimizer.eval_nurse_soft_penalty(current, n);
+
+                for &d in &days {
+                    self.optimizer.set_assigned_shift(&mut cand, n, d, new_shift);
+                }
+
+                if self.optimizer.nurse_has_forbidden_succession(&cand, n) {
+                    return None;
+                }
+
+                let (new_feasible, new_s8) = self.optimizer.eval_days_coverage(&cand, &days);
+                if !new_feasible {
+                    return None;
+                }
+
+                let new_pen = self.optimizer.eval_nurse_soft_penalty(&cand, n);
+                let delta = (new_pen - old_p_n) + (new_s8 - old_s8);
+                Some((cand, delta as f64))
+            }
+            9 => {
+                // Operator 4: Intra-group or cross-skill day swap
+                let is_cross_skill = rng_core.gen_bool(0.20) || self.eligible_groups.is_empty();
+                let (n1, n2) = if !is_cross_skill && !self.eligible_groups.is_empty() {
+                    let group_idx = rng_core.gen_range(0..self.eligible_groups.len());
+                    let group = &self.eligible_groups[group_idx];
+                    let i1 = rng_core.gen_range(0..group.len());
+                    let mut i2 = rng_core.gen_range(0..group.len());
+                    if i1 == i2 {
+                        i2 = (i1 + 1) % group.len();
+                    }
+                    (group[i1], group[i2])
+                } else {
+                    let i1 = rng_core.gen_range(0..num_nurses);
+                    let mut i2 = rng_core.gen_range(0..num_nurses);
+                    if i1 == i2 {
+                        i2 = (i1 + 1) % num_nurses;
+                    }
+                    (i1, i2)
+                };
+
+                let move_type = rng_core.gen_range(0..4);
+                let days_to_swap: Vec<usize> = match move_type {
+                    0 => vec![rng_core.gen_range(0..num_days)],
+                    1 => vec![5, 6],
+                    2 => {
+                        let d = rng_core.gen_range(0..num_days - 1);
+                        vec![d, d + 1]
+                    }
+                    _ => {
+                        let d = rng_core.gen_range(0..num_days - 2);
+                        vec![d, d + 1, d + 2]
+                    }
+                };
+
+                // Fast HC2 qualification filter for cross-skill moves
+                if is_cross_skill {
+                    let mut qualified = true;
+                    for &d in &days_to_swap {
+                        let s1 = self.optimizer.get_assigned_shift(current, n1, d);
+                        let s2 = self.optimizer.get_assigned_shift(current, n2, d);
+                        if let Some(s1_idx) = s1 {
+                            if !self.nurse_can_work[n2][d][s1_idx] {
+                                qualified = false;
+                                break;
+                            }
+                        }
+                        if let Some(s2_idx) = s2 {
+                            if !self.nurse_can_work[n1][d][s2_idx] {
+                                qualified = false;
+                                break;
+                            }
+                        }
+                    }
+                    if !qualified {
+                        return None;
+                    }
+                }
+
+                let mut cand = current.clone();
+                let (_, old_s8) = if is_cross_skill {
+                    self.optimizer.eval_days_coverage(current, &days_to_swap)
+                } else {
+                    (true, 0)
+                };
+                let old_p_1 = self.optimizer.eval_nurse_soft_penalty(current, n1);
+                let old_p_2 = self.optimizer.eval_nurse_soft_penalty(current, n2);
+
+                for &d in &days_to_swap {
+                    let s1 = self.optimizer.get_assigned_shift(current, n1, d);
+                    let s2 = self.optimizer.get_assigned_shift(current, n2, d);
+                    self.optimizer.set_assigned_shift(&mut cand, n1, d, s2);
+                    self.optimizer.set_assigned_shift(&mut cand, n2, d, s1);
+                }
+
+                let valid_succession = !self.optimizer.nurse_has_forbidden_succession(&cand, n1)
+                    && !self.optimizer.nurse_has_forbidden_succession(&cand, n2);
+
+                if !valid_succession {
+                    return None;
+                }
+
+                let (new_feasible, new_s8) = if is_cross_skill {
+                    self.optimizer.eval_days_coverage(&cand, &days_to_swap)
+                } else {
+                    (true, 0)
+                };
+
+                if !new_feasible {
+                    return None;
+                }
+
+                let new_pen_1 = self.optimizer.eval_nurse_soft_penalty(&cand, n1);
+                let new_pen_2 = self.optimizer.eval_nurse_soft_penalty(&cand, n2);
+                let delta = (new_pen_1 + new_pen_2) - (old_p_1 + old_p_2) + (new_s8 - old_s8);
+
+                Some((cand, delta as f64))
+            }
+            _ => None,
         }
     }
 }
@@ -1532,589 +2215,10 @@ impl<'a> AnnealingDomain<InrcGenome> for InrcAnnealingDomain<'a> {
         current: &InrcGenome,
         rng_core: &mut dyn rand::RngCore,
     ) -> Option<(InrcGenome, f64)> {
-        use rand::Rng;
-        let num_nurses = self.optimizer.context.num_nurses;
-        let num_days = self.optimizer.context.num_days;
-        let num_shifts = self.optimizer.context.shift_types.len();
-
-        let op_choice = rng_core.gen_range(0..100);
-
-        if op_choice < 15 {
-            // Operator 9: Pairwise Full-Week Rotation Kempe Swap (Zero Coverage Disruption)
-            if !self.contract_skill_groups.is_empty() {
-                let grp_idx = rng_core.gen_range(0..self.contract_skill_groups.len());
-                let grp = &self.contract_skill_groups[grp_idx];
-                let i1 = rng_core.gen_range(0..grp.len());
-                let mut i2 = rng_core.gen_range(0..grp.len());
-                if i1 == i2 {
-                    i2 = (i1 + 1) % grp.len();
-                }
-                let (u, v) = (grp[i1], grp[i2]);
-
-                let old_p_u = self.optimizer.eval_nurse_soft_penalty(current, u);
-                let old_p_v = self.optimizer.eval_nurse_soft_penalty(current, v);
-
-                let mut cand = current.clone();
-                for d in 0..num_days {
-                    let s_u = self.optimizer.get_assigned_shift(current, u, d);
-                    let s_v = self.optimizer.get_assigned_shift(current, v, d);
-                    self.optimizer.set_assigned_shift(&mut cand, u, d, s_v);
-                    self.optimizer.set_assigned_shift(&mut cand, v, d, s_u);
-                }
-
-                if !self.optimizer.nurse_has_forbidden_succession(&cand, u)
-                    && !self.optimizer.nurse_has_forbidden_succession(&cand, v)
-                {
-                    let new_p_u = self.optimizer.eval_nurse_soft_penalty(&cand, u);
-                    let new_p_v = self.optimizer.eval_nurse_soft_penalty(&cand, v);
-                    let delta = (new_p_u + new_p_v) - (old_p_u + old_p_v);
-                    return Some((cand, delta as f64));
-                }
-            }
-            return None;
-        } else if op_choice < 30 {
-            // Operator 10: Dynamic RCSP Pricing on DAG (On-the-fly line of work without static caching)
-            let n = if rng_core.gen_bool(0.75) {
-                let mut candidate_nurses = Vec::new();
-                for u in 0..num_nurses {
-                    if self.optimizer.eval_nurse_soft_penalty(current, u) > 0 {
-                        candidate_nurses.push(u);
-                    }
-                }
-                if !candidate_nurses.is_empty() {
-                    candidate_nurses[rng_core.gen_range(0..candidate_nurses.len())]
-                } else {
-                    rng_core.gen_range(0..num_nurses)
-                }
-            } else {
-                rng_core.gen_range(0..num_nurses)
-            };
-            let shadow_credits = self.pricing_solver.compute_shadow_credits(self.optimizer, current);
-            let (target_min, target_max) = self.nurse_target_bands[n];
-            let target = (target_min + target_max) / 2;
-
-            if let Some(cand_rot) = self.pricing_solver.solve_optimal_rotation(
-                self.optimizer,
-                n,
-                &shadow_credits,
-                target,
-            ) {
-                let mut cand = current.clone();
-                let mut changed_days = Vec::new();
-                for d in 0..num_days {
-                    let cur_s = self.optimizer.get_assigned_shift(current, n, d);
-                    let rot_s = cand_rot[d];
-                    if cur_s != rot_s {
-                        changed_days.push(d);
-                        self.optimizer.set_assigned_shift(&mut cand, n, d, rot_s);
-                    }
-                }
-
-                if !changed_days.is_empty() && !self.optimizer.nurse_has_forbidden_succession(&cand, n) {
-                    let (is_feas, new_s8) = self.optimizer.eval_days_coverage(&cand, &changed_days);
-                    if is_feas {
-                        let (_, old_s8) = self.optimizer.eval_days_coverage(current, &changed_days);
-                        let old_p = self.optimizer.eval_nurse_soft_penalty(current, n);
-                        let new_p = self.optimizer.eval_nurse_soft_penalty(&cand, n);
-                        let delta = (new_p - old_p) + (new_s8 - old_s8);
-                        return Some((cand, delta as f64));
-                    }
-                }
-            }
-            return None;
-        } else if op_choice < 42 {
-            // Operator 5: Targeted Weekend Kempe Harmonizer (Directly eliminates S6 incomplete weekends)
-            let mut sat_only = Vec::new();
-            let mut sun_only = Vec::new();
-
-            for n in 0..num_nurses {
-                let sat = self.optimizer.get_assigned_shift(current, n, 5);
-                let sun = self.optimizer.get_assigned_shift(current, n, 6);
-                if sat.is_some() && sun.is_none() {
-                    sat_only.push((n, sat.unwrap()));
-                } else if sat.is_none() && sun.is_some() {
-                    sun_only.push((n, sun.unwrap()));
-                }
-            }
-
-            if !sat_only.is_empty() && !sun_only.is_empty() {
-                let u_idx = rng_core.gen_range(0..sat_only.len());
-                let v_idx = rng_core.gen_range(0..sun_only.len());
-                let (u, s_sat) = sat_only[u_idx];
-                let (v, s_sun) = sun_only[v_idx];
-
-                let u_can_work_sun = self.nurse_can_work[u][6][s_sun];
-                let u_succ_ok = !self.optimizer.context.inverted.forbidden_matrix[s_sat][s_sun];
-
-                if u_can_work_sun && u_succ_ok {
-                    let mut cand = current.clone();
-                    let old_p_u = self.optimizer.eval_nurse_soft_penalty(current, u);
-                    let old_p_v = self.optimizer.eval_nurse_soft_penalty(current, v);
-
-                    self.optimizer.set_assigned_shift(&mut cand, v, 6, None);
-                    self.optimizer.set_assigned_shift(&mut cand, u, 6, Some(s_sun));
-
-                    if !self.optimizer.nurse_has_forbidden_succession(&cand, u)
-                        && !self.optimizer.nurse_has_forbidden_succession(&cand, v)
-                    {
-                        let (new_feas, new_s8) = self.optimizer.eval_days_coverage(&cand, &[6]);
-                        if new_feas {
-                            let (_, old_s8) = self.optimizer.eval_days_coverage(current, &[6]);
-                            let new_p_u = self.optimizer.eval_nurse_soft_penalty(&cand, u);
-                            let new_p_v = self.optimizer.eval_nurse_soft_penalty(&cand, v);
-                            let delta = (new_p_u + new_p_v) - (old_p_u + old_p_v) + (new_s8 - old_s8);
-                            return Some((cand, delta as f64));
-                        }
-                    }
-                }
-            }
-            return None;
-        } else if op_choice < 54 {
-            // Operator 6: Targeted Optimal Demand Staffing (Directly reduces S8 optimal coverage deficit)
-            let d = rng_core.gen_range(0..num_days);
-            let opt_slots = &self.optimizer.context.inverted.opt_slots_by_day[d];
-            if !opt_slots.is_empty() {
-                let sid = opt_slots[rng_core.gen_range(0..opt_slots.len())];
-                let slot = &self.optimizer.context.inverted.slots[sid];
-                let s_idx = slot.shift_idx;
-
-                let candidates: Vec<usize> = slot
-                    .eligible_nurses
-                    .iter()
-                    .copied()
-                    .filter(|&n| {
-                        if self.optimizer.get_assigned_shift(current, n, d).is_some() {
-                            return false;
-                        }
-                        if d == 0 {
-                            if self.optimizer.context.inverted.history_forbidden[n][s_idx] {
-                                return false;
-                            }
-                        } else {
-                            match self.optimizer.get_assigned_shift(current, n, d - 1) {
-                                Some(prev_s) => {
-                                    if self.optimizer.context.inverted.forbidden_matrix[prev_s][s_idx] {
-                                        return false;
-                                    }
-                                }
-                                None => (),
-                            }
-                        }
-                        if d + 1 < num_days {
-                            match self.optimizer.get_assigned_shift(current, n, d + 1) {
-                                Some(next_s) => {
-                                    if self.optimizer.context.inverted.forbidden_matrix[s_idx][next_s] {
-                                        return false;
-                                    }
-                                }
-                                None => (),
-                            }
-                        }
-
-                        // Enforce primary clinical specialization
-                        if self.optimizer.context.inverted.nurse_primary_skill[n] != slot.skill {
-                            return false;
-                        }
-
-                        // Enforce capacity ceiling (do not exceed target maximum assignments)
-                        let mut cur_shifts = 0;
-                        for day in 0..num_days {
-                            if self.optimizer.get_assigned_shift(current, n, day).is_some() {
-                                cur_shifts += 1;
-                            }
-                        }
-                        let (_, max_a) = self.nurse_target_bands[n];
-                        if cur_shifts >= max_a {
-                            return false;
-                        }
-
-                        // Enforce streak coherence (avoid isolated 1-day stubs)
-                        let contract = self
-                            .optimizer
-                            .context
-                            .scenario
-                            .contracts
-                            .iter()
-                            .find(|c| c.id == self.optimizer.context.scenario.nurses[n].contract)
-                            .unwrap();
-                        let has_adjacent = (d > 0 && self.optimizer.get_assigned_shift(current, n, d - 1).is_some())
-                            || (d + 1 < num_days && self.optimizer.get_assigned_shift(current, n, d + 1).is_some());
-                        if !has_adjacent && contract.min_consecutive_working_days > 1 {
-                            return false;
-                        }
-
-                        // Weekend coherence: complete weekends must not be broken
-                        if contract.complete_weekends > 0 {
-                            if d == 5 && self.optimizer.get_assigned_shift(current, n, 6).is_none() {
-                                return false;
-                            } else if d == 6 && self.optimizer.get_assigned_shift(current, n, 5).is_none() {
-                                return false;
-                            }
-                        }
-
-                        true
-                    })
-                    .collect();
-
-                if !candidates.is_empty() {
-                    let u = candidates[rng_core.gen_range(0..candidates.len())];
-                    let mut cand = current.clone();
-                    let (_, old_s8) = self.optimizer.eval_days_coverage(current, &[d]);
-                    let old_p_u = self.optimizer.eval_nurse_soft_penalty(current, u);
-
-                    self.optimizer.set_assigned_shift(&mut cand, u, d, Some(s_idx));
-
-                    if !self.optimizer.nurse_has_forbidden_succession(&cand, u) {
-                        let (new_feas, new_s8) = self.optimizer.eval_days_coverage(&cand, &[d]);
-                        if new_feas {
-                            let new_p_u = self.optimizer.eval_nurse_soft_penalty(&cand, u);
-                            let delta = (new_p_u - old_p_u) + (new_s8 - old_s8);
-                            return Some((cand, delta as f64));
-                        }
-                    }
-                }
-            }
-            return None;
-        } else if op_choice < 66 {
-            // Operator 7: Daily Min-Cost Flow Augmentation (Exact bipartite S8 <-> S1 co-optimization)
-            let d = rng_core.gen_range(0..num_days);
-            let mut cand = current.clone();
-            let gain = self.optimal_flow.optimize_day(self.optimizer, &mut cand, d, &self.pacing);
-            if gain > 0 {
-                return Some((cand, -gain as f64));
-            }
-            return None;
-        } else if op_choice < 76 {
-            // Operator 8: Cluster Ruin-and-Recreate LNS (Multi-nurse escape from local minima)
-            if let Some((cand, delta)) = self.ruin_recreate.step(self.optimizer, current, rng_core, &self.contract_clusters) {
-                return Some((cand, delta));
-            }
-            return None;
-        } else if op_choice < 84 {
-            // Operator 1: 3-Day Contiguous Streak-Repair / Stub Ejection & Consolidation (S2/S4)
-            let n = rng_core.gen_range(0..num_nurses);
-            let mut stub_d = None;
-            for d in 0..num_days {
-                if self.optimizer.get_assigned_shift(current, n, d).is_some() {
-                    let prev = d > 0 && self.optimizer.get_assigned_shift(current, n, d - 1).is_some();
-                    let next = d + 1 < num_days && self.optimizer.get_assigned_shift(current, n, d + 1).is_some();
-                    if !prev && !next {
-                        stub_d = Some(d);
-                        break;
-                    }
-                }
-            }
-
-            if let Some(d) = stub_d {
-                let s_n = self.optimizer.get_assigned_shift(current, n, d);
-                let mut donor = None;
-                for _ in 0..15 {
-                    let u = rng_core.gen_range(0..num_nurses);
-                    if u != n && self.optimizer.get_assigned_shift(current, u, d).is_none() {
-                        let u_adj_works = (d > 0 && self.optimizer.get_assigned_shift(current, u, d - 1).is_some())
-                            || (d + 1 < num_days && self.optimizer.get_assigned_shift(current, u, d + 1).is_some());
-                        if u_adj_works {
-                            if let Some(s) = s_n {
-                                if self.nurse_can_work[u][d][s] {
-                                    donor = Some(u);
-                                    break;
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if let Some(u) = donor {
-                    let mut cand = current.clone();
-                    let (_, old_s8) = self.optimizer.eval_days_coverage(current, &[d]);
-                    let old_p_n = self.optimizer.eval_nurse_soft_penalty(current, n);
-                    let old_p_u = self.optimizer.eval_nurse_soft_penalty(current, u);
-
-                    self.optimizer.set_assigned_shift(&mut cand, n, d, None);
-                    self.optimizer.set_assigned_shift(&mut cand, u, d, s_n);
-
-                    let valid = !self.optimizer.nurse_has_forbidden_succession(&cand, n)
-                        && !self.optimizer.nurse_has_forbidden_succession(&cand, u);
-                    let (new_feas, new_s8) = if valid {
-                        self.optimizer.eval_days_coverage(&cand, &[d])
-                    } else {
-                        (false, 0)
-                    };
-
-                    if new_feas {
-                        let new_p_n = self.optimizer.eval_nurse_soft_penalty(&cand, n);
-                        let new_p_u = self.optimizer.eval_nurse_soft_penalty(&cand, u);
-                        let delta = (new_p_n + new_p_u) - (old_p_n + old_p_u) + (new_s8 - old_s8);
-                        return Some((cand, delta as f64));
-                    }
-                }
-            }
-            return None;
-        } else if op_choice < 92 {
-            // Operator 2: Multi-Day Kempe-Chain Workload Transfer (S1)
-            let mut over_nurses = Vec::new();
-            let mut under_nurses = Vec::new();
-
-            for n in 0..num_nurses {
-                let mut count = 0;
-                for d in 0..num_days {
-                    if self.optimizer.get_assigned_shift(current, n, d).is_some() {
-                        count += 1;
-                    }
-                }
-                let (min_a, max_a) = self.nurse_target_bands[n];
-                if count > max_a {
-                    over_nurses.push(n);
-                } else if count < min_a {
-                    under_nurses.push(n);
-                }
-            }
-
-            let (u, v) = if !over_nurses.is_empty() && !under_nurses.is_empty() {
-                let u = over_nurses[rng_core.gen_range(0..over_nurses.len())];
-                let u_skill = &self.optimizer.context.inverted.nurse_primary_skill[u];
-                let matching: Vec<usize> = under_nurses
-                    .iter()
-                    .copied()
-                    .filter(|&cand_v| &self.optimizer.context.inverted.nurse_primary_skill[cand_v] == u_skill)
-                    .collect();
-                let v = if !matching.is_empty() {
-                    matching[rng_core.gen_range(0..matching.len())]
-                } else {
-                    under_nurses[rng_core.gen_range(0..under_nurses.len())]
-                };
-                (u, v)
-            } else {
-                let i1 = rng_core.gen_range(0..num_nurses);
-                let mut i2 = rng_core.gen_range(0..num_nurses);
-                if i1 == i2 {
-                    i2 = (i1 + 1) % num_nurses;
-                }
-                (i1, i2)
-            };
-
-            if u != v {
-                let block_len = if rng_core.gen_bool(0.65) { 2 } else { 3 };
-                let max_start = if num_days >= block_len {
-                    num_days - block_len
-                } else {
-                    0
-                };
-                let start_d = if max_start > 0 {
-                    rng_core.gen_range(0..=max_start)
-                } else {
-                    0
-                };
-                let days: Vec<usize> = (start_d..start_d + block_len).collect();
-
-                let mut u_works_all = true;
-                let mut v_off_all = true;
-                let mut v_can_work_all = true;
-
-                for &d in &days {
-                    let s_u = self.optimizer.get_assigned_shift(current, u, d);
-                    let s_v = self.optimizer.get_assigned_shift(current, v, d);
-                    if s_u.is_none() {
-                        u_works_all = false;
-                        break;
-                    }
-                    if s_v.is_some() {
-                        v_off_all = false;
-                        break;
-                    }
-                    if let Some(s) = s_u {
-                        if !self.nurse_can_work[v][d][s] {
-                            v_can_work_all = false;
-                            break;
-                        }
-                    }
-                }
-
-                if u_works_all && v_off_all && v_can_work_all {
-                    let mut cand = current.clone();
-                    let (_, old_s8) = self.optimizer.eval_days_coverage(current, &days);
-                    let old_p_u = self.optimizer.eval_nurse_soft_penalty(current, u);
-                    let old_p_v = self.optimizer.eval_nurse_soft_penalty(current, v);
-
-                    for &d in &days {
-                        let s = self.optimizer.get_assigned_shift(current, u, d);
-                        self.optimizer.set_assigned_shift(&mut cand, u, d, None);
-                        self.optimizer.set_assigned_shift(&mut cand, v, d, s);
-                    }
-
-                    let valid = !self.optimizer.nurse_has_forbidden_succession(&cand, u)
-                        && !self.optimizer.nurse_has_forbidden_succession(&cand, v);
-                    let (new_feas, new_s8) = if valid {
-                        self.optimizer.eval_days_coverage(&cand, &days)
-                    } else {
-                        (false, 0)
-                    };
-
-                    if new_feas {
-                        let new_p_u = self.optimizer.eval_nurse_soft_penalty(&cand, u);
-                        let new_p_v = self.optimizer.eval_nurse_soft_penalty(&cand, v);
-                        let delta = (new_p_u + new_p_v) - (old_p_u + old_p_v) + (new_s8 - old_s8);
-                        return Some((cand, delta as f64));
-                    }
-                }
-            }
-            return None;
-        } else if op_choice < 96 {
-            // Operator 3: Single-nurse shift block reassignment (rebalance S8 optimal coverage & S1 assignment quotas)
-            let n = rng_core.gen_range(0..num_nurses);
-            let block_len = if rng_core.gen_bool(0.60) { 2 } else { 1 };
-            let start_d = if block_len > 1 {
-                rng_core.gen_range(0..num_days - 1)
-            } else {
-                rng_core.gen_range(0..num_days)
-            };
-            let days: Vec<usize> = (start_d..start_d + block_len).collect();
-
-            let new_shift = if rng_core.gen_bool(0.35) {
-                None
-            } else {
-                Some(rng_core.gen_range(0..num_shifts))
-            };
-
-            let mut can_work_all = true;
-            if let Some(s_idx) = new_shift {
-                for &d in &days {
-                    if !self.nurse_can_work[n][d][s_idx] {
-                        can_work_all = false;
-                        break;
-                    }
-                }
-            }
-            if !can_work_all {
-                return None;
-            }
-
-            let mut old_shifts = Vec::with_capacity(days.len());
-            for &d in &days {
-                old_shifts.push(self.optimizer.get_assigned_shift(current, n, d));
-            }
-            if old_shifts.iter().all(|&s| s == new_shift) {
-                return None;
-            }
-
-            let mut cand = current.clone();
-            let (_, old_s8) = self.optimizer.eval_days_coverage(current, &days);
-            let old_p_n = self.optimizer.eval_nurse_soft_penalty(current, n);
-
-            for &d in &days {
-                self.optimizer.set_assigned_shift(&mut cand, n, d, new_shift);
-            }
-
-            if self.optimizer.nurse_has_forbidden_succession(&cand, n) {
-                return None;
-            }
-
-            let (new_feasible, new_s8) = self.optimizer.eval_days_coverage(&cand, &days);
-            if !new_feasible {
-                return None;
-            }
-
-            let new_pen = self.optimizer.eval_nurse_soft_penalty(&cand, n);
-            let delta = (new_pen - old_p_n) + (new_s8 - old_s8);
-            return Some((cand, delta as f64));
-        } else {
-            // Operator 4: Intra-group or cross-skill day swap
-        let is_cross_skill = rng_core.gen_bool(0.20) || self.eligible_groups.is_empty();
-        let (n1, n2) = if !is_cross_skill && !self.eligible_groups.is_empty() {
-            let group_idx = rng_core.gen_range(0..self.eligible_groups.len());
-            let group = &self.eligible_groups[group_idx];
-            let i1 = rng_core.gen_range(0..group.len());
-            let mut i2 = rng_core.gen_range(0..group.len());
-            if i1 == i2 {
-                i2 = (i1 + 1) % group.len();
-            }
-            (group[i1], group[i2])
-        } else {
-            let i1 = rng_core.gen_range(0..num_nurses);
-            let mut i2 = rng_core.gen_range(0..num_nurses);
-            if i1 == i2 {
-                i2 = (i1 + 1) % num_nurses;
-            }
-            (i1, i2)
-        };
-
-        let move_type = rng_core.gen_range(0..4);
-        let days_to_swap: Vec<usize> = match move_type {
-            0 => vec![rng_core.gen_range(0..num_days)],
-            1 => vec![5, 6],
-            2 => {
-                let d = rng_core.gen_range(0..num_days - 1);
-                vec![d, d + 1]
-            }
-            _ => {
-                let d = rng_core.gen_range(0..num_days - 2);
-                vec![d, d + 1, d + 2]
-            }
-        };
-
-        // Fast HC2 qualification filter for cross-skill moves
-        if is_cross_skill {
-            let mut qualified = true;
-            for &d in &days_to_swap {
-                let s1 = self.optimizer.get_assigned_shift(current, n1, d);
-                let s2 = self.optimizer.get_assigned_shift(current, n2, d);
-                if let Some(s1_idx) = s1 {
-                    if !self.nurse_can_work[n2][d][s1_idx] {
-                        qualified = false;
-                        break;
-                    }
-                }
-                if let Some(s2_idx) = s2 {
-                    if !self.nurse_can_work[n1][d][s2_idx] {
-                        qualified = false;
-                        break;
-                    }
-                }
-            }
-            if !qualified {
-                return None;
-            }
-        }
-
-        let mut cand = current.clone();
-        let (_, old_s8) = if is_cross_skill {
-            self.optimizer.eval_days_coverage(current, &days_to_swap)
-        } else {
-            (true, 0)
-        };
-        let old_p_1 = self.optimizer.eval_nurse_soft_penalty(current, n1);
-        let old_p_2 = self.optimizer.eval_nurse_soft_penalty(current, n2);
-
-        for &d in &days_to_swap {
-            let s1 = self.optimizer.get_assigned_shift(current, n1, d);
-            let s2 = self.optimizer.get_assigned_shift(current, n2, d);
-            self.optimizer.set_assigned_shift(&mut cand, n1, d, s2);
-            self.optimizer.set_assigned_shift(&mut cand, n2, d, s1);
-        }
-
-        let valid_succession = !self.optimizer.nurse_has_forbidden_succession(&cand, n1)
-            && !self.optimizer.nurse_has_forbidden_succession(&cand, n2);
-
-        if !valid_succession {
-            return None;
-        }
-
-        let (new_feasible, new_s8) = if is_cross_skill {
-            self.optimizer.eval_days_coverage(&cand, &days_to_swap)
-        } else {
-            (true, 0)
-        };
-
-        if !new_feasible {
-            return None;
-        }
-
-        let new_pen_1 = self.optimizer.eval_nurse_soft_penalty(&cand, n1);
-        let new_pen_2 = self.optimizer.eval_nurse_soft_penalty(&cand, n2);
-        let delta = (new_pen_1 + new_pen_2) - (old_p_1 + old_p_2) + (new_s8 - old_s8);
-
-        Some((cand, delta as f64))
-        }
+        let op = self.alns_state.borrow_mut().select_operator(rng_core);
+        let res = self.apply_operator(op, current, rng_core);
+        self.alns_state.borrow_mut().record_result(op, &res);
+        res
     }
 }
 

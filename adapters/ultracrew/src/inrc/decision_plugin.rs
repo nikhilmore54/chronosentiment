@@ -1351,8 +1351,8 @@ impl ReasoningEngine for CoralysInrcVndEngine {
             }
         }
 
-        // High-velocity SA Memetic Polish across all 10 specialized operators
-        let sa_budget = (num_nurses as u64 * 40).max(2500);
+        // High-velocity SA Memetic Polish across all 10 specialized operators (scaled to 60ms/nurse/week)
+        let sa_budget = (num_nurses as u64 * 60).max(3000);
         let domain = InrcAnnealingDomain::new(&optimizer);
         let sa_config = AnnealingConfig {
             initial_temperature: 30.0,
