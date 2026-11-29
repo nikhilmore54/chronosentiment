@@ -148,7 +148,7 @@ impl DailyOptimalFlow {
                             if h.number_of_consecutive_days_off > 0 {
                                 0
                             } else {
-                                h.number_of_consecutive_assignments
+                                h.number_of_consecutive_working_days
                             }
                         })
                         .unwrap_or(0);

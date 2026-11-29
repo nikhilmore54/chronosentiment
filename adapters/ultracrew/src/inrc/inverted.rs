@@ -392,26 +392,28 @@ impl InvertedContext {
                     candidates = legal_candidates;
                 }
 
+                // CAPACITY CEILING HARDENING (Prioritize nurses under their weekly max_a first):
+                let under_max: Vec<usize> = candidates
+                    .iter()
+                    .copied()
+                    .filter(|&n| shift_counts[n] < self.nurse_target_bands[n].1)
+                    .collect();
+                let effective = if !under_max.is_empty() {
+                    &under_max
+                } else {
+                    &candidates
+                };
+
                 // PRIMARY SKILL SPECIALIZATION:
                 // Strongly prefer nurses who hold slot.skill as their primary qualification.
-                // Prevents specialized personnel (e.g. HeadNurse) from being squandered on general slots.
-                let primary_candidates: Vec<usize> = candidates
+                let primary_candidates: Vec<usize> = effective
                     .iter()
                     .copied()
                     .filter(|&n| self.nurse_primary_skill[n] == slot.skill)
                     .collect();
                 if !primary_candidates.is_empty() {
                     candidates = primary_candidates;
-                }
-
-                // CAPACITY CEILING HARDENING:
-                // Strongly filter candidates under their weekly max_a to prevent over-assignment penalties
-                let under_max: Vec<usize> = candidates
-                    .iter()
-                    .copied()
-                    .filter(|&n| shift_counts[n] < self.nurse_target_bands[n].1)
-                    .collect();
-                if !under_max.is_empty() {
+                } else if !under_max.is_empty() {
                     candidates = under_max;
                 }
 
@@ -425,97 +427,112 @@ impl InvertedContext {
                 }
 
                 if !candidates.is_empty() {
-                    candidates.sort_by_key(|&n| {
-                        let (min_a, max_a) = self.nurse_target_bands[n];
-                        let mut score = 0i32;
+                    let mut scored_candidates: Vec<((i32, usize, usize), usize)> = candidates
+                        .into_iter()
+                        .map(|n| {
+                            let (min_a, max_a) = self.nurse_target_bands[n];
+                            let mut score = 0i32;
 
-                        let remaining_days = self.num_days - d;
-                        let needed = min_a.saturating_sub(shift_counts[n]);
+                            let remaining_days = self.num_days - d;
+                            let needed = min_a.saturating_sub(shift_counts[n]);
 
-                        // Pacing Urgency: nurses who will violate S1 if not assigned immediately
-                        if needed > 0 {
-                            if remaining_days <= needed {
-                                score -= 3000;
-                            } else if remaining_days <= needed + 1 {
-                                score -= 1200;
-                            } else {
-                                score -= 400;
-                            }
-                        } else if shift_counts[n] >= max_a {
-                            score += 2500;
-                        }
-
-                        // Consecutive working days and days off streak scoring
-                        if current_work_streak[n] > 0 {
-                            let w = current_work_streak[n];
-                            if w < self.nurse_min_work_days[n] {
-                                score -= 1000;
-                            } else if w >= self.nurse_max_work_days[n] {
-                                score += 3000;
-                            } else if shift_counts[n] >= min_a {
-                                score += 300;
-                            } else {
-                                score -= 100;
-                            }
-                        } else if current_off_streak[n] > 0 {
-                            let o = current_off_streak[n];
-                            if o < self.nurse_min_off_days[n] {
-                                score += 1200;
-                            } else if o >= self.nurse_max_off_days[n] {
-                                score -= 1000;
-                            } else if shift_counts[n] < min_a {
-                                score -= 500;
-                            }
-                        }
-
-                        // Consecutive Shift-Type Streak Tracking (S4)
-                        if current_work_streak[n] > 0 {
-                            if let Some(prev_s) = current_shift_type[n] {
-                                let st = current_shift_streak[n];
-                                let min_st = self.shift_min_consecutive[prev_s];
-                                let max_st = self.shift_max_consecutive[prev_s];
-                                if slot.shift_idx == prev_s {
-                                    if st < min_st {
-                                        score -= 2500;
-                                    } else if st >= max_st {
-                                        score += 3500;
-                                    } else {
-                                        score -= 350;
-                                    }
+                            // Pacing Urgency: nurses who will violate S1 if not assigned immediately
+                            if needed > 0 {
+                                if remaining_days <= needed {
+                                    score -= 3000;
+                                } else if remaining_days <= needed + 1 {
+                                    score -= 1200;
                                 } else {
-                                    if st < min_st {
+                                    score -= 400;
+                                }
+                            } else if shift_counts[n] >= max_a {
+                                score += 2500;
+                            }
+
+                            // Consecutive working days and days off streak scoring
+                            if current_work_streak[n] > 0 {
+                                let w = current_work_streak[n];
+                                if w < self.nurse_min_work_days[n] {
+                                    score -= 1000;
+                                } else if w >= self.nurse_max_work_days[n] {
+                                    score += 3000;
+                                } else if shift_counts[n] >= min_a {
+                                    score += 300;
+                                } else {
+                                    score -= 100;
+                                }
+                            } else if current_off_streak[n] > 0 {
+                                let o = current_off_streak[n];
+                                if o < self.nurse_min_off_days[n] {
+                                    let remaining_off = self.nurse_min_off_days[n] - o;
+                                    if remaining_days > needed + remaining_off {
                                         score += 3500;
                                     } else {
-                                        score += 250;
+                                        score += 1200;
                                     }
+                                } else if o >= self.nurse_max_off_days[n] {
+                                    score -= 1000;
+                                } else if shift_counts[n] < min_a {
+                                    score -= 500;
                                 }
                             }
-                        } else {
-                            let min_st = self.shift_min_consecutive[slot.shift_idx];
-                            if remaining_days < min_st {
-                                score += (min_st - remaining_days) as i32 * 500;
+
+                            // Consecutive Shift-Type Streak Tracking (S4)
+                            if current_work_streak[n] > 0 {
+                                if let Some(prev_s) = current_shift_type[n] {
+                                    let st = current_shift_streak[n];
+                                    let min_st = self.shift_min_consecutive[prev_s];
+                                    let max_st = self.shift_max_consecutive[prev_s];
+                                    if slot.shift_idx == prev_s {
+                                        if st < min_st {
+                                            score -= 2500;
+                                        } else if st >= max_st {
+                                            score += 3500;
+                                        } else {
+                                            score -= 350;
+                                        }
+                                    } else {
+                                        if st < min_st {
+                                            score += 3500;
+                                        } else {
+                                            score += 250;
+                                        }
+                                    }
+                                }
+                            } else {
+                                let min_st = self.shift_min_consecutive[slot.shift_idx];
+                                if remaining_days < min_st {
+                                    score += (min_st - remaining_days) as i32 * 500;
+                                }
                             }
-                        }
 
-                        if self.nurse_requested_off[n][d][slot.shift_idx] {
-                            score += 60; // S5 preference avoidance (mild tie-breaker, avoids dominating streak/capacity constraints)
-                        }
-
-                        if self.nurse_complete_weekends[n] {
-                            if d == 5 && shift_counts[n] + 1 >= max_a {
-                                score += 1500;
+                            if self.nurse_requested_off[n][d][slot.shift_idx] {
+                                score += 60; // S5 preference avoidance (mild tie-breaker, avoids dominating streak/capacity constraints)
                             }
-                            if d == 6 && assigned_shift[n][5].is_none() {
-                                score += 2000;
+
+                            if self.nurse_complete_weekends[n] {
+                                if d == 5 && shift_counts[n] + 1 >= max_a {
+                                    score += 1500;
+                                }
+                                if d == 6 && assigned_shift[n][5].is_none() {
+                                    score += 2000;
+                                }
                             }
+
+                            ((score, self.nurse_skills_count[n], shift_counts[n]), n)
+                        })
+                        .collect();
+                    scored_candidates.sort_by_key(|&(key, _)| key);
+
+                    // Stochastic choice among candidates strictly tied for the best score
+                    let best_score = scored_candidates[0].0 .0;
+                    let mut pool_size = 1;
+                    if best_score > -1000 {
+                        while pool_size < scored_candidates.len().min(3) && scored_candidates[pool_size].0 .0 == best_score {
+                            pool_size += 1;
                         }
-
-                        (score, self.nurse_skills_count[n], shift_counts[n])
-                    });
-
-                    // Stochastic choice among top candidate pool
-                    let pool_size = candidates.len().min(3);
-                    let chosen = candidates[rng.gen_range(0..pool_size)];
+                    }
+                    let chosen = scored_candidates[rng.gen_range(0..pool_size)].1;
 
                     assigned_shift[chosen][d] = Some(slot.shift_idx);
                     shift_counts[chosen] += 1;
@@ -597,83 +614,99 @@ impl InvertedContext {
                 }
 
                 if !candidates.is_empty() {
-                    candidates.sort_by_key(|&n| {
-                        let (min_a, max_a) = self.nurse_target_bands[n];
-                        let mut score = 0i32;
+                    let mut scored_candidates: Vec<((i32, usize, usize), usize)> = candidates
+                        .into_iter()
+                        .map(|n| {
+                            let (min_a, max_a) = self.nurse_target_bands[n];
+                            let mut score = 0i32;
 
-                        let remaining_days = self.num_days - d;
-                        let needed = min_a.saturating_sub(shift_counts[n]);
-                        if needed > 0 {
-                            if remaining_days <= needed {
-                                score -= 3000;
-                            } else if remaining_days <= needed + 1 {
-                                score -= 1200;
-                            } else {
-                                score -= 400;
-                            }
-                        } else if shift_counts[n] >= max_a {
-                            score += 2500;
-                        }
-
-                        if current_work_streak[n] > 0 {
-                            let w = current_work_streak[n];
-                            if w < self.nurse_min_work_days[n] {
-                                score -= 1000;
-                            } else if w >= self.nurse_max_work_days[n] {
-                                score += 3000;
-                            } else if shift_counts[n] >= min_a {
-                                score += 300;
-                            } else {
-                                score -= 100;
-                            }
-                        } else if current_off_streak[n] > 0 {
-                            let o = current_off_streak[n];
-                            if o < self.nurse_min_off_days[n] {
-                                score += 1200;
-                            } else if o >= self.nurse_max_off_days[n] {
-                                score += 1000;
-                            } else if shift_counts[n] < min_a {
-                                score -= 500;
-                            }
-                        }
-
-                        if current_work_streak[n] > 0 {
-                            if let Some(prev_s) = current_shift_type[n] {
-                                let st = current_shift_streak[n];
-                                let min_st = self.shift_min_consecutive[prev_s];
-                                let max_st = self.shift_max_consecutive[prev_s];
-                                if slot.shift_idx == prev_s {
-                                    if st < min_st {
-                                        score -= 2500;
-                                    } else if st >= max_st {
-                                        score += 3500;
-                                    } else {
-                                        score -= 350;
-                                    }
+                            let remaining_days = self.num_days - d;
+                            let needed = min_a.saturating_sub(shift_counts[n]);
+                            if needed > 0 {
+                                if remaining_days <= needed {
+                                    score -= 3000;
+                                } else if remaining_days <= needed + 1 {
+                                    score -= 1200;
                                 } else {
-                                    if st < min_st {
+                                    score -= 400;
+                                }
+                            } else if shift_counts[n] >= max_a {
+                                score += 2500;
+                            }
+
+                            if current_work_streak[n] > 0 {
+                                let w = current_work_streak[n];
+                                if w < self.nurse_min_work_days[n] {
+                                    score -= 1000;
+                                } else if w >= self.nurse_max_work_days[n] {
+                                    score += 3000;
+                                } else if shift_counts[n] >= min_a {
+                                    score += 300;
+                                } else {
+                                    score -= 100;
+                                }
+                            } else if current_off_streak[n] > 0 {
+                                let o = current_off_streak[n];
+                                if o < self.nurse_min_off_days[n] {
+                                    let remaining_off = self.nurse_min_off_days[n] - o;
+                                    if remaining_days > needed + remaining_off {
                                         score += 3500;
                                     } else {
-                                        score += 250;
+                                        score += 1200;
                                     }
+                                } else if o >= self.nurse_max_off_days[n] {
+                                    score -= 1000;
+                                } else if shift_counts[n] < min_a {
+                                    score -= 500;
                                 }
                             }
-                        } else {
-                            let min_st = self.shift_min_consecutive[slot.shift_idx];
-                            if remaining_days < min_st {
-                                score += (min_st - remaining_days) as i32 * 500;
+
+                            if current_work_streak[n] > 0 {
+                                if let Some(prev_s) = current_shift_type[n] {
+                                    let st = current_shift_streak[n];
+                                    let min_st = self.shift_min_consecutive[prev_s];
+                                    let max_st = self.shift_max_consecutive[prev_s];
+                                    if slot.shift_idx == prev_s {
+                                        if st < min_st {
+                                            score -= 2500;
+                                        } else if st >= max_st {
+                                            score += 3500;
+                                        } else {
+                                            score -= 350;
+                                        }
+                                    } else {
+                                        if st < min_st {
+                                            score += 3500;
+                                        } else {
+                                            score += 250;
+                                        }
+                                    }
+                                }
+                            } else {
+                                let min_st = self.shift_min_consecutive[slot.shift_idx];
+                                if remaining_days < min_st {
+                                    score += (min_st - remaining_days) as i32 * 500;
+                                }
                             }
+
+                            if self.nurse_requested_off[n][d][slot.shift_idx] {
+                                score += 60; // S5 preference avoidance
+                            }
+
+                            ((score, self.nurse_skills_count[n], shift_counts[n]), n)
+                        })
+                        .collect();
+                    scored_candidates.sort_by_key(|&(key, _)| key);
+
+                    // Stochastic choice among candidates strictly tied for the best score
+                    let best_score = scored_candidates[0].0 .0;
+                    let mut pool_size = 1;
+                    if best_score > -1000 {
+                        while pool_size < scored_candidates.len().min(3) && scored_candidates[pool_size].0 .0 == best_score {
+                            pool_size += 1;
                         }
-
-                        if self.nurse_requested_off[n][d][slot.shift_idx] {
-                            score += 60; // S5 preference avoidance
-                        }
-
-                        (score, self.nurse_skills_count[n], shift_counts[n])
-                    });
-
-                    let pool_size = candidates.len().min(3);
-                    let chosen = candidates[rng.gen_range(0..pool_size)];
+                    }
+                    let chosen = scored_candidates[rng.gen_range(0..pool_size)].1;
                     assigned_shift[chosen][d] = Some(slot.shift_idx);
                     shift_counts[chosen] += 1;
                 }

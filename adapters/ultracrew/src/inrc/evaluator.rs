@@ -1065,7 +1065,7 @@ impl InrcOptimizer {
         let budget = if time_budget_ms > 0 {
             time_budget_ms
         } else {
-            (self.context.num_nurses as u64 * 60).max(3000)
+            (self.context.num_nurses as u64 * 80).max(4000)
         };
         let sa_config = AnnealingConfig {
             initial_temperature: 50.0,
@@ -1782,11 +1782,6 @@ impl<'a> InrcAnnealingDomain<'a> {
                                 }
                             }
 
-                            // Enforce primary clinical specialization
-                            if self.optimizer.context.inverted.nurse_primary_skill[n] != slot.skill {
-                                return false;
-                            }
-
                             // Enforce capacity ceiling (do not exceed target maximum assignments)
                             let mut cur_shifts = 0;
                             for day in 0..num_days {
@@ -1808,8 +1803,13 @@ impl<'a> InrcAnnealingDomain<'a> {
                                 .iter()
                                 .find(|c| c.id == self.optimizer.context.scenario.nurses[n].contract)
                                 .unwrap();
-                            let has_adjacent = (d > 0 && self.optimizer.get_assigned_shift(current, n, d - 1).is_some())
-                                || (d + 1 < num_days && self.optimizer.get_assigned_shift(current, n, d + 1).is_some());
+                            let has_prev = if d == 0 {
+                                self.optimizer.context.inverted.nurse_initial_work_streak[n] > 0
+                            } else {
+                                self.optimizer.get_assigned_shift(current, n, d - 1).is_some()
+                            };
+                            let has_next = d + 1 < num_days && self.optimizer.get_assigned_shift(current, n, d + 1).is_some();
+                            let has_adjacent = has_prev || has_next;
                             if !has_adjacent && contract.min_consecutive_working_days > 1 {
                                 return false;
                             }
@@ -2023,6 +2023,13 @@ impl<'a> InrcAnnealingDomain<'a> {
                     }
 
                     if u_works_all && v_off_all && v_can_work_all {
+                        let cur_v = (0..num_days)
+                            .filter(|&d| self.optimizer.get_assigned_shift(current, v, d).is_some())
+                            .count();
+                        if cur_v + block_len > self.nurse_target_bands[v].1 {
+                            return None;
+                        }
+
                         let mut cand = current.clone();
                         let (_, old_s8) = self.optimizer.eval_days_coverage(current, &days);
                         let old_p_u = self.optimizer.eval_nurse_soft_penalty(current, u);
@@ -2088,6 +2095,19 @@ impl<'a> InrcAnnealingDomain<'a> {
                 }
                 if old_shifts.iter().all(|&s| s == new_shift) {
                     return None;
+                }
+
+                if let Some(_s) = new_shift {
+                    let cur_shifts = (0..num_days)
+                        .filter(|&d| self.optimizer.get_assigned_shift(current, n, d).is_some())
+                        .count();
+                    let newly_added = days
+                        .iter()
+                        .filter(|&&d| self.optimizer.get_assigned_shift(current, n, d).is_none())
+                        .count();
+                    if cur_shifts + newly_added > self.nurse_target_bands[n].1 {
+                        return None;
+                    }
                 }
 
                 let mut cand = current.clone();

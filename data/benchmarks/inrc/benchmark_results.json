@@ -1,134 +1,202 @@
 [
   {
-    "instance_code": "n030w4_1_6-2-9-1",
-    "scenario": "n030w4",
+    "instance_code": "n030w8_1_2-7-0-9-3-6-0-6",
+    "scenario": "n030w8",
     "num_nurses": 30,
-    "num_weeks": 4,
+    "num_weeks": 8,
+    "history_idx": 1,
+    "week_indices": [
+      2,
+      7,
+      0,
+      9,
+      3,
+      6,
+      0,
+      6
+    ],
+    "best_known_lb": 2010,
+    "best_known_ub": 2010,
+    "schedule_nurse_iii": 2010,
+    "romer_mellouli_bks": 2010,
+    "legrain_et_al_bks": 2010,
+    "lit_source": "Ceschia et al. (2019, Annals of OR) / Römer & Mellouli / Legrain et al.",
+    "coralys_penalty": 2090,
+    "optimality_gap_pct": 3.9800995024875623,
+    "is_feasible": true,
+    "total_hard_violations": 0,
+    "hard_violations_by_type": {},
+    "weekly_breakdown": [
+      {
+        "week_idx": 0,
+        "week_data_idx": 2,
+        "hard_violations": 0,
+        "soft_penalty": 295,
+        "solve_time_ms": 4029.561542
+      },
+      {
+        "week_idx": 1,
+        "week_data_idx": 7,
+        "hard_violations": 0,
+        "soft_penalty": 425,
+        "solve_time_ms": 4013.460083
+      },
+      {
+        "week_idx": 2,
+        "week_data_idx": 0,
+        "hard_violations": 0,
+        "soft_penalty": 280,
+        "solve_time_ms": 4021.4183329999996
+      },
+      {
+        "week_idx": 3,
+        "week_data_idx": 9,
+        "hard_violations": 0,
+        "soft_penalty": 335,
+        "solve_time_ms": 4022.834167
+      },
+      {
+        "week_idx": 4,
+        "week_data_idx": 3,
+        "hard_violations": 0,
+        "soft_penalty": 125,
+        "solve_time_ms": 4029.274333
+      },
+      {
+        "week_idx": 5,
+        "week_data_idx": 6,
+        "hard_violations": 0,
+        "soft_penalty": 125,
+        "solve_time_ms": 4019.7206669999996
+      },
+      {
+        "week_idx": 6,
+        "week_data_idx": 0,
+        "hard_violations": 0,
+        "soft_penalty": 310,
+        "solve_time_ms": 4020.901709
+      },
+      {
+        "week_idx": 7,
+        "week_data_idx": 6,
+        "hard_violations": 0,
+        "soft_penalty": 195,
+        "solve_time_ms": 4018.048333
+      }
+    ],
+    "total_solve_time_ms": 32199.109416
+  },
+  {
+    "instance_code": "n030w8_1_6-7-5-3-5-6-2-9",
+    "scenario": "n030w8",
+    "num_nurses": 30,
+    "num_weeks": 8,
     "history_idx": 1,
     "week_indices": [
       6,
-      2,
-      9,
-      1
-    ],
-    "best_known_lb": 1670,
-    "best_known_ub": 1670,
-    "schedule_nurse_iii": 1670,
-    "romer_mellouli_bks": 1670,
-    "legrain_et_al_bks": 1670,
-    "lit_source": "Ceschia et al. (2019, Annals of OR) / Römer & Mellouli / Legrain et al.",
-    "coralys_penalty": 2000,
-    "optimality_gap_pct": 19.760479041916167,
-    "is_feasible": true,
-    "total_hard_violations": 0,
-    "hard_violations_by_type": {},
-    "weekly_breakdown": [
-      {
-        "week_idx": 0,
-        "week_data_idx": 6,
-        "hard_violations": 0,
-        "soft_penalty": 615,
-        "solve_time_ms": 3018.107458
-      },
-      {
-        "week_idx": 1,
-        "week_data_idx": 2,
-        "hard_violations": 0,
-        "soft_penalty": 335,
-        "solve_time_ms": 3014.527083
-      },
-      {
-        "week_idx": 2,
-        "week_data_idx": 9,
-        "hard_violations": 0,
-        "soft_penalty": 590,
-        "solve_time_ms": 3022.784583
-      },
-      {
-        "week_idx": 3,
-        "week_data_idx": 1,
-        "hard_violations": 0,
-        "soft_penalty": 460,
-        "solve_time_ms": 3021.1551659999996
-      }
-    ],
-    "total_solve_time_ms": 12095.347375
-  },
-  {
-    "instance_code": "n040w4_0_2-0-6-1",
-    "scenario": "n040w4",
-    "num_nurses": 40,
-    "num_weeks": 4,
-    "history_idx": 0,
-    "week_indices": [
-      2,
-      0,
+      7,
+      5,
+      3,
+      5,
       6,
-      1
+      2,
+      9
     ],
-    "best_known_lb": 1565,
-    "best_known_ub": 1565,
-    "schedule_nurse_iii": 1565,
-    "romer_mellouli_bks": 1565,
-    "legrain_et_al_bks": 1565,
+    "best_known_lb": 1720,
+    "best_known_ub": 1720,
+    "schedule_nurse_iii": 1720,
+    "romer_mellouli_bks": 1720,
+    "legrain_et_al_bks": 1720,
     "lit_source": "Ceschia et al. (2019, Annals of OR) / Römer & Mellouli / Legrain et al.",
     "coralys_penalty": 1715,
-    "optimality_gap_pct": 9.584664536741213,
+    "optimality_gap_pct": -0.29069767441860467,
     "is_feasible": true,
     "total_hard_violations": 0,
     "hard_violations_by_type": {},
     "weekly_breakdown": [
       {
         "week_idx": 0,
-        "week_data_idx": 2,
+        "week_data_idx": 6,
         "hard_violations": 0,
-        "soft_penalty": 555,
-        "solve_time_ms": 3037.003209
+        "soft_penalty": 140,
+        "solve_time_ms": 4029.204959
       },
       {
         "week_idx": 1,
-        "week_data_idx": 0,
+        "week_data_idx": 7,
         "hard_violations": 0,
-        "soft_penalty": 240,
-        "solve_time_ms": 3045.7815419999997
+        "soft_penalty": 335,
+        "solve_time_ms": 4025.155625
       },
       {
         "week_idx": 2,
-        "week_data_idx": 6,
+        "week_data_idx": 5,
         "hard_violations": 0,
-        "soft_penalty": 520,
-        "solve_time_ms": 3037.896458
+        "soft_penalty": 225,
+        "solve_time_ms": 4015.257834
       },
       {
         "week_idx": 3,
-        "week_data_idx": 1,
+        "week_data_idx": 3,
         "hard_violations": 0,
-        "soft_penalty": 400,
-        "solve_time_ms": 3034.563167
+        "soft_penalty": 115,
+        "solve_time_ms": 4038.7429170000005
+      },
+      {
+        "week_idx": 4,
+        "week_data_idx": 5,
+        "hard_violations": 0,
+        "soft_penalty": 240,
+        "solve_time_ms": 4025.9873329999996
+      },
+      {
+        "week_idx": 5,
+        "week_data_idx": 6,
+        "hard_violations": 0,
+        "soft_penalty": 140,
+        "solve_time_ms": 4026.404208
+      },
+      {
+        "week_idx": 6,
+        "week_data_idx": 2,
+        "hard_violations": 0,
+        "soft_penalty": 300,
+        "solve_time_ms": 4016.1441250000003
+      },
+      {
+        "week_idx": 7,
+        "week_data_idx": 9,
+        "hard_violations": 0,
+        "soft_penalty": 220,
+        "solve_time_ms": 4017.615792
       }
     ],
-    "total_solve_time_ms": 12164.950041999999
+    "total_solve_time_ms": 32214.2105
   },
   {
-    "instance_code": "n050w4_0_0-4-8-7",
-    "scenario": "n050w4",
-    "num_nurses": 50,
-    "num_weeks": 4,
+    "instance_code": "n040w8_0_0-6-8-9-2-6-6-4",
+    "scenario": "n040w8",
+    "num_nurses": 40,
+    "num_weeks": 8,
     "history_idx": 0,
     "week_indices": [
       0,
-      4,
+      6,
       8,
-      7
+      9,
+      2,
+      6,
+      6,
+      4
     ],
-    "best_known_lb": 1315,
-    "best_known_ub": 1315,
-    "schedule_nurse_iii": 1315,
-    "romer_mellouli_bks": 1315,
-    "legrain_et_al_bks": 1315,
+    "best_known_lb": 2340,
+    "best_known_ub": 2620,
+    "schedule_nurse_iii": 2510,
+    "romer_mellouli_bks": 2510,
+    "legrain_et_al_bks": 2620,
     "lit_source": "Ceschia et al. (2019, Annals of OR) / Römer & Mellouli / Legrain et al.",
-    "coralys_penalty": 1960,
-    "optimality_gap_pct": 49.049429657794676,
+    "coralys_penalty": 3435,
+    "optimality_gap_pct": 31.106870229007633,
     "is_feasible": true,
     "total_hard_violations": 0,
     "hard_violations_by_type": {},
@@ -137,44 +205,859 @@
         "week_idx": 0,
         "week_data_idx": 0,
         "hard_violations": 0,
-        "soft_penalty": 240,
-        "solve_time_ms": 3051.6125
+        "soft_penalty": 350,
+        "solve_time_ms": 4040.883833
       },
       {
         "week_idx": 1,
-        "week_data_idx": 4,
+        "week_data_idx": 6,
         "hard_violations": 0,
-        "soft_penalty": 530,
-        "solve_time_ms": 3043.197083
+        "soft_penalty": 445,
+        "solve_time_ms": 4029.87025
       },
       {
         "week_idx": 2,
         "week_data_idx": 8,
         "hard_violations": 0,
-        "soft_penalty": 700,
-        "solve_time_ms": 3054.616666
+        "soft_penalty": 335,
+        "solve_time_ms": 4030.463167
       },
       {
         "week_idx": 3,
-        "week_data_idx": 7,
+        "week_data_idx": 9,
         "hard_violations": 0,
-        "soft_penalty": 490,
-        "solve_time_ms": 3050.959833
+        "soft_penalty": 415,
+        "solve_time_ms": 4025.845041
+      },
+      {
+        "week_idx": 4,
+        "week_data_idx": 2,
+        "hard_violations": 0,
+        "soft_penalty": 450,
+        "solve_time_ms": 4027.9686249999995
+      },
+      {
+        "week_idx": 5,
+        "week_data_idx": 6,
+        "hard_violations": 0,
+        "soft_penalty": 570,
+        "solve_time_ms": 4023.323166
+      },
+      {
+        "week_idx": 6,
+        "week_data_idx": 6,
+        "hard_violations": 0,
+        "soft_penalty": 470,
+        "solve_time_ms": 4027.220042
+      },
+      {
+        "week_idx": 7,
+        "week_data_idx": 4,
+        "hard_violations": 0,
+        "soft_penalty": 400,
+        "solve_time_ms": 4016.5647499999995
       }
     ],
-    "total_solve_time_ms": 12213.517459
+    "total_solve_time_ms": 32246.507542000003
   },
   {
-    "instance_code": "n060w4_1_6-1-1-5",
-    "scenario": "n060w4",
-    "num_nurses": 60,
-    "num_weeks": 4,
+    "instance_code": "n040w8_2_5-0-4-8-7-1-7-2",
+    "scenario": "n040w8",
+    "num_nurses": 40,
+    "num_weeks": 8,
+    "history_idx": 2,
+    "week_indices": [
+      5,
+      0,
+      4,
+      8,
+      7,
+      1,
+      7,
+      2
+    ],
+    "best_known_lb": 2205,
+    "best_known_ub": 2420,
+    "schedule_nurse_iii": 2315,
+    "romer_mellouli_bks": 2315,
+    "legrain_et_al_bks": 2420,
+    "lit_source": "Ceschia et al. (2019, Annals of OR) / Römer & Mellouli / Legrain et al.",
+    "coralys_penalty": 2955,
+    "optimality_gap_pct": 22.107438016528928,
+    "is_feasible": true,
+    "total_hard_violations": 0,
+    "hard_violations_by_type": {},
+    "weekly_breakdown": [
+      {
+        "week_idx": 0,
+        "week_data_idx": 5,
+        "hard_violations": 0,
+        "soft_penalty": 400,
+        "solve_time_ms": 4075.9130419999997
+      },
+      {
+        "week_idx": 1,
+        "week_data_idx": 0,
+        "hard_violations": 0,
+        "soft_penalty": 280,
+        "solve_time_ms": 4040.7044580000006
+      },
+      {
+        "week_idx": 2,
+        "week_data_idx": 4,
+        "hard_violations": 0,
+        "soft_penalty": 330,
+        "solve_time_ms": 4028.041792
+      },
+      {
+        "week_idx": 3,
+        "week_data_idx": 8,
+        "hard_violations": 0,
+        "soft_penalty": 355,
+        "solve_time_ms": 4039.210833
+      },
+      {
+        "week_idx": 4,
+        "week_data_idx": 7,
+        "hard_violations": 0,
+        "soft_penalty": 385,
+        "solve_time_ms": 4020.612417
+      },
+      {
+        "week_idx": 5,
+        "week_data_idx": 1,
+        "hard_violations": 0,
+        "soft_penalty": 385,
+        "solve_time_ms": 4023.845208
+      },
+      {
+        "week_idx": 6,
+        "week_data_idx": 7,
+        "hard_violations": 0,
+        "soft_penalty": 520,
+        "solve_time_ms": 4032.735208
+      },
+      {
+        "week_idx": 7,
+        "week_data_idx": 2,
+        "hard_violations": 0,
+        "soft_penalty": 300,
+        "solve_time_ms": 4020.085667
+      }
+    ],
+    "total_solve_time_ms": 32299.465958
+  },
+  {
+    "instance_code": "n050w8_1_1-7-8-5-7-4-1-8",
+    "scenario": "n050w8",
+    "num_nurses": 50,
+    "num_weeks": 8,
     "history_idx": 1,
     "week_indices": [
+      1,
+      7,
+      8,
+      5,
+      7,
+      4,
+      1,
+      8
+    ],
+    "best_known_lb": 4625,
+    "best_known_ub": 4900,
+    "schedule_nurse_iii": 4810,
+    "romer_mellouli_bks": 4810,
+    "legrain_et_al_bks": 4900,
+    "lit_source": "Ceschia et al. (2019, Annals of OR) / Römer & Mellouli / Legrain et al.",
+    "coralys_penalty": 6095,
+    "optimality_gap_pct": 24.387755102040817,
+    "is_feasible": true,
+    "total_hard_violations": 0,
+    "hard_violations_by_type": {},
+    "weekly_breakdown": [
+      {
+        "week_idx": 0,
+        "week_data_idx": 1,
+        "hard_violations": 0,
+        "soft_penalty": 660,
+        "solve_time_ms": 4032.720125
+      },
+      {
+        "week_idx": 1,
+        "week_data_idx": 7,
+        "hard_violations": 0,
+        "soft_penalty": 960,
+        "solve_time_ms": 4054.9258330000002
+      },
+      {
+        "week_idx": 2,
+        "week_data_idx": 8,
+        "hard_violations": 0,
+        "soft_penalty": 710,
+        "solve_time_ms": 4078.947792
+      },
+      {
+        "week_idx": 3,
+        "week_data_idx": 5,
+        "hard_violations": 0,
+        "soft_penalty": 860,
+        "solve_time_ms": 4043.633791
+      },
+      {
+        "week_idx": 4,
+        "week_data_idx": 7,
+        "hard_violations": 0,
+        "soft_penalty": 940,
+        "solve_time_ms": 4037.4084159999998
+      },
+      {
+        "week_idx": 5,
+        "week_data_idx": 4,
+        "hard_violations": 0,
+        "soft_penalty": 735,
+        "solve_time_ms": 4038.769084
+      },
+      {
+        "week_idx": 6,
+        "week_data_idx": 1,
+        "hard_violations": 0,
+        "soft_penalty": 625,
+        "solve_time_ms": 4058.8952090000002
+      },
+      {
+        "week_idx": 7,
+        "week_data_idx": 8,
+        "hard_violations": 0,
+        "soft_penalty": 605,
+        "solve_time_ms": 4041.538041
+      }
+    ],
+    "total_solve_time_ms": 32425.727375000002
+  },
+  {
+    "instance_code": "n050w8_1_9-7-5-3-8-8-3-1",
+    "scenario": "n050w8",
+    "num_nurses": 50,
+    "num_weeks": 8,
+    "history_idx": 1,
+    "week_indices": [
+      9,
+      7,
+      5,
+      3,
+      8,
+      8,
+      3,
+      1
+    ],
+    "best_known_lb": 4765,
+    "best_known_ub": 4765,
+    "schedule_nurse_iii": 4765,
+    "romer_mellouli_bks": 4765,
+    "legrain_et_al_bks": 4765,
+    "lit_source": "Ceschia et al. (2019, Annals of OR) / Römer & Mellouli / Legrain et al.",
+    "coralys_penalty": 6080,
+    "optimality_gap_pct": 27.597061909758658,
+    "is_feasible": true,
+    "total_hard_violations": 0,
+    "hard_violations_by_type": {},
+    "weekly_breakdown": [
+      {
+        "week_idx": 0,
+        "week_data_idx": 9,
+        "hard_violations": 0,
+        "soft_penalty": 760,
+        "solve_time_ms": 4085.6129159999996
+      },
+      {
+        "week_idx": 1,
+        "week_data_idx": 7,
+        "hard_violations": 0,
+        "soft_penalty": 830,
+        "solve_time_ms": 4045.189708
+      },
+      {
+        "week_idx": 2,
+        "week_data_idx": 5,
+        "hard_violations": 0,
+        "soft_penalty": 765,
+        "solve_time_ms": 4070.479791
+      },
+      {
+        "week_idx": 3,
+        "week_data_idx": 3,
+        "hard_violations": 0,
+        "soft_penalty": 795,
+        "solve_time_ms": 4086.490875
+      },
+      {
+        "week_idx": 4,
+        "week_data_idx": 8,
+        "hard_violations": 0,
+        "soft_penalty": 785,
+        "solve_time_ms": 4050.471875
+      },
+      {
+        "week_idx": 5,
+        "week_data_idx": 8,
+        "hard_violations": 0,
+        "soft_penalty": 725,
+        "solve_time_ms": 4041.725875
+      },
+      {
+        "week_idx": 6,
+        "week_data_idx": 3,
+        "hard_violations": 0,
+        "soft_penalty": 845,
+        "solve_time_ms": 4059.2092500000003
+      },
+      {
+        "week_idx": 7,
+        "week_data_idx": 1,
+        "hard_violations": 0,
+        "soft_penalty": 575,
+        "solve_time_ms": 4033.982292
+      }
+    ],
+    "total_solve_time_ms": 32499.521625
+  },
+  {
+    "instance_code": "n060w8_0_6-2-9-9-0-8-1-3",
+    "scenario": "n060w8",
+    "num_nurses": 60,
+    "num_weeks": 8,
+    "history_idx": 0,
+    "week_indices": [
       6,
+      2,
+      9,
+      9,
+      0,
+      8,
       1,
+      3
+    ],
+    "best_known_lb": 2125,
+    "best_known_ub": 2145,
+    "schedule_nurse_iii": 2135,
+    "romer_mellouli_bks": 2135,
+    "legrain_et_al_bks": 2145,
+    "lit_source": "Ceschia et al. (2019, Annals of OR) / Römer & Mellouli / Legrain et al.",
+    "coralys_penalty": 4440,
+    "optimality_gap_pct": 106.993006993007,
+    "is_feasible": true,
+    "total_hard_violations": 0,
+    "hard_violations_by_type": {},
+    "weekly_breakdown": [
+      {
+        "week_idx": 0,
+        "week_data_idx": 6,
+        "hard_violations": 0,
+        "soft_penalty": 365,
+        "solve_time_ms": 4882.4139589999995
+      },
+      {
+        "week_idx": 1,
+        "week_data_idx": 2,
+        "hard_violations": 0,
+        "soft_penalty": 610,
+        "solve_time_ms": 4932.249459000001
+      },
+      {
+        "week_idx": 2,
+        "week_data_idx": 9,
+        "hard_violations": 0,
+        "soft_penalty": 805,
+        "solve_time_ms": 4907.311375
+      },
+      {
+        "week_idx": 3,
+        "week_data_idx": 9,
+        "hard_violations": 0,
+        "soft_penalty": 540,
+        "solve_time_ms": 4952.518999999999
+      },
+      {
+        "week_idx": 4,
+        "week_data_idx": 0,
+        "hard_violations": 0,
+        "soft_penalty": 455,
+        "solve_time_ms": 4877.741459
+      },
+      {
+        "week_idx": 5,
+        "week_data_idx": 8,
+        "hard_violations": 0,
+        "soft_penalty": 580,
+        "solve_time_ms": 4898.443125
+      },
+      {
+        "week_idx": 6,
+        "week_data_idx": 1,
+        "hard_violations": 0,
+        "soft_penalty": 540,
+        "solve_time_ms": 4859.991125
+      },
+      {
+        "week_idx": 7,
+        "week_data_idx": 3,
+        "hard_violations": 0,
+        "soft_penalty": 545,
+        "solve_time_ms": 4847.386167
+      }
+    ],
+    "total_solve_time_ms": 39195.912459
+  },
+  {
+    "instance_code": "n060w8_2_1-0-3-4-0-3-9-1",
+    "scenario": "n060w8",
+    "num_nurses": 60,
+    "num_weeks": 8,
+    "history_idx": 2,
+    "week_indices": [
       1,
+      0,
+      3,
+      4,
+      0,
+      3,
+      9,
+      1
+    ],
+    "best_known_lb": 2415,
+    "best_known_ub": 2430,
+    "schedule_nurse_iii": 2420,
+    "romer_mellouli_bks": 2420,
+    "legrain_et_al_bks": 2430,
+    "lit_source": "Ceschia et al. (2019, Annals of OR) / Römer & Mellouli / Legrain et al.",
+    "coralys_penalty": 4135,
+    "optimality_gap_pct": 70.16460905349794,
+    "is_feasible": true,
+    "total_hard_violations": 0,
+    "hard_violations_by_type": {},
+    "weekly_breakdown": [
+      {
+        "week_idx": 0,
+        "week_data_idx": 1,
+        "hard_violations": 0,
+        "soft_penalty": 625,
+        "solve_time_ms": 4856.23525
+      },
+      {
+        "week_idx": 1,
+        "week_data_idx": 0,
+        "hard_violations": 0,
+        "soft_penalty": 400,
+        "solve_time_ms": 4892.657375
+      },
+      {
+        "week_idx": 2,
+        "week_data_idx": 3,
+        "hard_violations": 0,
+        "soft_penalty": 545,
+        "solve_time_ms": 4951.261375
+      },
+      {
+        "week_idx": 3,
+        "week_data_idx": 4,
+        "hard_violations": 0,
+        "soft_penalty": 610,
+        "solve_time_ms": 4992.602792
+      },
+      {
+        "week_idx": 4,
+        "week_data_idx": 0,
+        "hard_violations": 0,
+        "soft_penalty": 500,
+        "solve_time_ms": 4874.141833000001
+      },
+      {
+        "week_idx": 5,
+        "week_data_idx": 3,
+        "hard_violations": 0,
+        "soft_penalty": 530,
+        "solve_time_ms": 4903.868459
+      },
+      {
+        "week_idx": 6,
+        "week_data_idx": 9,
+        "hard_violations": 0,
+        "soft_penalty": 470,
+        "solve_time_ms": 4880.3970420000005
+      },
+      {
+        "week_idx": 7,
+        "week_data_idx": 1,
+        "hard_violations": 0,
+        "soft_penalty": 455,
+        "solve_time_ms": 4849.7125
+      }
+    ],
+    "total_solve_time_ms": 39225.872
+  },
+  {
+    "instance_code": "n080w8_1_4-4-9-9-3-6-0-5",
+    "scenario": "n080w8",
+    "num_nurses": 80,
+    "num_weeks": 8,
+    "history_idx": 1,
+    "week_indices": [
+      4,
+      4,
+      9,
+      9,
+      3,
+      6,
+      0,
       5
+    ],
+    "best_known_lb": 3955,
+    "best_known_ub": 4030,
+    "schedule_nurse_iii": 3970,
+    "romer_mellouli_bks": 3970,
+    "legrain_et_al_bks": 4030,
+    "lit_source": "Ceschia et al. (2019, Annals of OR) / Römer & Mellouli / Legrain et al.",
+    "coralys_penalty": 4385,
+    "optimality_gap_pct": 8.808933002481389,
+    "is_feasible": true,
+    "total_hard_violations": 0,
+    "hard_violations_by_type": {},
+    "weekly_breakdown": [
+      {
+        "week_idx": 0,
+        "week_data_idx": 4,
+        "hard_violations": 0,
+        "soft_penalty": 530,
+        "solve_time_ms": 6518.816416
+      },
+      {
+        "week_idx": 1,
+        "week_data_idx": 4,
+        "hard_violations": 0,
+        "soft_penalty": 625,
+        "solve_time_ms": 6466.838583000001
+      },
+      {
+        "week_idx": 2,
+        "week_data_idx": 9,
+        "hard_violations": 0,
+        "soft_penalty": 710,
+        "solve_time_ms": 6531.084209000001
+      },
+      {
+        "week_idx": 3,
+        "week_data_idx": 9,
+        "hard_violations": 0,
+        "soft_penalty": 700,
+        "solve_time_ms": 6553.323084
+      },
+      {
+        "week_idx": 4,
+        "week_data_idx": 3,
+        "hard_violations": 0,
+        "soft_penalty": 435,
+        "solve_time_ms": 6604.630667
+      },
+      {
+        "week_idx": 5,
+        "week_data_idx": 6,
+        "hard_violations": 0,
+        "soft_penalty": 530,
+        "solve_time_ms": 6479.3505
+      },
+      {
+        "week_idx": 6,
+        "week_data_idx": 0,
+        "hard_violations": 0,
+        "soft_penalty": 485,
+        "solve_time_ms": 6451.769167
+      },
+      {
+        "week_idx": 7,
+        "week_data_idx": 5,
+        "hard_violations": 0,
+        "soft_penalty": 370,
+        "solve_time_ms": 6447.819292
+      }
+    ],
+    "total_solve_time_ms": 52083.152125
+  },
+  {
+    "instance_code": "n080w8_2_0-4-0-9-1-9-6-2",
+    "scenario": "n080w8",
+    "num_nurses": 80,
+    "num_weeks": 8,
+    "history_idx": 2,
+    "week_indices": [
+      0,
+      4,
+      0,
+      9,
+      1,
+      9,
+      6,
+      2
+    ],
+    "best_known_lb": 4295,
+    "best_known_ub": 4325,
+    "schedule_nurse_iii": 4305,
+    "romer_mellouli_bks": 4305,
+    "legrain_et_al_bks": 4325,
+    "lit_source": "Ceschia et al. (2019, Annals of OR) / Römer & Mellouli / Legrain et al.",
+    "coralys_penalty": 4845,
+    "optimality_gap_pct": 12.023121387283236,
+    "is_feasible": true,
+    "total_hard_violations": 0,
+    "hard_violations_by_type": {},
+    "weekly_breakdown": [
+      {
+        "week_idx": 0,
+        "week_data_idx": 0,
+        "hard_violations": 0,
+        "soft_penalty": 640,
+        "solve_time_ms": 6519.206417
+      },
+      {
+        "week_idx": 1,
+        "week_data_idx": 4,
+        "hard_violations": 0,
+        "soft_penalty": 575,
+        "solve_time_ms": 6465.970791
+      },
+      {
+        "week_idx": 2,
+        "week_data_idx": 0,
+        "hard_violations": 0,
+        "soft_penalty": 455,
+        "solve_time_ms": 6511.776540999999
+      },
+      {
+        "week_idx": 3,
+        "week_data_idx": 9,
+        "hard_violations": 0,
+        "soft_penalty": 895,
+        "solve_time_ms": 6514.8610419999995
+      },
+      {
+        "week_idx": 4,
+        "week_data_idx": 1,
+        "hard_violations": 0,
+        "soft_penalty": 515,
+        "solve_time_ms": 6481.189249999999
+      },
+      {
+        "week_idx": 5,
+        "week_data_idx": 9,
+        "hard_violations": 0,
+        "soft_penalty": 805,
+        "solve_time_ms": 6465.547
+      },
+      {
+        "week_idx": 6,
+        "week_data_idx": 6,
+        "hard_violations": 0,
+        "soft_penalty": 555,
+        "solve_time_ms": 6459.5595
+      },
+      {
+        "week_idx": 7,
+        "week_data_idx": 2,
+        "hard_violations": 0,
+        "soft_penalty": 405,
+        "solve_time_ms": 6449.426082999999
+      }
+    ],
+    "total_solve_time_ms": 51894.315624999996
+  },
+  {
+    "instance_code": "n100w8_0_0-1-7-8-9-1-5-4",
+    "scenario": "n100w8",
+    "num_nurses": 100,
+    "num_weeks": 8,
+    "history_idx": 0,
+    "week_indices": [
+      0,
+      1,
+      7,
+      8,
+      9,
+      1,
+      5,
+      4
+    ],
+    "best_known_lb": 2025,
+    "best_known_ub": 2030,
+    "schedule_nurse_iii": 2030,
+    "romer_mellouli_bks": 2030,
+    "legrain_et_al_bks": 2030,
+    "lit_source": "Ceschia et al. (2019, Annals of OR) / Römer & Mellouli / Legrain et al.",
+    "coralys_penalty": 3520,
+    "optimality_gap_pct": 73.39901477832512,
+    "is_feasible": true,
+    "total_hard_violations": 0,
+    "hard_violations_by_type": {},
+    "weekly_breakdown": [
+      {
+        "week_idx": 0,
+        "week_data_idx": 0,
+        "hard_violations": 0,
+        "soft_penalty": 395,
+        "solve_time_ms": 8142.441166999999
+      },
+      {
+        "week_idx": 1,
+        "week_data_idx": 1,
+        "hard_violations": 0,
+        "soft_penalty": 370,
+        "solve_time_ms": 8185.327958
+      },
+      {
+        "week_idx": 2,
+        "week_data_idx": 7,
+        "hard_violations": 0,
+        "soft_penalty": 625,
+        "solve_time_ms": 8254.896709
+      },
+      {
+        "week_idx": 3,
+        "week_data_idx": 8,
+        "hard_violations": 0,
+        "soft_penalty": 385,
+        "solve_time_ms": 8165.194833999999
+      },
+      {
+        "week_idx": 4,
+        "week_data_idx": 9,
+        "hard_violations": 0,
+        "soft_penalty": 355,
+        "solve_time_ms": 8108.1564579999995
+      },
+      {
+        "week_idx": 5,
+        "week_data_idx": 1,
+        "hard_violations": 0,
+        "soft_penalty": 390,
+        "solve_time_ms": 8173.271458
+      },
+      {
+        "week_idx": 6,
+        "week_data_idx": 5,
+        "hard_violations": 0,
+        "soft_penalty": 675,
+        "solve_time_ms": 8143.031084
+      },
+      {
+        "week_idx": 7,
+        "week_data_idx": 4,
+        "hard_violations": 0,
+        "soft_penalty": 325,
+        "solve_time_ms": 8090.923542
+      }
+    ],
+    "total_solve_time_ms": 65308.748750000006
+  },
+  {
+    "instance_code": "n100w8_1_2-4-7-9-3-9-2-8",
+    "scenario": "n100w8",
+    "num_nurses": 100,
+    "num_weeks": 8,
+    "history_idx": 1,
+    "week_indices": [
+      2,
+      4,
+      7,
+      9,
+      3,
+      9,
+      2,
+      8
+    ],
+    "best_known_lb": 2140,
+    "best_known_ub": 2145,
+    "schedule_nurse_iii": 2145,
+    "romer_mellouli_bks": 2145,
+    "legrain_et_al_bks": 2145,
+    "lit_source": "Ceschia et al. (2019, Annals of OR) / Römer & Mellouli / Legrain et al.",
+    "coralys_penalty": 3880,
+    "optimality_gap_pct": 80.88578088578089,
+    "is_feasible": true,
+    "total_hard_violations": 0,
+    "hard_violations_by_type": {},
+    "weekly_breakdown": [
+      {
+        "week_idx": 0,
+        "week_data_idx": 2,
+        "hard_violations": 0,
+        "soft_penalty": 540,
+        "solve_time_ms": 8276.298583
+      },
+      {
+        "week_idx": 1,
+        "week_data_idx": 4,
+        "hard_violations": 0,
+        "soft_penalty": 325,
+        "solve_time_ms": 8145.424666
+      },
+      {
+        "week_idx": 2,
+        "week_data_idx": 7,
+        "hard_violations": 0,
+        "soft_penalty": 515,
+        "solve_time_ms": 8191.044417000001
+      },
+      {
+        "week_idx": 3,
+        "week_data_idx": 9,
+        "hard_violations": 0,
+        "soft_penalty": 310,
+        "solve_time_ms": 8087.6086669999995
+      },
+      {
+        "week_idx": 4,
+        "week_data_idx": 3,
+        "hard_violations": 0,
+        "soft_penalty": 775,
+        "solve_time_ms": 8178.266083
+      },
+      {
+        "week_idx": 5,
+        "week_data_idx": 9,
+        "hard_violations": 0,
+        "soft_penalty": 425,
+        "solve_time_ms": 8192.00025
+      },
+      {
+        "week_idx": 6,
+        "week_data_idx": 2,
+        "hard_violations": 0,
+        "soft_penalty": 575,
+        "solve_time_ms": 8156.439958
+      },
+      {
+        "week_idx": 7,
+        "week_data_idx": 8,
+        "hard_violations": 0,
+        "soft_penalty": 415,
+        "solve_time_ms": 8080.181124999999
+      }
+    ],
+    "total_solve_time_ms": 65343.454584
+  },
+  {
+    "instance_code": "n120w8_0_0-9-9-4-5-1-0-3",
+    "scenario": "n120w8",
+    "num_nurses": 120,
+    "num_weeks": 8,
+    "history_idx": 0,
+    "week_indices": [
+      0,
+      9,
+      9,
+      4,
+      5,
+      1,
+      0,
+      3
     ],
     "best_known_lb": 2450,
     "best_known_ub": 2450,
@@ -182,206 +1065,156 @@
     "romer_mellouli_bks": 2450,
     "legrain_et_al_bks": 2450,
     "lit_source": "Ceschia et al. (2019, Annals of OR) / Römer & Mellouli / Legrain et al.",
-    "coralys_penalty": 3165,
-    "optimality_gap_pct": 29.183673469387756,
+    "coralys_penalty": 7225,
+    "optimality_gap_pct": 194.89795918367346,
     "is_feasible": true,
     "total_hard_violations": 0,
     "hard_violations_by_type": {},
     "weekly_breakdown": [
       {
         "week_idx": 0,
-        "week_data_idx": 6,
-        "hard_violations": 0,
-        "soft_penalty": 850,
-        "solve_time_ms": 3673.153333
-      },
-      {
-        "week_idx": 1,
-        "week_data_idx": 1,
-        "hard_violations": 0,
-        "soft_penalty": 960,
-        "solve_time_ms": 3652.760291
-      },
-      {
-        "week_idx": 2,
-        "week_data_idx": 1,
-        "hard_violations": 0,
-        "soft_penalty": 765,
-        "solve_time_ms": 3679.416334
-      },
-      {
-        "week_idx": 3,
-        "week_data_idx": 5,
-        "hard_violations": 0,
-        "soft_penalty": 590,
-        "solve_time_ms": 3646.630459
-      }
-    ],
-    "total_solve_time_ms": 14666.94225
-  },
-  {
-    "instance_code": "n080w4_2_4-3-3-3",
-    "scenario": "n080w4",
-    "num_nurses": 80,
-    "num_weeks": 4,
-    "history_idx": 2,
-    "week_indices": [
-      4,
-      3,
-      3,
-      3
-    ],
-    "best_known_lb": 3300,
-    "best_known_ub": 3300,
-    "schedule_nurse_iii": 3300,
-    "romer_mellouli_bks": 3300,
-    "legrain_et_al_bks": 3300,
-    "lit_source": "Ceschia et al. (2019, Annals of OR) / Römer & Mellouli / Legrain et al.",
-    "coralys_penalty": 2785,
-    "optimality_gap_pct": -15.606060606060607,
-    "is_feasible": true,
-    "total_hard_violations": 0,
-    "hard_violations_by_type": {},
-    "weekly_breakdown": [
-      {
-        "week_idx": 0,
-        "week_data_idx": 4,
-        "hard_violations": 0,
-        "soft_penalty": 970,
-        "solve_time_ms": 4951.519541
-      },
-      {
-        "week_idx": 1,
-        "week_data_idx": 3,
-        "hard_violations": 0,
-        "soft_penalty": 585,
-        "solve_time_ms": 4895.684208000001
-      },
-      {
-        "week_idx": 2,
-        "week_data_idx": 3,
-        "hard_violations": 0,
-        "soft_penalty": 530,
-        "solve_time_ms": 4908.159459
-      },
-      {
-        "week_idx": 3,
-        "week_data_idx": 3,
-        "hard_violations": 0,
-        "soft_penalty": 700,
-        "solve_time_ms": 4859.014875
-      }
-    ],
-    "total_solve_time_ms": 19628.757417
-  },
-  {
-    "instance_code": "n100w4_0_1-1-0-8",
-    "scenario": "n100w4",
-    "num_nurses": 100,
-    "num_weeks": 4,
-    "history_idx": 0,
-    "week_indices": [
-      1,
-      1,
-      0,
-      8
-    ],
-    "best_known_lb": 1170,
-    "best_known_ub": 1170,
-    "schedule_nurse_iii": 1170,
-    "romer_mellouli_bks": 1170,
-    "legrain_et_al_bks": 1170,
-    "lit_source": "Ceschia et al. (2019, Annals of OR) / Römer & Mellouli / Legrain et al.",
-    "coralys_penalty": 1570,
-    "optimality_gap_pct": 34.18803418803419,
-    "is_feasible": true,
-    "total_hard_violations": 0,
-    "hard_violations_by_type": {},
-    "weekly_breakdown": [
-      {
-        "week_idx": 0,
-        "week_data_idx": 1,
-        "hard_violations": 0,
-        "soft_penalty": 430,
-        "solve_time_ms": 6203.911083999999
-      },
-      {
-        "week_idx": 1,
-        "week_data_idx": 1,
-        "hard_violations": 0,
-        "soft_penalty": 365,
-        "solve_time_ms": 6165.043458
-      },
-      {
-        "week_idx": 2,
         "week_data_idx": 0,
         "hard_violations": 0,
-        "soft_penalty": 370,
-        "solve_time_ms": 6138.592958
+        "soft_penalty": 845,
+        "solve_time_ms": 10202.445000000002
+      },
+      {
+        "week_idx": 1,
+        "week_data_idx": 9,
+        "hard_violations": 0,
+        "soft_penalty": 1005,
+        "solve_time_ms": 10181.732542000002
+      },
+      {
+        "week_idx": 2,
+        "week_data_idx": 9,
+        "hard_violations": 0,
+        "soft_penalty": 1060,
+        "solve_time_ms": 10209.443000000001
       },
       {
         "week_idx": 3,
-        "week_data_idx": 8,
+        "week_data_idx": 4,
         "hard_violations": 0,
-        "soft_penalty": 405,
-        "solve_time_ms": 6134.457291000001
+        "soft_penalty": 780,
+        "solve_time_ms": 9917.180708
+      },
+      {
+        "week_idx": 4,
+        "week_data_idx": 5,
+        "hard_violations": 0,
+        "soft_penalty": 965,
+        "solve_time_ms": 10062.312291
+      },
+      {
+        "week_idx": 5,
+        "week_data_idx": 1,
+        "hard_violations": 0,
+        "soft_penalty": 860,
+        "solve_time_ms": 9995.8305
+      },
+      {
+        "week_idx": 6,
+        "week_data_idx": 0,
+        "hard_violations": 0,
+        "soft_penalty": 1055,
+        "solve_time_ms": 9959.495083
+      },
+      {
+        "week_idx": 7,
+        "week_data_idx": 3,
+        "hard_violations": 0,
+        "soft_penalty": 655,
+        "solve_time_ms": 9854.003541999999
       }
     ],
-    "total_solve_time_ms": 24658.823916999998
+    "total_solve_time_ms": 80412.948167
   },
   {
-    "instance_code": "n120w4_1_4-6-2-6",
-    "scenario": "n120w4",
+    "instance_code": "n120w8_1_7-2-6-4-5-2-0-2",
+    "scenario": "n120w8",
     "num_nurses": 120,
-    "num_weeks": 4,
+    "num_weeks": 8,
     "history_idx": 1,
     "week_indices": [
-      4,
-      6,
+      7,
       2,
-      6
+      6,
+      4,
+      5,
+      2,
+      0,
+      2
     ],
-    "best_known_lb": 2020,
-    "best_known_ub": 2020,
-    "schedule_nurse_iii": 2020,
-    "romer_mellouli_bks": 2020,
-    "legrain_et_al_bks": 2020,
+    "best_known_lb": 2875,
+    "best_known_ub": 2875,
+    "schedule_nurse_iii": 2875,
+    "romer_mellouli_bks": 2875,
+    "legrain_et_al_bks": 2875,
     "lit_source": "Ceschia et al. (2019, Annals of OR) / Römer & Mellouli / Legrain et al.",
-    "coralys_penalty": 3770,
-    "optimality_gap_pct": 86.63366336633663,
+    "coralys_penalty": 7075,
+    "optimality_gap_pct": 146.08695652173913,
     "is_feasible": true,
     "total_hard_violations": 0,
     "hard_violations_by_type": {},
     "weekly_breakdown": [
       {
         "week_idx": 0,
-        "week_data_idx": 4,
+        "week_data_idx": 7,
         "hard_violations": 0,
-        "soft_penalty": 1050,
-        "solve_time_ms": 7774.849541
+        "soft_penalty": 670,
+        "solve_time_ms": 10052.033458
       },
       {
         "week_idx": 1,
-        "week_data_idx": 6,
+        "week_data_idx": 2,
         "hard_violations": 0,
-        "soft_penalty": 1045,
-        "solve_time_ms": 7835.254083
+        "soft_penalty": 905,
+        "solve_time_ms": 10092.978708
       },
       {
         "week_idx": 2,
-        "week_data_idx": 2,
+        "week_data_idx": 6,
         "hard_violations": 0,
-        "soft_penalty": 815,
-        "solve_time_ms": 7597.496792
+        "soft_penalty": 995,
+        "solve_time_ms": 10018.367
       },
       {
         "week_idx": 3,
-        "week_data_idx": 6,
+        "week_data_idx": 4,
         "hard_violations": 0,
-        "soft_penalty": 860,
-        "solve_time_ms": 7586.480292
+        "soft_penalty": 650,
+        "solve_time_ms": 10009.216290999999
+      },
+      {
+        "week_idx": 4,
+        "week_data_idx": 5,
+        "hard_violations": 0,
+        "soft_penalty": 1015,
+        "solve_time_ms": 10035.4395
+      },
+      {
+        "week_idx": 5,
+        "week_data_idx": 2,
+        "hard_violations": 0,
+        "soft_penalty": 1220,
+        "solve_time_ms": 10035.39425
+      },
+      {
+        "week_idx": 6,
+        "week_data_idx": 0,
+        "hard_violations": 0,
+        "soft_penalty": 950,
+        "solve_time_ms": 9934.103583
+      },
+      {
+        "week_idx": 7,
+        "week_data_idx": 2,
+        "hard_violations": 0,
+        "soft_penalty": 670,
+        "solve_time_ms": 9840.405042
       }
     ],
-    "total_solve_time_ms": 30813.044041
+    "total_solve_time_ms": 80057.65170799999
   }
 ]

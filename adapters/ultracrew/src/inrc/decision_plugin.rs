@@ -1139,6 +1139,63 @@ impl ReasoningEngine for CoralysInrcVndEngine {
                     }
                 }
 
+                // ── Neighborhood 1b: Pairwise Work-Day Exchange (Zero-Coverage Disruption) ──
+                let mut n1b_improved = true;
+                while n1b_improved {
+                    n1b_improved = false;
+                    'n1b_outer: for grp in &contract_skill_groups {
+                        for i in 0..grp.len().saturating_sub(1) {
+                            for j in (i + 1)..grp.len() {
+                                let u = grp[i];
+                                let v = grp[j];
+
+                                for d1 in 0..num_days {
+                                    let s_u = optimizer.get_assigned_shift(current_genome, u, d1);
+                                    let s_v_on_d1 = optimizer.get_assigned_shift(current_genome, v, d1);
+                                    if s_u.is_some() && s_v_on_d1.is_none() {
+                                        let su = s_u.unwrap();
+                                        for d2 in 0..num_days {
+                                            if d1 == d2 {
+                                                continue;
+                                            }
+                                            let s_v = optimizer.get_assigned_shift(current_genome, v, d2);
+                                            let s_u_on_d2 = optimizer.get_assigned_shift(current_genome, u, d2);
+                                            if s_v.is_some() && s_u_on_d2.is_none() {
+                                                let sv = s_v.unwrap();
+                                                // Homogeneous shift-type day exchange preserves shift streak integrity
+                                                if su == sv && nurse_can_work[u][d2][sv] && nurse_can_work[v][d1][su] {
+                                                    let mut cand = current_genome.clone();
+                                                    let old_p_u = optimizer.eval_nurse_soft_penalty(current_genome, u);
+                                                    let old_p_v = optimizer.eval_nurse_soft_penalty(current_genome, v);
+
+                                                    optimizer.set_assigned_shift(&mut cand, u, d1, None);
+                                                    optimizer.set_assigned_shift(&mut cand, v, d1, Some(su));
+                                                    optimizer.set_assigned_shift(&mut cand, v, d2, None);
+                                                    optimizer.set_assigned_shift(&mut cand, u, d2, Some(sv));
+
+                                                    if optimizer.nurse_satisfies_hard_contracts(&cand, u)
+                                                        && optimizer.nurse_satisfies_hard_contracts(&cand, v)
+                                                    {
+                                                        let new_p_u = optimizer.eval_nurse_soft_penalty(&cand, u);
+                                                        let new_p_v = optimizer.eval_nurse_soft_penalty(&cand, v);
+                                                        let delta = (new_p_u + new_p_v) - (old_p_u + old_p_v);
+                                                        if delta < 0 {
+                                                            *current_genome = cand;
+                                                            n1b_improved = true;
+                                                            outer_improved = true;
+                                                            break 'n1b_outer;
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // ── Neighborhood 2: Targeted Weekend Kempe Harmonizer (S6) ─────────────
                 let mut n2_improved = true;
                 while n2_improved {
@@ -1156,8 +1213,16 @@ impl ReasoningEngine for CoralysInrcVndEngine {
                     }
 
                     for &(u, s_sat) in &sat_only {
+                        let u_shifts = (0..num_days)
+                            .filter(|&d| optimizer.get_assigned_shift(current_genome, u, d).is_some())
+                            .count();
                         for &(v, s_sun) in &sun_only {
-                            if nurse_can_work[u][6][s_sun]
+                            let v_shifts = (0..num_days)
+                                .filter(|&d| optimizer.get_assigned_shift(current_genome, v, d).is_some())
+                                .count();
+
+                            if u_shifts < nurse_target_bands[u].1
+                                && nurse_can_work[u][6][s_sun]
                                 && !optimizer.context.inverted.forbidden_matrix[s_sat][s_sun]
                             {
                                 let mut cand = current_genome.clone();
@@ -1187,7 +1252,8 @@ impl ReasoningEngine for CoralysInrcVndEngine {
                             }
 
                             // Also test reverse Saturday shift transfer
-                            if nurse_can_work[v][5][s_sat]
+                            if v_shifts < nurse_target_bands[v].1
+                                && nurse_can_work[v][5][s_sat]
                                 && !optimizer.context.inverted.forbidden_matrix[s_sat][s_sun]
                             {
                                 let mut cand = current_genome.clone();
@@ -1283,16 +1349,46 @@ impl ReasoningEngine for CoralysInrcVndEngine {
                 // ── Neighborhood 4: Dynamic RCSP Pricing on DAG ────────────────────────
                 let shadow_credits = pricing_solver.compute_shadow_credits(&optimizer, current_genome);
                 let zero_credits = [[0i32; crate::inrc::pricing::MAX_PRICING_SHIFTS]; 7];
-                let mut nurses_by_penalty: Vec<usize> = (0..num_nurses).collect();
-                nurses_by_penalty.sort_by_key(|&n| std::cmp::Reverse(optimizer.eval_nurse_soft_penalty(current_genome, n)));
+                let has_shadow_credits = shadow_credits.iter().any(|row| row.iter().any(|&c| c > 0));
 
-                for n in nurses_by_penalty {
-                    if optimizer.eval_nurse_soft_penalty(current_genome, n) == 0 {
+                let mut nurses_by_priority: Vec<usize> = (0..num_nurses).collect();
+                nurses_by_priority.sort_by_key(|&n| {
+                    let pen = optimizer.eval_nurse_soft_penalty(current_genome, n);
+                    let shifts = (0..num_days)
+                        .filter(|&d| optimizer.get_assigned_shift(current_genome, n, d).is_some())
+                        .count();
+                    let (_min_a, max_a) = nurse_target_bands[n];
+                    let capacity_slack = max_a.saturating_sub(shifts);
+                    let defect_score = pen * 10;
+                    let capacity_score = if has_shadow_credits { capacity_slack as i32 * 5 } else { 0 };
+                    std::cmp::Reverse(defect_score + capacity_score)
+                });
+
+                for n in nurses_by_priority {
+                    let pen = optimizer.eval_nurse_soft_penalty(current_genome, n);
+                    let cur_shifts = (0..num_days)
+                        .filter(|&d| optimizer.get_assigned_shift(current_genome, n, d).is_some())
+                        .count();
+                    let (target_min, target_max) = nurse_target_bands[n];
+                    if pen == 0 && (!has_shadow_credits || cur_shifts >= target_max) {
                         break;
                     }
-                    let (target_min, target_max) = nurse_target_bands[n];
+                    let min_streak = optimizer.context.scenario.contracts
+                        .iter()
+                        .find(|c| c.id == optimizer.context.scenario.nurses[n].contract)
+                        .map(|c| c.min_consecutive_working_days)
+                        .unwrap_or(2);
+
                     let target = (target_min + target_max) / 2;
-                    let targets = [target.saturating_sub(1), target, target + 1];
+                    let mut targets = Vec::with_capacity(5);
+                    for t in [target.saturating_sub(1), target, (target + 1).min(target_max)] {
+                        if (t == 0 || t >= min_streak) && t <= target_max && !targets.contains(&t) {
+                            targets.push(t);
+                        }
+                    }
+                    if cur_shifts >= min_streak && cur_shifts <= target_max && !targets.contains(&cur_shifts) {
+                        targets.push(cur_shifts);
+                    }
 
                     let mut best_rcsp_cand: Option<(InrcGenome, i32)> = None;
                     let mut max_rcsp_gain = 0;
@@ -1351,8 +1447,8 @@ impl ReasoningEngine for CoralysInrcVndEngine {
             }
         }
 
-        // High-velocity SA Memetic Polish across all 10 specialized operators (scaled to 60ms/nurse/week)
-        let sa_budget = (num_nurses as u64 * 60).max(3000);
+        // High-velocity SA Memetic Polish across all 10 specialized operators (scaled to 80ms/nurse/week)
+        let sa_budget = (num_nurses as u64 * 80).max(4000);
         let domain = InrcAnnealingDomain::new(&optimizer);
         let sa_config = AnnealingConfig {
             initial_temperature: 30.0,
