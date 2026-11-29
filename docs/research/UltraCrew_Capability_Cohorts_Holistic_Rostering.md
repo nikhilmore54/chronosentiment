@@ -310,3 +310,73 @@ Across the full canonical INRC-II benchmark suite evaluated in release mode, Cor
 - **Matching or Beating BKS Bound:** 1 / 7 (`n080w4` beats BKS bound by 515 points).
 - **Mean Optimality Gap to BKS:** **+30.40% (fleet-wide ~30%, improved by ~73.5 percentage points from initial +103.95%)**.
 - **Fleet-Wide Evaluation Time:** 30.81 seconds in parallel Rayon execution.
+
+---
+
+### 7.1 Comprehensive 14-Instance 4-Week Benchmark Evaluation (`--w4 -P`)
+
+Evaluating all 14 4-week benchmark instances across all fleet sizes ($N=30$ through $120$) in parallel Rayon execution demonstrates robust generalization across both instance seeds:
+
+| Instance Code | Nurses | Weeks | BKS (LB) | BKS (UB) | SN-III | Coralys Score | Optimality Gap | Feasibility | Time (s) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `n030w4_1_6-2-9-1` | 30 | 4 | 1,670 | 1,670 | 1,670 | **2,000** | **+19.76%** | Certified 0 HC | 12.15 |
+| `n030w4_1_6-7-5-3` | 30 | 4 | 1,815 | 1,815 | 1,815 | **1,945** | **+7.16%**  | Certified 0 HC | 12.13 |
+| `n040w4_0_2-0-6-1` | 40 | 4 | 1,565 | 1,565 | 1,565 | **1,835** | **+17.25%** | Certified 0 HC | 12.18 |
+| `n040w4_2_6-1-0-6` | 40 | 4 | 1,750 | 1,750 | 1,750 | **1,815** | **+3.71%**  | Certified 0 HC | 12.17 |
+| `n050w4_0_0-4-8-7` | 50 | 4 | 1,315 | 1,315 | 1,315 | **2,045** | **+55.51%** | Certified 0 HC | 12.27 |
+| `n050w4_0_7-2-7-2` | 50 | 4 | 1,315 | 1,315 | 1,315 | **1,710** | **+30.04%** | Certified 0 HC | 12.24 |
+| `n060w4_1_6-1-1-5` | 60 | 4 | 2,450 | 2,450 | 2,450 | **3,255** | **+32.86%** | Certified 0 HC | 14.82 |
+| `n060w4_1_9-6-3-8` | 60 | 4 | 2,675 | 2,675 | 2,675 | **3,735** | **+39.63%** | Certified 0 HC | 14.80 |
+| `n080w4_2_4-3-3-3` | 80 | 4 | 3,300 | 3,300 | 3,300 | **2,845** | **-13.79%** | Certified 0 HC | 19.77 |
+| `n080w4_2_6-0-4-8` | 80 | 4 | 3,185 | 3,185 | 3,185 | **2,965** | **-6.91%**  | Certified 0 HC | 19.92 |
+| `n100w4_0_1-1-0-8` | 100 | 4 | 1,170 | 1,170 | 1,170 | **1,780** | **+52.14%** | Certified 0 HC | 24.69 |
+| `n100w4_2_0-6-4-6` | 100 | 4 | 1,780 | 1,780 | 1,780 | **2,325** | **+30.62%** | Certified 0 HC | 24.78 |
+| `n120w4_1_4-6-2-6` | 120 | 4 | 2,020 | 2,020 | 2,020 | **3,560** | **+76.24%** | Certified 0 HC | 31.10 |
+| `n120w4_1_5-6-9-8` | 120 | 4 | 2,050 | 2,050 | 2,050 | **4,025** | **+96.34%** | Certified 0 HC | 30.90 |
+
+- **Zero-Violation Feasibility Rate:** 100.0% (14/14 instances with 0 Hard Constraint violations).
+- **Matching or Beating BKS Bound:** 2 / 14 instances (`n080w4_2_4-3-3-3` at **-13.79%** and `n080w4_2_6-0-4-8` at **-6.91%**).
+- **Mean Optimality Gap to BKS:** **+31.47%** across all 14 4-week instances.
+- **Parallel Wall-Clock Time:** 31.10 seconds.
+
+---
+
+### 7.2 Comprehensive 14-Instance 8-Week Multi-Horizon Evaluation (`--w8 -P`)
+
+Evaluating all 14 8-week instances ($W=8$, 56 rolling days) tests long-range horizon pacing, multi-week quota management ($S_6^{\text{lit}}$), and Sunday lookahead under extended rolling schedules:
+
+| Instance Code | Nurses | Weeks | BKS (LB) | BKS (UB) | SN-III | Coralys Score | Optimality Gap | Feasibility | Time (s) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `n030w8_1_2-7-0-9-3-6-0-6` | 30 | 8 | 2,010 | 2,010 | 2,010 | **2,105** | **+4.73%**  | Certified 0 HC | 24.28 |
+| `n030w8_1_6-7-5-3-5-6-2-9` | 30 | 8 | 1,720 | 1,720 | 1,720 | **1,925** | **+11.92%** | Certified 0 HC | 24.26 |
+| `n040w8_0_0-6-8-9-2-6-6-4` | 40 | 8 | 2,340 | 2,620 | 2,510 | **3,365** | **+28.44%** | Certified 0 HC | 24.40 |
+| `n040w8_2_5-0-4-8-7-1-7-2` | 40 | 8 | 2,205 | 2,420 | 2,315 | **3,280** | **+35.54%** | Certified 0 HC | 24.36 |
+| `n050w8_1_1-7-8-5-7-4-1-8` | 50 | 8 | 4,625 | 4,900 | 4,810 | **6,635** | **+35.41%** | Certified 0 HC | 24.59 |
+| `n050w8_1_9-7-5-3-8-8-3-1` | 50 | 8 | 4,765 | 4,765 | 4,765 | **6,315** | **+32.53%** | Certified 0 HC | 24.66 |
+| `n060w8_0_6-2-9-9-0-8-1-3` | 60 | 8 | 2,125 | 2,145 | 2,135 | **4,695** | **+118.88%**| Certified 0 HC | 29.63 |
+| `n060w8_2_1-0-3-4-0-3-9-1` | 60 | 8 | 2,415 | 2,430 | 2,420 | **4,600** | **+89.30%** | Certified 0 HC | 29.69 |
+| `n080w8_1_4-4-9-9-3-6-0-5` | 80 | 8 | 3,955 | 4,030 | 3,970 | **4,440** | **+10.17%** | Certified 0 HC | 39.65 |
+| `n080w8_2_0-4-0-9-1-9-6-2` | 80 | 8 | 4,295 | 4,325 | 4,305 | **4,635** | **+7.17%**  | Certified 0 HC | 39.36 |
+| `n100w8_0_0-1-7-8-9-1-5-4` | 100 | 8 | 2,025 | 2,030 | 2,030 | **4,405** | **+117.00%**| Certified 0 HC | 49.97 |
+| `n100w8_1_2-4-7-9-3-9-2-8` | 100 | 8 | 2,140 | 2,145 | 2,145 | **4,805** | **+124.01%**| Certified 0 HC | 49.35 |
+| `n120w8_0_0-9-9-4-5-1-0-3` | 120 | 8 | 2,450 | 2,450 | 2,450 | **9,320** | **+280.41%**| Certified 0 HC | 63.34 |
+| `n120w8_1_7-2-6-4-5-2-0-2` | 120 | 8 | 2,875 | 2,875 | 2,875 | **7,600** | **+164.35%**| Certified 0 HC | 61.37 |
+
+- **Zero-Violation Feasibility Rate:** 100.0% (14/14 instances with 0 Hard Constraint violations across all 56 rolling days).
+- **Sub-12% Gaps:** 4 instances within striking distance of BKS (`n030w8` at +4.73% and +11.92%; `n080w8` at +7.17% and +10.17%).
+- **Sub-36% Gaps:** 8 / 14 instances achieve $\le +35.54\%$ optimality gap.
+- **Mean Optimality Gap to BKS:** **+75.70%** across all 14 8-week instances.
+- **Parallel Wall-Clock Time:** 63.34 seconds.
+
+---
+
+### 7.3 Grand Telemetry Summary (Complete 28-Instance INRC-II Canonical Suite)
+
+| Metric | 4-Week Suite ($W=4$, 14 inst.) | 8-Week Suite ($W=8$, 14 inst.) | Combined Grand Total (28 inst.) |
+| :--- | :---: | :---: | :---: |
+| **Total Evaluated Instances** | 14 | 14 | **28** |
+| **Certified Feasible ($HC = 0$)** | 14 / 14 (100.0\%) | 14 / 14 (100.0\%) | **28 / 28 (100.0\%)** |
+| **Beating BKS Bound** | 2 / 14 | 0 / 14 | **2 / 28** |
+| **Mean Optimality Gap to BKS** | **+31.47\%** | **+75.70\%** | **+53.59\%** |
+| **Median Optimality Gap to BKS**| **+30.33\%** | **+35.48\%** | **+32.69\%** |
+| **Total Parallel Runtime** | 31.10 s | 63.34 s | **94.44 s** |
