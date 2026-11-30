@@ -206,7 +206,7 @@ DI disagreement + SCI-ENTER → adverse population remains **hypothesis only** (
 | --- | --- | --- | --- |
 | 1 | **DI** | CLEAN-only DI bypass sample (**n=2**) — selection differentiation | Hypothesis only; economic milestone unmet |
 | 2 | **Common-path** | PATH-shared exits on both twins (SL / MAX_HORIZON / TRAIL / GIVEBACK taxonomy) | Observational; classes retained, not collapsed |
-| 3 | **Accounting** | Stamped G/F/N geometry; D5.1 contract unsettled | **Blocked** pending Anuj 5+1 vs 6+0 |
+| 3 | **Accounting** | Stamped G/F/N geometry; D5.1 semantics **SELECTED 5+1** | Semantics unlocked; **D5 impl still awaits GO** |
 
 Do not conflate these three.
 
@@ -231,15 +231,33 @@ Do not conflate these three.
 
 ### Priority lock
 
-1. **D5.1** — Anuj settles **5+1 vs 6+0** (same **6 bps/leg** total; **1 bp slippage = assumption unless measured**)  
-2. **D7** — timestamps / instrumentation only  
-3. **D6** — taxonomy refine under reconciled economics  
-4. **Next sealed hypothesis**  
+1. **D5.1** — **DECIDED SELECT 5+1** (~10:02) — semantics only; **D5 impl / provisional net promotion NOT authorized**  
+2. **D5 impl** — awaits explicit Anuj **GO** (still no code)  
+3. **D7** — after D5 (timestamps / instrumentation only)  
+4. **D6** — after D5/D7 (taxonomy refine under reconciled economics)  
+5. **Next sealed hypothesis**  
 
-No ML-1D. No Coralys/Gate5. No D5/D7 implementation until D5.1 settles.
+No ML-1D. No Coralys/Gate5. No journal rewrite.
 
-### D5.1 still awaiting Anuj
+### D5.1 DECISION — SELECT 5+1 (~10:02 Asia/Calcutta)
 
-Config comments imply 6 bps/leg = 5 fee + 1 slip. Alternative: 6 fee + 0 slip. Same total; different attribution. Journals immutable; provisional single-friction unauthorized.
+**Authoritative cost semantics** (docs only; Py+Rust must be identical when later authorized):
 
-*End — ELR-012 disposition lock · ~09:55 Asia/Calcutta 2026-11-30.*
+| Component | Value |
+| --- | --- |
+| Fee | **5 bps/leg** |
+| Slip | **1 bp/leg assumed** (modelling allowance — **not measured**) |
+| Other | **0** |
+| Per-leg total | 6 bps |
+
+```
+Fees = (Ne + Nx) * 5/10000
+Slip = (Ne + Nx) * 1/10000
+Net  = Gross - Fees - Slip - Other
+```
+
+**Invariant:** `|Net − (G − F − S − O)| < 0.02` else `DATA_MEASUREMENT` (exclude from unqualified W/L / expectancy).
+
+**Immutability:** journals unchanged. Any restatement only in a **separate research column** if later authorized. Provisional single-friction / contract net **not** promoted to live books.
+
+*End — ELR-012 disposition lock · ~09:55; D5.1 SELECT 5+1 · ~10:02 Asia/Calcutta 2026-11-30.*

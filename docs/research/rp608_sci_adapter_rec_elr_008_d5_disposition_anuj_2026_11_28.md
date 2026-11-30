@@ -75,4 +75,23 @@ Append this disposition into PR #9 research docs (ELR-008 D5–D8 addendum + ELR
 
 ## Append — still awaiting Anuj (~09:55 IST 2026-11-30)
 
-D5.1 remains **BLOCKED**. Reconfirm: **5+1 vs 6+0** (same 6 bps/leg; 1bp slippage = assumption unless measured). Priority lock reaffirmed in ELR-012: D5.1 → D7 → D6 → sealed hypothesis. Three independent problems (DI / common-path / accounting). No code. See `rp608_sci_adapter_rec_elr_sci_clean_observe_012_2026_11_30.md` disposition lock.
+D5.1 remains **BLOCKED**. Reconfirm: **5+1 vs 6+0** (same 6 bps/leg; 1bp slippage = assumption unless measured). Priority lock reaffirmed in ELR-012: D5.1 → D7 → D6 → sealed hypothesis. Three independent problems (DI / common-path / accounting). No code. See `sci-adapter-rec-elr-sci-clean-observe-012-2026-11-30.md` disposition lock.
+
+---
+
+## D5.1 DECISION — SELECT 5+1 (~10:02 IST 2026-11-30)
+
+**Semantics UNBLOCKED. D5 implementation still AWAITS Anuj GO. NO code. NO journal rewrite.**
+
+| Component | Decision |
+| --- | --- |
+| Fee | **5 bps/leg** |
+| Slip | **1 bp/leg assumed** (modelling allowance — **not measured**) |
+| Other | **0** |
+| Formula | `Fees=(Ne+Nx)*5/10000`; `Slip=(Ne+Nx)*1/10000`; `Net=G−F−S−O` |
+| Invariant | `|Net−(G−F−S−O)| < 0.02` else `DATA_MEASUREMENT` |
+| Parity | Python + Rust **identical** when impl authorized |
+| Journals | **immutable**; restatement only in separate research column if later authorized |
+| Provisional net promotion | **NOT authorized** |
+
+**Sequence now:** D5.1 ✅ SELECT 5+1 → **D5 impl (await GO)** → D7 → D6 → sealed hypothesis. Twins frozen. DO_NOT_ADVANCE / HOLD. ML-1D / Coralys / Gate5 untouched.

@@ -327,14 +327,15 @@ Detail: `rp608_sci_adapter_rec_elr_sci_clean_observe_012_2026_11_30.md` · store
 | DI | hypothesis retained only (n=2 unproven) |
 | Decision | **HOLD** / DO_NOT_ADVANCE · twins frozen |
 
-### ELR-012 disposition lock (~09:55)
+### ELR-012 disposition lock (~09:55) + D5.1 SELECT 5+1 (~10:02)
 
 | Field | Value |
 | --- | --- |
 | Three problems | DI / common-path / accounting — independent |
 | DI wording | `320133` negative; `321175` approx scratch subject to contract — **never “two losses”** |
-| Priority | D5.1 (5+1 vs 6+0; 1bp slip assumption unless measured) → D7 → D6 → sealed hypothesis |
-| Untouched | ML-1D / Coralys / Gate5 |
+| D5.1 | **SELECT 5+1** — Fee 5bps/leg + Slip assumed 1bp/leg; invariant \|Net−(G−F−S−O)\|<0.02; journals immutable |
+| Priority | D5.1 ✅ → **D5 impl (await GO)** → D7 → D6 → sealed hypothesis |
+| Untouched | ML-1D / Coralys / Gate5 · no provisional net promotion |
 | Decision | **HOLD** |
 
 ---
