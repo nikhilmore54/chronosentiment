@@ -280,6 +280,22 @@ Detail: `rp608_sci_adapter_rec_elr_sci_clean_observe_009_2026_11_29.md` · store
 
 ---
 
+## ELR-SCI-CLEAN-OBSERVE-011 — PATH six-ledger + DI reconfirm (2026-11-30 ~08:13 Asia/Calcutta)
+
+| Field | Value |
+| --- | --- |
+| Result | **DIAGNOSTIC** · `DO_NOT_ADVANCE` · twins frozen · D5.1 blocked · **HOLD** |
+| Snapshot (~08:00) | SCI **3/143 −$343.38** · CLEAN **2/104 −$217.08** · PATH **99/106** |
+| PATH 06:00→07:30 | Identical six plan_ids · Σ **−$13.68** (+0.62 / −2.96 / −11.34); final three ★ for D5 later |
+| CLEAN-only | **7/7** · Σ **≈ −$15.87** · DI **2** real `DI_SKEW` rejects · OPEN_PLAN **5** |
+| Learning | DI labels = real gate rejects; DI economic milestone still unmet; PATH≠CLEAN-only |
+| Next | Continue soak; no remine / Coralys / Gate5 / unfreeze |
+| Decision | **hold** |
+
+Detail: `rp608_sci_adapter_rec_elr_sci_clean_observe_011_2026_11_30.md` · store `sci-adapter-rec-elr-sci-clean-observe-011-2026-11-30.md`
+
+---
+
 ## Non-negotiables
 
 1. Coralys remains sealed intelligence foundation.  
@@ -291,4 +307,4 @@ Detail: `rp608_sci_adapter_rec_elr_sci_clean_observe_009_2026_11_29.md` · store
 
 ---
 
-*End — ELR · 2026-11-29 Asia/Calcutta.*
+*End — ELR · 2026-11-30 Asia/Calcutta.*
