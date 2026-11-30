@@ -297,6 +297,21 @@ Detail: `rp608_sci_adapter_rec_elr_sci_clean_observe_011_2026_11_30.md` · recon
 
 ---
 
+## ELR-SCI-CLEAN-OBSERVE-012 — DI context + SL path non-collapse (2026-11-30 ~09:26 Asia/Calcutta)
+
+| Field | Value |
+| --- | --- |
+| Result | **DIAGNOSTIC** · `DO_NOT_ADVANCE` · twins frozen · D5.1 blocked · **HOLD** |
+| DI bypass table | `320133` LONG Transitioning-bearish skew 10.25 p_hat 0.339 ENTER MAX_HORIZON −2.02; `321175` SHORT Sideways-bullish skew 11.88 p_hat 0.310 ENTER GIVEBACK ~0 |
+| Hypothesis | DI disagreement + Coralys/SCI-ENTER → adverse population — **unproven, n=2** |
+| Path compare | `323734` MFE 0.17 / ~15m vs `323863` MFE 3.44 / ~46m — **do not collapse**; both D1 residual ~$1.20 |
+| ETH corroboration | `PLAN-111867` Net ≈ G−2F |
+| Decision | **hold** · provisional single-friction unauthorized |
+
+Detail: `rp608_sci_adapter_rec_elr_sci_clean_observe_012_2026_11_30.md` · store `sci-adapter-rec-elr-sci-clean-observe-012-2026-11-30.md`
+
+---
+
 ## Non-negotiables
 
 1. Coralys remains sealed intelligence foundation.  
