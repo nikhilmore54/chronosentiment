@@ -817,15 +817,11 @@ impl InrcOptimizer {
         let num_weeks = self.context.scenario.number_of_weeks;
         let week_k = (self.context.history.week + 1).min(num_weeks);
 
-        if week_k < num_weeks {
-            // Sunday Border Lookahead (w < W - 1): penalize active work/shift stubs ending on Sunday
+        if week_k == num_weeks {
+            // Horizon terminal boundary: streaks terminate on Sunday of final week
             if current_streak > 0 && current_streak < contract.min_consecutive_working_days {
                 penalty += (contract.min_consecutive_working_days - current_streak) as i32
                     * weights.consecutive_working_days;
-            }
-            // Sunday Streak Saturation Lookahead: penalize nurses at max consecutive days on Sunday to prevent Monday lockouts
-            if current_streak >= contract.max_consecutive_working_days {
-                penalty += weights.consecutive_working_days;
             }
             if let Some(ref last) = current_last_shift {
                 if let Some(s_type) = self
@@ -840,6 +836,12 @@ impl InrcOptimizer {
                             * weights.consecutive_shift_days;
                     }
                 }
+            }
+        } else {
+            // Intermediate week: streaks continue into next week.
+            // Only penalize saturation at max consecutive days on Sunday to prevent Monday lockouts.
+            if current_streak >= contract.max_consecutive_working_days {
+                penalty += weights.consecutive_working_days;
             }
         }
 
@@ -1742,101 +1744,97 @@ impl<'a> InrcAnnealingDomain<'a> {
             }
             3 => {
                 // Operator 6: Targeted Optimal Demand Staffing (Directly reduces S8 optimal coverage deficit)
-                let d = rng_core.gen_range(0..num_days);
+                let mut deficit_days = Vec::with_capacity(num_days);
+                for day in 0..num_days {
+                    let (feas, s8) = self.optimizer.eval_day_coverage(current, day);
+                    if feas && s8 > 0 {
+                        deficit_days.push(day);
+                    }
+                }
+                let d = if !deficit_days.is_empty() && rng_core.gen_bool(0.85) {
+                    deficit_days[rng_core.gen_range(0..deficit_days.len())]
+                } else {
+                    rng_core.gen_range(0..num_days)
+                };
                 let opt_slots = &self.optimizer.context.inverted.opt_slots_by_day[d];
                 if !opt_slots.is_empty() {
                     let sid = opt_slots[rng_core.gen_range(0..opt_slots.len())];
                     let slot = &self.optimizer.context.inverted.slots[sid];
                     let s_idx = slot.shift_idx;
 
-                    let candidates: Vec<usize> = slot
-                        .eligible_nurses
-                        .iter()
-                        .copied()
-                        .filter(|&n| {
-                            if self.optimizer.get_assigned_shift(current, n, d).is_some() {
-                                return false;
+                    let mut candidates_with_days: Vec<(usize, Vec<usize>)> = Vec::new();
+                    for &n in &slot.eligible_nurses {
+                        if self.optimizer.get_assigned_shift(current, n, d).is_some() {
+                            continue;
+                        }
+                        let contract = self
+                            .optimizer
+                            .context
+                            .scenario
+                            .contracts
+                            .iter()
+                            .find(|c| c.id == self.optimizer.context.scenario.nurses[n].contract)
+                            .unwrap();
+                        let (_, max_a) = self.nurse_target_bands[n];
+                        let mut cur_shifts = 0;
+                        for day in 0..num_days {
+                            if self.optimizer.get_assigned_shift(current, n, day).is_some() {
+                                cur_shifts += 1;
                             }
-                            if d == 0 {
-                                if self.optimizer.context.inverted.history_forbidden[n][s_idx] {
-                                    return false;
-                                }
+                        }
+
+                        // Determine days to assign: single day or weekend/streak pair
+                        let days_to_assign = if contract.complete_weekends > 0 && (d == 5 || d == 6) {
+                            let other_d = if d == 5 { 6 } else { 5 };
+                            if self.optimizer.get_assigned_shift(current, n, other_d).is_some() {
+                                vec![d]
+                            } else if cur_shifts + 2 <= max_a && self.nurse_can_work[n][other_d][s_idx] {
+                                vec![5, 6]
                             } else {
-                                match self.optimizer.get_assigned_shift(current, n, d - 1) {
-                                    Some(prev_s) => {
-                                        if self.optimizer.context.inverted.forbidden_matrix[prev_s][s_idx] {
-                                            return false;
-                                        }
-                                    }
-                                    None => (),
-                                }
+                                continue;
                             }
-                            if d + 1 < num_days {
-                                match self.optimizer.get_assigned_shift(current, n, d + 1) {
-                                    Some(next_s) => {
-                                        if self.optimizer.context.inverted.forbidden_matrix[s_idx][next_s] {
-                                            return false;
-                                        }
-                                    }
-                                    None => (),
-                                }
-                            }
-
-                            // Enforce capacity ceiling (do not exceed target maximum assignments)
-                            let mut cur_shifts = 0;
-                            for day in 0..num_days {
-                                if self.optimizer.get_assigned_shift(current, n, day).is_some() {
-                                    cur_shifts += 1;
-                                }
-                            }
-                            let (_, max_a) = self.nurse_target_bands[n];
-                            if cur_shifts >= max_a {
-                                return false;
-                            }
-
-                            // Enforce streak coherence (avoid isolated 1-day stubs)
-                            let contract = self
-                                .optimizer
-                                .context
-                                .scenario
-                                .contracts
-                                .iter()
-                                .find(|c| c.id == self.optimizer.context.scenario.nurses[n].contract)
-                                .unwrap();
+                        } else {
                             let has_prev = if d == 0 {
                                 self.optimizer.context.inverted.nurse_initial_work_streak[n] > 0
                             } else {
                                 self.optimizer.get_assigned_shift(current, n, d - 1).is_some()
                             };
                             let has_next = d + 1 < num_days && self.optimizer.get_assigned_shift(current, n, d + 1).is_some();
-                            let has_adjacent = has_prev || has_next;
-                            if !has_adjacent && contract.min_consecutive_working_days > 1 {
-                                return false;
+                            if has_prev || has_next || contract.min_consecutive_working_days <= 1 {
+                                vec![d]
+                            } else if d + 1 < num_days
+                                && self.optimizer.get_assigned_shift(current, n, d + 1).is_none()
+                                && cur_shifts + 2 <= max_a
+                                && self.nurse_can_work[n][d + 1][s_idx]
+                            {
+                                vec![d, d + 1]
+                            } else {
+                                continue;
                             }
+                        };
 
-                            // Weekend coherence: complete weekends must not be broken
-                            if contract.complete_weekends > 0 {
-                                if d == 5 && self.optimizer.get_assigned_shift(current, n, 6).is_none() {
-                                    return false;
-                                } else if d == 6 && self.optimizer.get_assigned_shift(current, n, 5).is_none() {
-                                    return false;
-                                }
-                            }
+                        if cur_shifts + days_to_assign.len() > max_a {
+                            continue;
+                        }
 
-                            true
-                        })
-                        .collect();
+                        candidates_with_days.push((n, days_to_assign));
+                    }
 
-                    if !candidates.is_empty() {
-                        let u = candidates[rng_core.gen_range(0..candidates.len())];
+                    if !candidates_with_days.is_empty() {
+                        let (u, days) = &candidates_with_days[rng_core.gen_range(0..candidates_with_days.len())];
+                        let u = *u;
                         let mut cand = current.clone();
-                        let (_, old_s8) = self.optimizer.eval_days_coverage(current, &[d]);
+                        let (_, old_s8) = self.optimizer.eval_days_coverage(current, days);
                         let old_p_u = self.optimizer.eval_nurse_soft_penalty(current, u);
 
-                        self.optimizer.set_assigned_shift(&mut cand, u, d, Some(s_idx));
+                        for &day in days {
+                            self.optimizer.set_assigned_shift(&mut cand, u, day, Some(s_idx));
+                        }
 
-                        if !self.optimizer.nurse_has_forbidden_succession(&cand, u) {
-                            let (new_feas, new_s8) = self.optimizer.eval_days_coverage(&cand, &[d]);
+                        if !self.optimizer.nurse_has_forbidden_succession(&cand, u)
+                            && self.optimizer.nurse_satisfies_hard_contracts(&cand, u)
+                        {
+                            let (new_feas, new_s8) = self.optimizer.eval_days_coverage(&cand, days);
                             if new_feas {
                                 let new_p_u = self.optimizer.eval_nurse_soft_penalty(&cand, u);
                                 let delta = (new_p_u - old_p_u) + (new_s8 - old_s8);
@@ -1848,10 +1846,14 @@ impl<'a> InrcAnnealingDomain<'a> {
                 None
             }
             4 => {
-                // Operator 7: Daily Min-Cost Flow Augmentation (Exact bipartite S8 <-> S1 co-optimization)
+                // Operator 7: Daily Min-Cost Flow Augmentation & Redundant Shift Trimming
                 let d = rng_core.gen_range(0..num_days);
                 let mut cand = current.clone();
-                let gain = self.optimal_flow.optimize_day(self.optimizer, &mut cand, d, &self.pacing);
+                let gain = if rng_core.gen_bool(0.65) {
+                    self.optimal_flow.optimize_day(self.optimizer, &mut cand, d, &self.pacing)
+                } else {
+                    self.optimal_flow.trim_redundant_day(self.optimizer, &mut cand, d)
+                };
                 if gain > 0 {
                     return Some((cand, -gain as f64));
                 }
@@ -2062,11 +2064,19 @@ impl<'a> InrcAnnealingDomain<'a> {
             8 => {
                 // Operator 3: Single-nurse shift block reassignment (rebalance S8 optimal coverage & S1 assignment quotas)
                 let n = rng_core.gen_range(0..num_nurses);
-                let block_len = if rng_core.gen_bool(0.60) { 2 } else { 1 };
-                let start_d = if block_len > 1 {
-                    rng_core.gen_range(0..num_days - 1)
+                let min_w = self.optimizer.context.inverted.nurse_min_work_days[n];
+                let block_len = if rng_core.gen_bool(0.35) {
+                    min_w.min(num_days)
+                } else if rng_core.gen_bool(0.50) {
+                    2
                 } else {
-                    rng_core.gen_range(0..num_days)
+                    1
+                };
+                let max_start = num_days.saturating_sub(block_len);
+                let start_d = if max_start > 0 {
+                    rng_core.gen_range(0..=max_start)
+                } else {
+                    0
                 };
                 let days: Vec<usize> = (start_d..start_d + block_len).collect();
 

@@ -1437,7 +1437,7 @@ impl ReasoningEngine for CoralysInrcVndEngine {
         // ═════════════════════════════════════════════════════════════════════════
         // PHASE 3.5: BOTTLENECK-TARGETED ALNS & MEMETIC ANNEALING POLISH
         // ═════════════════════════════════════════════════════════════════════════
-        let alns_cycles = 25;
+        let alns_cycles = (num_nurses / 2).max(30);
         for _cycle in 0..alns_cycles {
             if let Some((alns_cand, delta)) = ruin_recreate.step_alns(&optimizer, &best_genome, &mut rng, &contract_clusters) {
                 if delta < 0.0 {
@@ -1447,8 +1447,8 @@ impl ReasoningEngine for CoralysInrcVndEngine {
             }
         }
 
-        // High-velocity SA Memetic Polish across all 10 specialized operators (scaled to 80ms/nurse/week)
-        let sa_budget = (num_nurses as u64 * 80).max(4000);
+        // High-velocity SA Memetic Polish across all 10 specialized operators (scaled to 100ms/nurse/week)
+        let sa_budget = (num_nurses as u64 * 100).max(4500);
         let domain = InrcAnnealingDomain::new(&optimizer);
         let sa_config = AnnealingConfig {
             initial_temperature: 30.0,
@@ -1462,14 +1462,16 @@ impl ReasoningEngine for CoralysInrcVndEngine {
         best_genome = polished_genome;
 
         // ═════════════════════════════════════════════════════════════════════════
-        // PHASE 4: ROLLING-HORIZON LOCAL WINDOW POLISH (SHIFT STREAK HARMONIZER)
+        // PHASE 4: ROLLING-HORIZON LOCAL WINDOW POLISH (SHIFT STREAK & PREFERENCE HARMONIZER)
         // ═════════════════════════════════════════════════════════════════════════
         let run_shift_streak_harmonizer = |current_genome: &mut InrcGenome| {
             let mut p4_improved = true;
             let mut p4_round = 0;
-            while p4_improved && p4_round < 10 {
+            while p4_improved && p4_round < 12 {
                 p4_improved = false;
                 p4_round += 1;
+
+                // Pass 1: Intra-group shift swap between working nurses (preserves coverage, eliminates streak violations)
                 for d in 0..num_days {
                     for grp in &eligible_groups {
                         for i in 0..grp.len().saturating_sub(1) {
@@ -1503,6 +1505,151 @@ impl ReasoningEngine for CoralysInrcVndEngine {
                                         optimizer.set_assigned_shift(current_genome, u, d, Some(su));
                                         optimizer.set_assigned_shift(current_genome, v, d, Some(sv));
                                     }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Pass 2: Workload & preference rebalancing between same-skill nurses (one working, one off)
+                // Exactly preserves coverage and skills while resolving preferences (S5) and assignment bounds (S1)
+                for d in 0..num_days {
+                    for grp in &eligible_groups {
+                        for i in 0..grp.len() {
+                            for j in 0..grp.len() {
+                                if i == j {
+                                    continue;
+                                }
+                                let u = grp[i];
+                                let v = grp[j];
+                                let s_u = optimizer.get_assigned_shift(current_genome, u, d);
+                                let s_v = optimizer.get_assigned_shift(current_genome, v, d);
+
+                                if let (Some(su), None) = (s_u, s_v) {
+                                    if !optimizer.is_forbidden_succession(v, d, su, current_genome) {
+                                        let old_p_u = optimizer.eval_nurse_soft_penalty(current_genome, u);
+                                        let old_p_v = optimizer.eval_nurse_soft_penalty(current_genome, v);
+
+                                        optimizer.set_assigned_shift(current_genome, u, d, None);
+                                        optimizer.set_assigned_shift(current_genome, v, d, Some(su));
+
+                                        if optimizer.nurse_satisfies_hard_contracts(current_genome, u)
+                                            && optimizer.nurse_satisfies_hard_contracts(current_genome, v)
+                                        {
+                                            let new_p_u = optimizer.eval_nurse_soft_penalty(current_genome, u);
+                                            let new_p_v = optimizer.eval_nurse_soft_penalty(current_genome, v);
+                                            let delta = (new_p_u + new_p_v) - (old_p_u + old_p_v);
+                                            if delta < 0 {
+                                                p4_improved = true;
+                                                continue;
+                                            }
+                                        }
+
+                                        // Revert transfer
+                                        optimizer.set_assigned_shift(current_genome, u, d, Some(su));
+                                        optimizer.set_assigned_shift(current_genome, v, d, None);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Pass 3: Complete Weekend Kempe transfer between same-cohort nurses (preserves weekend completeness S6)
+                for grp in &contract_skill_groups {
+                    for i in 0..grp.len() {
+                        for j in 0..grp.len() {
+                            if i == j {
+                                continue;
+                            }
+                            let u = grp[i];
+                            let v = grp[j];
+                            let u_sat = optimizer.get_assigned_shift(current_genome, u, 5);
+                            let u_sun = optimizer.get_assigned_shift(current_genome, u, 6);
+                            let v_sat = optimizer.get_assigned_shift(current_genome, v, 5);
+                            let v_sun = optimizer.get_assigned_shift(current_genome, v, 6);
+
+                            if let (Some(su5), Some(su6), None, None) = (u_sat, u_sun, v_sat, v_sun) {
+                                if !optimizer.is_forbidden_succession(v, 5, su5, current_genome)
+                                    && !optimizer.is_forbidden_succession(v, 6, su6, current_genome)
+                                {
+                                    let old_p_u = optimizer.eval_nurse_soft_penalty(current_genome, u);
+                                    let old_p_v = optimizer.eval_nurse_soft_penalty(current_genome, v);
+
+                                    optimizer.set_assigned_shift(current_genome, u, 5, None);
+                                    optimizer.set_assigned_shift(current_genome, u, 6, None);
+                                    optimizer.set_assigned_shift(current_genome, v, 5, Some(su5));
+                                    optimizer.set_assigned_shift(current_genome, v, 6, Some(su6));
+
+                                    if optimizer.nurse_satisfies_hard_contracts(current_genome, u)
+                                        && optimizer.nurse_satisfies_hard_contracts(current_genome, v)
+                                    {
+                                        let new_p_u = optimizer.eval_nurse_soft_penalty(current_genome, u);
+                                        let new_p_v = optimizer.eval_nurse_soft_penalty(current_genome, v);
+                                        let delta = (new_p_u + new_p_v) - (old_p_u + old_p_v);
+                                        if delta < 0 {
+                                            p4_improved = true;
+                                            continue;
+                                        }
+                                    }
+
+                                    // Revert weekend transfer
+                                    optimizer.set_assigned_shift(current_genome, u, 5, Some(su5));
+                                    optimizer.set_assigned_shift(current_genome, u, 6, Some(su6));
+                                    optimizer.set_assigned_shift(current_genome, v, 5, None);
+                                    optimizer.set_assigned_shift(current_genome, v, 6, None);
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Pass 4: Isolated Rest Stub Consolidation (eliminates S3 1-day off violations)
+                for u in 0..num_nurses {
+                    let contract = optimizer.context.scenario.contracts.iter().find(|c| c.id == optimizer.context.scenario.nurses[u].contract).unwrap();
+                    if contract.min_consecutive_days_off <= 1 {
+                        continue;
+                    }
+                    for d in 1..num_days - 1 {
+                        if optimizer.get_assigned_shift(current_genome, u, d).is_none()
+                            && optimizer.get_assigned_shift(current_genome, u, d - 1).is_some()
+                            && optimizer.get_assigned_shift(current_genome, u, d + 1).is_some()
+                        {
+                            // Nurse u has an isolated 1-day rest stub at day d.
+                            // Try expanding rest by transferring d+1 to an idle same-skill nurse v
+                            let s_next = optimizer.get_assigned_shift(current_genome, u, d + 1).unwrap();
+                            let u_skill = &optimizer.context.inverted.nurse_primary_skill[u];
+                            for v in 0..num_nurses {
+                                if u == v {
+                                    continue;
+                                }
+                                if &optimizer.context.inverted.nurse_primary_skill[v] != u_skill {
+                                    continue;
+                                }
+                                if optimizer.get_assigned_shift(current_genome, v, d + 1).is_none()
+                                    && !optimizer.is_forbidden_succession(v, d + 1, s_next, current_genome)
+                                {
+                                    let old_p_u = optimizer.eval_nurse_soft_penalty(current_genome, u);
+                                    let old_p_v = optimizer.eval_nurse_soft_penalty(current_genome, v);
+
+                                    optimizer.set_assigned_shift(current_genome, u, d + 1, None);
+                                    optimizer.set_assigned_shift(current_genome, v, d + 1, Some(s_next));
+
+                                    if optimizer.nurse_satisfies_hard_contracts(current_genome, u)
+                                        && optimizer.nurse_satisfies_hard_contracts(current_genome, v)
+                                    {
+                                        let new_p_u = optimizer.eval_nurse_soft_penalty(current_genome, u);
+                                        let new_p_v = optimizer.eval_nurse_soft_penalty(current_genome, v);
+                                        let delta = (new_p_u + new_p_v) - (old_p_u + old_p_v);
+                                        if delta < 0 {
+                                            p4_improved = true;
+                                            break;
+                                        }
+                                    }
+
+                                    // Revert
+                                    optimizer.set_assigned_shift(current_genome, u, d + 1, Some(s_next));
+                                    optimizer.set_assigned_shift(current_genome, v, d + 1, None);
                                 }
                             }
                         }

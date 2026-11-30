@@ -102,7 +102,9 @@ impl DailyOptimalFlow {
                     if day == 6 && optimizer.get_assigned_shift(genome, n, 5).is_none() {
                         continue; // Cannot assign Sunday without Saturday
                     }
-                    if day == 5 && week_assignments + 2 > target.max_assignments {
+                    let sun_already = optimizer.get_assigned_shift(genome, n, 6).is_some();
+                    let needed_shifts = if sun_already { 1 } else { 2 };
+                    if day == 5 && week_assignments + needed_shifts > target.max_assignments {
                         continue; // Cannot assign Saturday if no capacity for Sunday
                     }
                 }
@@ -222,7 +224,7 @@ impl DailyOptimalFlow {
         let num_nurses = optimizer.context.num_nurses;
         let mut total_improvement = 0i32;
 
-        let (base_feasible, current_s8) = optimizer.eval_days_coverage(genome, &[day]);
+        let (base_feasible, mut current_s8) = optimizer.eval_days_coverage(genome, &[day]);
         if !base_feasible {
             return 0;
         }
@@ -241,14 +243,15 @@ impl DailyOptimalFlow {
                     continue;
                 }
 
-                // If removing this assignment does not increase S8 penalty
-                if cand_s8 <= current_s8 {
-                    let old_p = optimizer.eval_nurse_soft_penalty(genome, n);
-                    let new_p = optimizer.eval_nurse_soft_penalty(&cand, n);
-                    if new_p < old_p {
-                        optimizer.set_assigned_shift(genome, n, day, None);
-                        total_improvement += old_p - new_p;
-                    }
+                let delta_s8 = cand_s8 - current_s8;
+                let old_p = optimizer.eval_nurse_soft_penalty(genome, n);
+                let new_p = optimizer.eval_nurse_soft_penalty(&cand, n);
+                let delta_p = new_p - old_p;
+                let net_gain = -(delta_s8 + delta_p);
+                if net_gain > 0 {
+                    optimizer.set_assigned_shift(genome, n, day, None);
+                    current_s8 = cand_s8;
+                    total_improvement += net_gain;
                 }
             }
         }

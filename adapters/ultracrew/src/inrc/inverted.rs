@@ -446,16 +446,16 @@ impl InvertedContext {
                                     score -= 400;
                                 }
                             } else if shift_counts[n] >= max_a {
-                                score += 2500;
+                                score += 6000;
                             }
 
                             // Consecutive working days and days off streak scoring
                             if current_work_streak[n] > 0 {
                                 let w = current_work_streak[n];
                                 if w < self.nurse_min_work_days[n] {
-                                    score -= 1000;
+                                    score -= 4000;
                                 } else if w >= self.nurse_max_work_days[n] {
-                                    score += 3000;
+                                    score += 6000;
                                 } else if shift_counts[n] >= min_a {
                                     score += 300;
                                 } else {
@@ -507,7 +507,7 @@ impl InvertedContext {
                             }
 
                             if self.nurse_requested_off[n][d][slot.shift_idx] {
-                                score += 60; // S5 preference avoidance (mild tie-breaker, avoids dominating streak/capacity constraints)
+                                score += 500; // S5 preference avoidance (deters assigning nurse who requested shift off)
                             }
 
                             if self.nurse_complete_weekends[n] {
@@ -517,6 +517,10 @@ impl InvertedContext {
                                 if d == 6 && assigned_shift[n][5].is_none() {
                                     score += 2000;
                                 }
+                            }
+
+                            if self.nurse_primary_skill[n] != slot.skill {
+                                score += 800; // Prefer primary-qualified nurses; preserve higher-tier clinical capacity
                             }
 
                             ((score, self.nurse_skills_count[n], shift_counts[n]), n)
@@ -560,7 +564,14 @@ impl InvertedContext {
                         };
                         let min_w = self.nurse_min_work_days[n];
                         if min_w > 1 && !has_prev {
-                            return false;
+                            let min_st = self.shift_min_consecutive[slot.shift_idx];
+                            let min_req = min_w.max(min_st);
+                            let can_start_streak = d + min_req <= self.num_days
+                                && shift_counts[n] + min_req <= self.nurse_target_bands[n].1
+                                && current_off_streak[n] >= self.nurse_min_off_days[n];
+                            if !can_start_streak {
+                                return false;
+                            }
                         }
                         // Shift type streak check: avoid terminating or violating shift streak
                         if current_work_streak[n] > 0 {
@@ -606,11 +617,15 @@ impl InvertedContext {
                 }
 
                 // PRIMARY SKILL SPECIALIZATION for optimal slots:
-                // Only allow nurses who hold slot.skill as their primary qualification.
-                // Never squander specialized clinical staff (Nurse, HeadNurse) on lower-tier optional slots.
-                candidates.retain(|&n| self.nurse_primary_skill[n] == slot.skill);
-                if candidates.is_empty() {
-                    continue;
+                // Strongly prefer nurses who hold slot.skill as their primary qualification.
+                // Fall back to secondary-qualified nurses only if no primary nurses are available.
+                let primary_candidates: Vec<usize> = candidates
+                    .iter()
+                    .copied()
+                    .filter(|&n| self.nurse_primary_skill[n] == slot.skill)
+                    .collect();
+                if !primary_candidates.is_empty() {
+                    candidates = primary_candidates;
                 }
 
                 if !candidates.is_empty() {
@@ -631,15 +646,15 @@ impl InvertedContext {
                                     score -= 400;
                                 }
                             } else if shift_counts[n] >= max_a {
-                                score += 2500;
+                                score += 6000;
                             }
 
                             if current_work_streak[n] > 0 {
                                 let w = current_work_streak[n];
                                 if w < self.nurse_min_work_days[n] {
-                                    score -= 1000;
+                                    score -= 4000;
                                 } else if w >= self.nurse_max_work_days[n] {
-                                    score += 3000;
+                                    score += 6000;
                                 } else if shift_counts[n] >= min_a {
                                     score += 300;
                                 } else {
@@ -690,7 +705,7 @@ impl InvertedContext {
                             }
 
                             if self.nurse_requested_off[n][d][slot.shift_idx] {
-                                score += 60; // S5 preference avoidance
+                                score += 500; // S5 preference avoidance
                             }
 
                             ((score, self.nurse_skills_count[n], shift_counts[n]), n)
