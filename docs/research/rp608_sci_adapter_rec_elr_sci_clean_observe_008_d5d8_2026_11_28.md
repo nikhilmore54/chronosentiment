@@ -137,6 +137,8 @@ Source: store `sci-adapter-rec-elr-008-d5-disposition-anuj-2026-11-28.md`. **Not
 
 ### D5.1 BLOCKER — cost semantics (Anuj must settle before implement)
 
+> **SUPERSEDED ~10:02 IST 2026-11-30:** Anuj **SELECT 5+1** (Fee 5bps/leg + Slip assumed 1bp/leg). **Semantics SELECTED ≠ D5 implementation authorized.** Impl awaits explicit GO; journals immutable; no provisional net promotion. D6–D8 priorities and auth boundaries below remain. See `rp608_sci_adapter_rec_elr_008_d5_disposition_anuj_2026_11_28.md` decision append + ELR-012.
+
 Config comments: `6 bps/leg = 5 fee + 1 slippage`. Earlier memo draft: Fees=6, Slippage=0. Same total, different components.
 
 | Interpretation | Fee | Slippage | Total (per leg) |

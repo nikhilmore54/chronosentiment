@@ -20,6 +20,8 @@ Source: Anuj chat review of D5–D8 memo. Not an implementation authorization.
 
 ## D5.1 blocker — cost semantics (Anuj must settle)
 
+> **SUPERSEDED ~10:02 IST 2026-11-30:** Anuj **SELECT 5+1**. Semantics unlocked. **D5 implementation NOT authorized** until explicit GO. Historical blocker text retained below for audit trail. See append at end of this file.
+
 Config comments: `6 bps/leg = 5 fee + 1 slippage`. Proposed memo: Fees=6, Slippage=0. Same total, different components.
 
 | Interpretation | Fee | Slippage | Total (per leg) |
