@@ -143,3 +143,52 @@ No residual invented: stamped G, F, and N reported as-is. D5.1 remains blocked.
 Yes — two PATH-shared closes reconciled; taxonomy noted; DI bypass n=2 kept separate; SL path hypotheses non-collapsed.
 
 *End — ELR-012-OBSERVE-002 · ~09:38 Asia/Calcutta 2026-11-30.*
+
+---
+
+## Continuation (~09:49 Asia/Calcutta) — classification refine + priority lock
+
+**Verdict:** `DO_NOT_ADVANCE` · twins frozen · **HOLD**  
+**Forbidden now:** code · D5/D7 implementation · remine · Coralys · Gate5 · ML-1D
+
+### 1) Refined classifications
+
+| plan_id | prior label | refined label | basis |
+| --- | --- | --- | --- |
+| `PLAN-324024` | MAX_HORIZON under-capture | **MAX_HORIZON_WITH_PRIOR_FAVOURABLE_EXCURSION** | stamped peak MFE **3.97** observed; **capture timing unproven** without `peak_mfe_time_ms` |
+| `PLAN-324131` | cost-overwhelm | **accounting-sensitive** | G **+1.44** − F **1.20** ≉ N **−0.96**; **not proven** cost-overwhelm |
+| `PLAN-323734` | low-MFE SL | unchanged — **distinct** | MFE 0.17 / ~15 m |
+| `PLAN-323863` | favourable-then-reversal SL | unchanged — **distinct** | MFE 3.44 / ~46 m |
+
+Do not collapse SL pair. Do not promote 324131 to cost-overwhelm without D5.1.
+
+### 2) Priority order locked
+
+1. **D5.1** — Anuj framing **5+1 vs 6+0** (journal qualification / friction geometry) — still **blocked**; provisional single-friction unauthorized  
+2. **D7 timestamps** — instrumentation only (`peak_mfe_time_ms` etc.); no policy change  
+3. **D6 taxonomy refine** — after D5.1/D7 evidence  
+4. **Next sealed hypothesis** — only after above  
+
+No ML-1D.
+
+### 3) DI hypothesis retained only
+
+DI disagreement + SCI-ENTER → adverse population remains **hypothesis only** (**n=2**, unproven). Separate sample from PATH taxonomy. No DNA claim.
+
+### Anuj ELR status table
+
+| Item | Status |
+| --- | --- |
+| Twins | **frozen** |
+| Advance | **DO_NOT_ADVANCE** / **HOLD** |
+| D5.1 | blocked (5+1 vs 6+0 open) |
+| D7 | not started — instrumentation only when authorized |
+| D6 | taxonomy refine queued after D5.1/D7 |
+| DI bypass | n=2 · hypothesis retained · unmet economic milestone |
+| `323734` / `323863` | distinct path hypotheses |
+| `324024` | MAX_HORIZON_WITH_PRIOR_FAVOURABLE_EXCURSION |
+| `324131` | accounting-sensitive (not proven cost-overwhelm) |
+| Next sealed hypothesis | gated behind priority lock |
+| ML-1D / remine / Coralys / Gate5 | **off** |
+
+*End — ELR-012 continuation · ~09:49 Asia/Calcutta 2026-11-30.*

@@ -318,6 +318,15 @@ Detail: `rp608_sci_adapter_rec_elr_sci_clean_observe_012_2026_11_30.md` · store
 | Taxonomy | five failure-paths noted (low-MFE SL; favourable-then-reversal SL; MAX_HORIZON under-capture; GIVEBACK; cost-overwhelm) |
 | Guardrails | no residual invent; `323734`≠`323863`; DI bypass n=2 separate; **HOLD** |
 
+### ELR-012 continuation (~09:49)
+
+| Field | Value |
+| --- | --- |
+| Refine | `324024` → MAX_HORIZON_WITH_PRIOR_FAVOURABLE_EXCURSION; `324131` → accounting-sensitive (not proven cost-overwhelm) |
+| Priority lock | D5.1 (5+1 vs 6+0) → D7 timestamps (instrumentation) → D6 taxonomy → next sealed hypothesis; no ML-1D |
+| DI | hypothesis retained only (n=2 unproven) |
+| Decision | **HOLD** / DO_NOT_ADVANCE · twins frozen |
+
 ---
 
 ## Non-negotiables
