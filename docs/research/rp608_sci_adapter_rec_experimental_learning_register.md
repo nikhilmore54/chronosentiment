@@ -310,6 +310,14 @@ Detail: `rp608_sci_adapter_rec_elr_sci_clean_observe_011_2026_11_30.md` · recon
 
 Detail: `rp608_sci_adapter_rec_elr_sci_clean_observe_012_2026_11_30.md` · store `sci-adapter-rec-elr-sci-clean-observe-012-2026-11-30.md`
 
+### ELR-012-OBSERVE-002 (~09:38)
+
+| Field | Value |
+| --- | --- |
+| Shared pulse | `PLAN-324024` MAX_HORIZON G−0.78 F1.1995 N−3.18; `PLAN-324131` TRAIL G+1.44 F1.2009 N−0.96 — twin-identical; notional $1000; rust lifecycle |
+| Taxonomy | five failure-paths noted (low-MFE SL; favourable-then-reversal SL; MAX_HORIZON under-capture; GIVEBACK; cost-overwhelm) |
+| Guardrails | no residual invent; `323734`≠`323863`; DI bypass n=2 separate; **HOLD** |
+
 ---
 
 ## Non-negotiables

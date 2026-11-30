@@ -86,4 +86,60 @@ Same exit family (SL) and same ~$1.20 D1 residual ≠ same path failure mode.
 - Repo: `docs/research/rp608_sci_adapter_rec_elr_sci_clean_observe_012_2026_11_30.md`
 - Prior: ELR-011 + `sci-adapter-rec-elr-011-reconstructions-2026-11-30.md`
 
-*End — ELR-012 · ~09:26 Asia/Calcutta 2026-11-30.*
+*End of ELR-012 body · ~09:26 Asia/Calcutta 2026-11-30.*
+
+---
+
+## ELR-SCI-ELR-012-OBSERVE-002 (~09:38 Asia/Calcutta)
+
+**Verdict:** `DO_NOT_ADVANCE` · twins frozen · **HOLD**  
+**Nets:** reported journal only. D5.1 blocked — **do not invent residuals from net alone.**
+
+### Anuj fields
+
+| Field | Value |
+| --- | --- |
+| Pulse | 09:00→09:30 shared +2 closes · Σ reported net **−$4.14** each twin |
+| DI bypass sample | **n=2** — separate from PATH pulse (unchanged) |
+| `323734` vs `323863` | **distinct hypotheses preserved** (low-MFE SL vs favourable-then-reversal SL) |
+| Decision | **HOLD** · no remine / Coralys / Gate5 / pooling |
+
+### Five failure-path taxonomy (descriptive only)
+
+| # | path class | exemplar(s) | note |
+| --- | --- | --- | --- |
+| 1 | low-MFE SL | `PLAN-323734` (MFE 0.17) | immediate adverse |
+| 2 | favourable-then-reversal SL | `PLAN-323863` (MFE 3.44) | had excursion then SL |
+| 3 | MAX_HORIZON under-capture | `PLAN-324024` (MFE 3.97, expire gross −0.78) | path support unused |
+| 4 | GIVEBACK | e.g. DI `PLAN-321175` | Gate2X giveback-to-cost |
+| 5 | cost-overwhelm | e.g. `PLAN-324131` (gross +1.44 → net −0.96) | stamped friction exceeds gross |
+
+Classes are observational buckets — not filters, not ADVANCE criteria.
+
+### Reconcile shared closes `PLAN-324024` · `PLAN-324131`
+
+Twin match: **identical** on both stacked SCI and SCI_CLEAN (G/F/N/exit/prices/notional/MFE). Authority: `order_authority=0.0% (SIMULATED)` · lifecycle `rust_rp608_plan_lifecycle` · notional **$1000**.
+
+| field | `PLAN-324024-LONG-1796006568955` | `PLAN-324131-LONG-1796010180333` |
+| --- | --- | --- |
+| exit | MAX_HORIZON_60M_EXPIRED | TRAILING_STOP_HIT |
+| entry → exit | 60373.96 → 60326.92 | 60361.27 → 60448.49 (= trailing SL) |
+| SL / TP | 59939.39 / 61025.82 | 60448.49 / 60978.80 |
+| qty / notional | 0.016563 / **$1000** | 0.016567 / **$1000** |
+| gross (stamped) | **−0.78** | **+1.44** |
+| friction (stamped) | **1.1995** | **1.2009** |
+| est_friction | 1.2065 | 1.2061 |
+| rt_bps | 12.0 | 12.0 |
+| reported net | **−3.18** | **−0.96** |
+| peak MFE | 3.97 | 4.82 |
+| hold | 3600 s | 369.7 s |
+| entry→exit Asia/Calcutta | 08:12:48 → 09:12:48 | 09:13:00 → 09:19:10 |
+| taxonomy fit | MAX_HORIZON under-capture | cost-overwhelm (descriptive) |
+
+No residual invented: stamped G, F, and N reported as-is. D5.1 remains blocked.
+
+### MATERIAL
+
+Yes — two PATH-shared closes reconciled; taxonomy noted; DI bypass n=2 kept separate; SL path hypotheses non-collapsed.
+
+*End — ELR-012-OBSERVE-002 · ~09:38 Asia/Calcutta 2026-11-30.*
