@@ -192,3 +192,54 @@ DI disagreement + SCI-ENTER → adverse population remains **hypothesis only** (
 | ML-1D / remine / Coralys / Gate5 | **off** |
 
 *End — ELR-012 continuation · ~09:49 Asia/Calcutta 2026-11-30.*
+
+---
+
+## Disposition lock (~09:55 Asia/Calcutta)
+
+**Verdict:** `DO_NOT_ADVANCE` · twins frozen · **HOLD**  
+**No code.** ML-1D / Coralys / Gate5 untouched.
+
+### Three independent problems
+
+| # | Problem | Scope | Status |
+| --- | --- | --- | --- |
+| 1 | **DI** | CLEAN-only DI bypass sample (**n=2**) — selection differentiation | Hypothesis only; economic milestone unmet |
+| 2 | **Common-path** | PATH-shared exits on both twins (SL / MAX_HORIZON / TRAIL / GIVEBACK taxonomy) | Observational; classes retained, not collapsed |
+| 3 | **Accounting** | Stamped G/F/N geometry; D5.1 contract unsettled | **Blocked** pending Anuj 5+1 vs 6+0 |
+
+Do not conflate these three.
+
+### DI wording (locked)
+
+| plan_id | Wording |
+| --- | --- |
+| `PLAN-320133` | **negative** (reported net −2.02) |
+| `PLAN-321175` | **approx scratch** subject to cost contract (reported net ≈ 0) — **not** a proven loss under unsettled D5.1 |
+
+**Never** say “two losses” for the DI bypass pair.
+
+### Taxonomy retained
+
+| Class | Exemplar | Note |
+| --- | --- | --- |
+| low-MFE SL | `323734` | distinct |
+| favourable-then-reversal SL | `323863` | distinct |
+| MAX_HORIZON_WITH_PRIOR_FAVOURABLE_EXCURSION | `324024` | MFE 3.97; capture unproven without `peak_mfe_time_ms` |
+| GIVEBACK | e.g. `321175` | Gate2X giveback |
+| accounting-sensitive | `324131` | G+1.44 − F1.20 ≉ N−0.96; **not** cost-overwhelm |
+
+### Priority lock
+
+1. **D5.1** — Anuj settles **5+1 vs 6+0** (same **6 bps/leg** total; **1 bp slippage = assumption unless measured**)  
+2. **D7** — timestamps / instrumentation only  
+3. **D6** — taxonomy refine under reconciled economics  
+4. **Next sealed hypothesis**  
+
+No ML-1D. No Coralys/Gate5. No D5/D7 implementation until D5.1 settles.
+
+### D5.1 still awaiting Anuj
+
+Config comments imply 6 bps/leg = 5 fee + 1 slip. Alternative: 6 fee + 0 slip. Same total; different attribution. Journals immutable; provisional single-friction unauthorized.
+
+*End — ELR-012 disposition lock · ~09:55 Asia/Calcutta 2026-11-30.*

@@ -70,3 +70,9 @@ Also preserve: (1) strict mathematical net sign; (2) near-zero economic outcome 
 ## Worker instructions
 
 Append this disposition into PR #9 research docs (ELR-008 D5–D8 addendum + ELR index). Design/docs only. No code implementation. No twin/exit/Coralys/Gate5 changes. Twins remain frozen. Commit + push; wait for CI. After commit, sync store copies under `/cursor/stores/bc-5dbda5ed-2596-4da2-815e-4b14076cfa09/docs/`.
+
+---
+
+## Append — still awaiting Anuj (~09:55 IST 2026-11-30)
+
+D5.1 remains **BLOCKED**. Reconfirm: **5+1 vs 6+0** (same 6 bps/leg; 1bp slippage = assumption unless measured). Priority lock reaffirmed in ELR-012: D5.1 → D7 → D6 → sealed hypothesis. Three independent problems (DI / common-path / accounting). No code. See `rp608_sci_adapter_rec_elr_sci_clean_observe_012_2026_11_30.md` disposition lock.
