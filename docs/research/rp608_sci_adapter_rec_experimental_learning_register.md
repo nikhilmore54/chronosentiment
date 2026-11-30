@@ -291,8 +291,9 @@ Detail: `rp608_sci_adapter_rec_elr_sci_clean_observe_009_2026_11_29.md` · store
 | Learning | DI labels = real gate rejects; DI economic milestone still unmet; PATH≠CLEAN-only |
 | Next | Continue soak; no remine / Coralys / Gate5 / unfreeze |
 | Decision | **hold** |
+| ~09:20 revisions | DI bypasses reconstructed (`p1a_sci_clean_bypass`); OPEN_PLAN excluded from DI effect; SL `323734`/`323863` + ETH `111867` flagged D1/D5 residual — see reconstructions doc |
 
-Detail: `rp608_sci_adapter_rec_elr_sci_clean_observe_011_2026_11_30.md` · store `sci-adapter-rec-elr-sci-clean-observe-011-2026-11-30.md`
+Detail: `rp608_sci_adapter_rec_elr_sci_clean_observe_011_2026_11_30.md` · reconstructions `rp608_sci_adapter_rec_elr_011_reconstructions_2026_11_30.md` · store mirrors under `sci-adapter-rec-elr-*`
 
 ---
 

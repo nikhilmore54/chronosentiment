@@ -94,4 +94,23 @@ At ~08:00 soak: closed overlap **99/106** = **99** PATH-shared identities + **7*
 - Repo: `docs/research/rp608_sci_adapter_rec_elr_sci_clean_observe_011_2026_11_30.md`
 - Prior: ELR-009 / ELR-010 store docs; soak `sci-adapter-rec-soak-check-2026-11-30-0800.md`
 
-*End — ELR-011 · ~08:13 Asia/Calcutta 2026-11-30.*
+*End of initial ELR-011 body · ~08:13 Asia/Calcutta 2026-11-30.*
+
+---
+
+## Anuj revised fields (~09:20 Asia/Calcutta) — reconstructions append
+
+| Field | Revised value |
+| --- | --- |
+| Verdict | **DO_NOT_ADVANCE** · twins frozen · **HOLD** |
+| D5.1 | still blocked — journal nets only; no remine / cost invent |
+| DI bypasses | **2 genuine** (`PLAN-320133`, `PLAN-321175`) — stacked `DI_SKEW` vs CLEAN `p1a_sci_clean_bypass=true`; SCI rec ENTER; losses = MAX_HORIZON / GIVEBACK — **no new filter** |
+| OPEN_PLAN | **5** concurrency-only — **exclude from DI effect** |
+| SL −9.x (D5 later) | `PLAN-323734` −9.25 · `PLAN-323863` −9.38 (08:30 shared) — Net−(G−F)≈−$1.20 each |
+| ETH B −$1.20 (09:00) | `PLAN-111867-LONG-1796006846186` TRAIL · Net ≈ G−2F (D1 residual signature) |
+| DI economic milestone | **still unmet** |
+| Decision | **HOLD** · no Coralys / Gate5 / twin unfreeze |
+
+Evidence: `docs/sci-adapter-rec-elr-011-reconstructions-2026-11-30.md`
+
+*End — ELR-011 revised · ~09:20 Asia/Calcutta 2026-11-30.*
