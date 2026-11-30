@@ -1062,26 +1062,10 @@ impl ReasoningEngine for CoralysInrcVndEngine {
             }
         }
 
-        let nurse_target_bands: Vec<(usize, usize)> = (0..num_nurses)
-            .map(|n| {
-                let contract = optimizer
-                    .context
-                    .scenario
-                    .contracts
-                    .iter()
-                    .find(|c| c.id == optimizer.context.scenario.nurses[n].contract)
-                    .unwrap();
-                let min_a = if contract.max_assignments < optimizer.context.scenario.number_of_weeks * contract.min_consecutive_working_days {
-                    0
-                } else {
-                    contract.min_assignments / optimizer.context.scenario.number_of_weeks
-                };
-                let max_a = ((contract.max_assignments as f64
-                    / optimizer.context.scenario.number_of_weeks as f64)
-                    .ceil() as usize)
-                    .max(contract.min_consecutive_working_days);
-                (min_a, max_a)
-            })
+        let nurse_target_bands: Vec<(usize, usize)> = pacing
+            .nurse_targets
+            .iter()
+            .map(|t| (t.min_assignments, t.max_assignments))
             .collect();
 
         let pricing_solver = crate::inrc::pricing::NursePricingSolver::new();
@@ -1447,8 +1431,8 @@ impl ReasoningEngine for CoralysInrcVndEngine {
             }
         }
 
-        // High-velocity SA Memetic Polish across all 10 specialized operators (scaled to 100ms/nurse/week)
-        let sa_budget = (num_nurses as u64 * 100).max(4500);
+        // High-velocity SA Memetic Polish across all 10 specialized operators (scaled to 150ms/nurse/week)
+        let sa_budget = (num_nurses as u64 * 150).max(6500);
         let domain = InrcAnnealingDomain::new(&optimizer);
         let sa_config = AnnealingConfig {
             initial_temperature: 30.0,
@@ -1460,6 +1444,9 @@ impl ReasoningEngine for CoralysInrcVndEngine {
         let sa_engine = SimulatedAnnealingEngine::new(sa_config);
         let (polished_genome, _, _) = sa_engine.optimize(&domain, &best_genome, &mut rng);
         best_genome = polished_genome;
+
+        // Post-SA Rotation Optimization Pass
+        optimizer.optimize_rotations(&mut best_genome);
 
         // ═════════════════════════════════════════════════════════════════════════
         // PHASE 4: ROLLING-HORIZON LOCAL WINDOW POLISH (SHIFT STREAK & PREFERENCE HARMONIZER)
@@ -1658,13 +1645,540 @@ impl ReasoningEngine for CoralysInrcVndEngine {
             }
         };
 
+        let repair_complete_weekends = |current_genome: &mut InrcGenome| {
+            // Step 1: Pairwise Incomplete Weekend Kempe Match (identical skills)
+            let mut sat_only = Vec::new();
+            let mut sun_only = Vec::new();
+
+            for u in 0..num_nurses {
+                let contract = optimizer.context.scenario.contracts.iter().find(|c| c.id == optimizer.context.scenario.nurses[u].contract).unwrap();
+                if contract.complete_weekends == 0 {
+                    continue;
+                }
+                let s_sat = optimizer.get_assigned_shift(current_genome, u, 5);
+                let s_sun = optimizer.get_assigned_shift(current_genome, u, 6);
+                if s_sat.is_some() && s_sun.is_none() {
+                    sat_only.push((u, s_sat.unwrap()));
+                } else if s_sat.is_none() && s_sun.is_some() {
+                    sun_only.push((u, s_sun.unwrap()));
+                }
+            }
+
+            for &(u, s_sat) in &sat_only {
+                for &(v, s_sun) in &sun_only {
+                    if u == v {
+                        continue;
+                    }
+                    if optimizer.get_assigned_shift(current_genome, u, 6).is_some()
+                        || optimizer.get_assigned_shift(current_genome, v, 6).is_none()
+                    {
+                        continue;
+                    }
+                    // Check if nurse u can take nurse v's Sunday shift
+                    if !optimizer.context.inverted.nurse_can_work[u][6][s_sun]
+                        || optimizer.context.inverted.forbidden_matrix[s_sat][s_sun]
+                    {
+                        continue;
+                    }
+
+                    let old_p_u = optimizer.eval_nurse_soft_penalty(current_genome, u);
+                    let old_p_v = optimizer.eval_nurse_soft_penalty(current_genome, v);
+
+                    let mut cand = current_genome.clone();
+                    optimizer.set_assigned_shift(&mut cand, v, 6, None);
+                    optimizer.set_assigned_shift(&mut cand, u, 6, Some(s_sun));
+
+                    if optimizer.nurse_satisfies_hard_contracts(&cand, u)
+                        && optimizer.nurse_satisfies_hard_contracts(&cand, v)
+                    {
+                        let (is_feas, _) = optimizer.eval_days_coverage(&cand, &[6]);
+                        if is_feas {
+                            let new_p_u = optimizer.eval_nurse_soft_penalty(&cand, u);
+                            let new_p_v = optimizer.eval_nurse_soft_penalty(&cand, v);
+                            let delta = (new_p_u + new_p_v) - (old_p_u + old_p_v);
+                            if delta < 0 {
+                                *current_genome = cand;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Step 2: Direct Sunday Completion for remaining sat_only nurses
+            for u in 0..num_nurses {
+                let contract_u = optimizer.context.scenario.contracts.iter().find(|c| c.id == optimizer.context.scenario.nurses[u].contract).unwrap();
+                if contract_u.complete_weekends == 0 {
+                    continue;
+                }
+                let s_sat = optimizer.get_assigned_shift(current_genome, u, 5);
+                let s_sun = optimizer.get_assigned_shift(current_genome, u, 6);
+                if s_sat.is_some() && s_sun.is_none() {
+                    let s_sat = s_sat.unwrap();
+                    for s_sun in 0..num_shifts {
+                        if !optimizer.context.inverted.nurse_can_work[u][6][s_sun]
+                            || optimizer.context.inverted.forbidden_matrix[s_sat][s_sun]
+                        {
+                            continue;
+                        }
+                        let mut cand = current_genome.clone();
+                        optimizer.set_assigned_shift(&mut cand, u, 6, Some(s_sun));
+                        if optimizer.nurse_satisfies_hard_contracts(&cand, u) {
+                            let (is_feas, new_s8) = optimizer.eval_days_coverage(&cand, &[6]);
+                            if is_feas {
+                                let (_, old_s8) = optimizer.eval_days_coverage(current_genome, &[6]);
+                                let old_p = optimizer.eval_nurse_soft_penalty(current_genome, u);
+                                let new_p = optimizer.eval_nurse_soft_penalty(&cand, u);
+                                let delta = (new_p - old_p) + (new_s8 - old_s8);
+                                if delta < 0 {
+                                    *current_genome = cand;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Step 3: Direct Saturday Completion for remaining sun_only nurses
+            for u in 0..num_nurses {
+                let contract_u = optimizer.context.scenario.contracts.iter().find(|c| c.id == optimizer.context.scenario.nurses[u].contract).unwrap();
+                if contract_u.complete_weekends == 0 {
+                    continue;
+                }
+                let s_sat = optimizer.get_assigned_shift(current_genome, u, 5);
+                let s_sun = optimizer.get_assigned_shift(current_genome, u, 6);
+                if s_sat.is_none() && s_sun.is_some() {
+                    let s_sun = s_sun.unwrap();
+                    for s_sat in 0..num_shifts {
+                        if !optimizer.context.inverted.nurse_can_work[u][5][s_sat]
+                            || optimizer.context.inverted.forbidden_matrix[s_sat][s_sun]
+                        {
+                            continue;
+                        }
+                        let mut cand = current_genome.clone();
+                        optimizer.set_assigned_shift(&mut cand, u, 5, Some(s_sat));
+                        if optimizer.nurse_satisfies_hard_contracts(&cand, u) {
+                            let (is_feas, new_s8) = optimizer.eval_days_coverage(&cand, &[5]);
+                            if is_feas {
+                                let (_, old_s8) = optimizer.eval_days_coverage(current_genome, &[5]);
+                                let old_p = optimizer.eval_nurse_soft_penalty(current_genome, u);
+                                let new_p = optimizer.eval_nurse_soft_penalty(&cand, u);
+                                let delta = (new_p - old_p) + (new_s8 - old_s8);
+                                if delta < 0 {
+                                    *current_genome = cand;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Step 4: Weekend-to-Weekday Shift Relocation (move orphan weekend shift to undercovered weekday)
+            for u in 0..num_nurses {
+                let contract_u = optimizer.context.scenario.contracts.iter().find(|c| c.id == optimizer.context.scenario.nurses[u].contract).unwrap();
+                if contract_u.complete_weekends == 0 {
+                    continue;
+                }
+                let s_sat = optimizer.get_assigned_shift(current_genome, u, 5);
+                let s_sun = optimizer.get_assigned_shift(current_genome, u, 6);
+                if s_sat.is_some() ^ s_sun.is_some() {
+                    let d_wend = if s_sat.is_some() { 5 } else { 6 };
+                    for d_wk in 0..5 {
+                        if optimizer.get_assigned_shift(current_genome, u, d_wk).is_some() {
+                            continue;
+                        }
+                        for s_wk in 0..num_shifts {
+                            if !optimizer.context.inverted.nurse_can_work[u][d_wk][s_wk] {
+                                continue;
+                            }
+                            let mut cand = current_genome.clone();
+                            optimizer.set_assigned_shift(&mut cand, u, d_wend, None);
+                            optimizer.set_assigned_shift(&mut cand, u, d_wk, Some(s_wk));
+                            if optimizer.nurse_satisfies_hard_contracts(&cand, u) {
+                                let (feas_wend, s8_wend) = optimizer.eval_days_coverage(&cand, &[d_wend]);
+                                let (feas_wk, s8_wk) = optimizer.eval_days_coverage(&cand, &[d_wk]);
+                                if feas_wend && feas_wk {
+                                    let (_, old_s8_wend) = optimizer.eval_days_coverage(current_genome, &[d_wend]);
+                                    let (_, old_s8_wk) = optimizer.eval_days_coverage(current_genome, &[d_wk]);
+                                    let old_p = optimizer.eval_nurse_soft_penalty(current_genome, u);
+                                    let new_p = optimizer.eval_nurse_soft_penalty(&cand, u);
+                                    let delta = (new_p - old_p) + (s8_wend - old_s8_wend) + (s8_wk - old_s8_wk);
+                                    if delta < 0 {
+                                        *current_genome = cand;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Step 5: Orphan Weekend Unassignment (if coverage remains feasible and delta < 0)
+            for u in 0..num_nurses {
+                let contract_u = optimizer.context.scenario.contracts.iter().find(|c| c.id == optimizer.context.scenario.nurses[u].contract).unwrap();
+                if contract_u.complete_weekends == 0 {
+                    continue;
+                }
+                let s_sat = optimizer.get_assigned_shift(current_genome, u, 5);
+                let s_sun = optimizer.get_assigned_shift(current_genome, u, 6);
+                if s_sat.is_some() ^ s_sun.is_some() {
+                    let d_wend = if s_sat.is_some() { 5 } else { 6 };
+                    let mut cand = current_genome.clone();
+                    optimizer.set_assigned_shift(&mut cand, u, d_wend, None);
+                    if optimizer.nurse_satisfies_hard_contracts(&cand, u) {
+                        let (feas_wend, s8_wend) = optimizer.eval_days_coverage(&cand, &[d_wend]);
+                        if feas_wend {
+                            let (_, old_s8_wend) = optimizer.eval_days_coverage(current_genome, &[d_wend]);
+                            let old_p = optimizer.eval_nurse_soft_penalty(current_genome, u);
+                            let new_p = optimizer.eval_nurse_soft_penalty(&cand, u);
+                            let delta = (new_p - old_p) + (s8_wend - old_s8_wend);
+                            if delta < 0 {
+                                *current_genome = cand;
+                            }
+                        }
+                    }
+                }
+            }
+        };
+
+        let repair_shift_streaks = |current_genome: &mut InrcGenome| {
+            // Forward/backward direct streak completion when an adjacent day has deficit
+            for u in 0..num_nurses {
+                let pen_u = optimizer.eval_nurse_soft_penalty(current_genome, u);
+                if pen_u == 0 {
+                    continue;
+                }
+                for d in 0..num_days {
+                    if let Some(s) = optimizer.get_assigned_shift(current_genome, u, d) {
+                        let min_st = optimizer.context.scenario.shift_types[s].min_consecutive;
+                        if min_st <= 1 {
+                            continue;
+                        }
+
+                        // Try direct forward assignment on d+1
+                        if d + 1 < num_days && optimizer.get_assigned_shift(current_genome, u, d + 1).is_none() {
+                            if optimizer.context.inverted.nurse_can_work[u][d + 1][s] {
+                                let mut cand = current_genome.clone();
+                                optimizer.set_assigned_shift(&mut cand, u, d + 1, Some(s));
+                                if optimizer.nurse_satisfies_hard_contracts(&cand, u) {
+                                    let (is_feas, new_s8) = optimizer.eval_days_coverage(&cand, &[d + 1]);
+                                    if is_feas {
+                                        let (_, old_s8) = optimizer.eval_days_coverage(current_genome, &[d + 1]);
+                                        let old_p = optimizer.eval_nurse_soft_penalty(current_genome, u);
+                                        let new_p = optimizer.eval_nurse_soft_penalty(&cand, u);
+                                        let delta = (new_p - old_p) + (new_s8 - old_s8);
+                                        if delta < 0 {
+                                            *current_genome = cand;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Try direct backward assignment on d-1
+                        if d > 0 && optimizer.get_assigned_shift(current_genome, u, d - 1).is_none() {
+                            if optimizer.context.inverted.nurse_can_work[u][d - 1][s] {
+                                let mut cand = current_genome.clone();
+                                optimizer.set_assigned_shift(&mut cand, u, d - 1, Some(s));
+                                if optimizer.nurse_satisfies_hard_contracts(&cand, u) {
+                                    let (is_feas, new_s8) = optimizer.eval_days_coverage(&cand, &[d - 1]);
+                                    if is_feas {
+                                        let (_, old_s8) = optimizer.eval_days_coverage(current_genome, &[d - 1]);
+                                        let old_p = optimizer.eval_nurse_soft_penalty(current_genome, u);
+                                        let new_p = optimizer.eval_nurse_soft_penalty(&cand, u);
+                                        let delta = (new_p - old_p) + (new_s8 - old_s8);
+                                        if delta < 0 {
+                                            *current_genome = cand;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Transfer between nurses in same group
+            for u in 0..num_nurses {
+                let pen_u = optimizer.eval_nurse_soft_penalty(current_genome, u);
+                if pen_u == 0 {
+                    continue;
+                }
+                for d in 0..num_days {
+                    if let Some(s) = optimizer.get_assigned_shift(current_genome, u, d) {
+                        let min_st = optimizer.context.scenario.shift_types[s].min_consecutive;
+                        if min_st <= 1 {
+                            continue;
+                        }
+
+                        // Forward extension via transfer
+                        if d + 1 < num_days && optimizer.get_assigned_shift(current_genome, u, d + 1).is_none() {
+                            for grp in &eligible_groups {
+                                if !grp.contains(&u) {
+                                    continue;
+                                }
+                                for &v in grp {
+                                    if u == v {
+                                        continue;
+                                    }
+                                    if optimizer.get_assigned_shift(current_genome, v, d + 1) == Some(s) {
+                                        let old_p_u = optimizer.eval_nurse_soft_penalty(current_genome, u);
+                                        let old_p_v = optimizer.eval_nurse_soft_penalty(current_genome, v);
+
+                                        let mut cand = current_genome.clone();
+                                        optimizer.set_assigned_shift(&mut cand, v, d + 1, None);
+                                        optimizer.set_assigned_shift(&mut cand, u, d + 1, Some(s));
+
+                                        if optimizer.nurse_satisfies_hard_contracts(&cand, u)
+                                            && optimizer.nurse_satisfies_hard_contracts(&cand, v)
+                                        {
+                                            let new_p_u = optimizer.eval_nurse_soft_penalty(&cand, u);
+                                            let new_p_v = optimizer.eval_nurse_soft_penalty(&cand, v);
+                                            let delta = (new_p_u + new_p_v) - (old_p_u + old_p_v);
+                                            if delta < 0 {
+                                                *current_genome = cand;
+                                                break;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Backward extension via transfer
+                        if d > 0 && optimizer.get_assigned_shift(current_genome, u, d - 1).is_none() {
+                            for grp in &eligible_groups {
+                                if !grp.contains(&u) {
+                                    continue;
+                                }
+                                for &v in grp {
+                                    if u == v {
+                                        continue;
+                                    }
+                                    if optimizer.get_assigned_shift(current_genome, v, d - 1) == Some(s) {
+                                        let old_p_u = optimizer.eval_nurse_soft_penalty(current_genome, u);
+                                        let old_p_v = optimizer.eval_nurse_soft_penalty(current_genome, v);
+
+                                        let mut cand = current_genome.clone();
+                                        optimizer.set_assigned_shift(&mut cand, v, d - 1, None);
+                                        optimizer.set_assigned_shift(&mut cand, u, d - 1, Some(s));
+
+                                        if optimizer.nurse_satisfies_hard_contracts(&cand, u)
+                                            && optimizer.nurse_satisfies_hard_contracts(&cand, v)
+                                        {
+                                            let new_p_u = optimizer.eval_nurse_soft_penalty(&cand, u);
+                                            let new_p_v = optimizer.eval_nurse_soft_penalty(&cand, v);
+                                            let delta = (new_p_u + new_p_v) - (old_p_u + old_p_v);
+                                            if delta < 0 {
+                                                *current_genome = cand;
+                                                break;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        };
+
+        let repair_workload_balance = |current_genome: &mut InrcGenome| {
+            for u in 0..num_nurses {
+                let (_, max_a) = nurse_target_bands[u];
+                let mut cur_shifts = (0..num_days)
+                    .filter(|&d| optimizer.get_assigned_shift(current_genome, u, d).is_some())
+                    .count();
+                if cur_shifts <= max_a {
+                    continue;
+                }
+
+                for d in 0..num_days {
+                    if cur_shifts <= max_a {
+                        break;
+                    }
+                    if let Some(s) = optimizer.get_assigned_shift(current_genome, u, d) {
+                        for grp in &eligible_groups {
+                            if !grp.contains(&u) {
+                                continue;
+                            }
+                            for &v in grp {
+                                if u == v {
+                                    continue;
+                                }
+                                let (_, v_max_a) = nurse_target_bands[v];
+                                let v_shifts = (0..num_days)
+                                    .filter(|&day| optimizer.get_assigned_shift(current_genome, v, day).is_some())
+                                    .count();
+                                if v_shifts >= v_max_a {
+                                    continue;
+                                }
+                                if optimizer.get_assigned_shift(current_genome, v, d).is_some() {
+                                    continue;
+                                }
+                                if !optimizer.context.inverted.nurse_can_work[v][d][s] {
+                                    continue;
+                                }
+
+                                let old_p_u = optimizer.eval_nurse_soft_penalty(current_genome, u);
+                                let old_p_v = optimizer.eval_nurse_soft_penalty(current_genome, v);
+
+                                let mut cand = current_genome.clone();
+                                optimizer.set_assigned_shift(&mut cand, u, d, None);
+                                optimizer.set_assigned_shift(&mut cand, v, d, Some(s));
+
+                                if optimizer.nurse_satisfies_hard_contracts(&cand, u)
+                                    && optimizer.nurse_satisfies_hard_contracts(&cand, v)
+                                {
+                                    let (is_feas, _) = optimizer.eval_days_coverage(&cand, &[d]);
+                                    if is_feas {
+                                        let new_p_u = optimizer.eval_nurse_soft_penalty(&cand, u);
+                                        let new_p_v = optimizer.eval_nurse_soft_penalty(&cand, v);
+                                        let delta = (new_p_u + new_p_v) - (old_p_u + old_p_v);
+                                        if delta < 0 {
+                                            *current_genome = cand;
+                                            cur_shifts -= 1;
+                                            break;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        };
+
+        let repair_preferences = |current_genome: &mut InrcGenome| {
+            for u in 0..num_nurses {
+                for d1 in 0..num_days {
+                    if let Some(s_u) = optimizer.get_assigned_shift(current_genome, u, d1) {
+                        if !optimizer.context.inverted.nurse_requested_off[u][d1][s_u] {
+                            continue;
+                        }
+                        let mut resolved = false;
+                        for grp in &eligible_groups {
+                            if !grp.contains(&u) {
+                                continue;
+                            }
+                            for &v in grp {
+                                if u == v {
+                                    continue;
+                                }
+                                if optimizer.get_assigned_shift(current_genome, v, d1).is_some() {
+                                    continue;
+                                }
+                                if optimizer.context.inverted.nurse_requested_off[v][d1][s_u] {
+                                    continue;
+                                }
+                                if !optimizer.context.inverted.nurse_can_work[v][d1][s_u] {
+                                    continue;
+                                }
+
+                                // Try day swap with day d2 where v works and u is off
+                                for d2 in 0..num_days {
+                                    if d1 == d2 {
+                                        continue;
+                                    }
+                                    if optimizer.get_assigned_shift(current_genome, u, d2).is_some() {
+                                        continue;
+                                    }
+                                    if let Some(s_v) = optimizer.get_assigned_shift(current_genome, v, d2) {
+                                        if optimizer.context.inverted.nurse_requested_off[u][d2][s_v] {
+                                            continue;
+                                        }
+                                        if !optimizer.context.inverted.nurse_can_work[u][d2][s_v] {
+                                            continue;
+                                        }
+
+                                        let old_p_u = optimizer.eval_nurse_soft_penalty(current_genome, u);
+                                        let old_p_v = optimizer.eval_nurse_soft_penalty(current_genome, v);
+
+                                        let mut cand = current_genome.clone();
+                                        optimizer.set_assigned_shift(&mut cand, u, d1, None);
+                                        optimizer.set_assigned_shift(&mut cand, v, d1, Some(s_u));
+                                        optimizer.set_assigned_shift(&mut cand, v, d2, None);
+                                        optimizer.set_assigned_shift(&mut cand, u, d2, Some(s_v));
+
+                                        if optimizer.nurse_satisfies_hard_contracts(&cand, u)
+                                            && optimizer.nurse_satisfies_hard_contracts(&cand, v)
+                                        {
+                                            let (f1, _) = optimizer.eval_days_coverage(&cand, &[d1]);
+                                            let (f2, _) = optimizer.eval_days_coverage(&cand, &[d2]);
+                                            if f1 && f2 {
+                                                let new_p_u = optimizer.eval_nurse_soft_penalty(&cand, u);
+                                                let new_p_v = optimizer.eval_nurse_soft_penalty(&cand, v);
+                                                let delta = (new_p_u + new_p_v) - (old_p_u + old_p_v);
+                                                if delta < 0 {
+                                                    *current_genome = cand;
+                                                    resolved = true;
+                                                    break;
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                if resolved {
+                                    break;
+                                }
+
+                                // Direct transfer from u to v if v has capacity
+                                let (_, max_v) = nurse_target_bands[v];
+                                let v_count = (0..num_days)
+                                    .filter(|&day| optimizer.get_assigned_shift(current_genome, v, day).is_some())
+                                    .count();
+                                if v_count < max_v {
+                                    let old_p_u = optimizer.eval_nurse_soft_penalty(current_genome, u);
+                                    let old_p_v = optimizer.eval_nurse_soft_penalty(current_genome, v);
+
+                                    let mut cand = current_genome.clone();
+                                    optimizer.set_assigned_shift(&mut cand, u, d1, None);
+                                    optimizer.set_assigned_shift(&mut cand, v, d1, Some(s_u));
+
+                                    if optimizer.nurse_satisfies_hard_contracts(&cand, u)
+                                        && optimizer.nurse_satisfies_hard_contracts(&cand, v)
+                                    {
+                                        let (f1, _) = optimizer.eval_days_coverage(&cand, &[d1]);
+                                        if f1 {
+                                            let new_p_u = optimizer.eval_nurse_soft_penalty(&cand, u);
+                                            let new_p_v = optimizer.eval_nurse_soft_penalty(&cand, v);
+                                            let delta = (new_p_u + new_p_v) - (old_p_u + old_p_v);
+                                            if delta < 0 {
+                                                *current_genome = cand;
+                                                resolved = true;
+                                                break;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            if resolved {
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        };
+
         run_shift_streak_harmonizer(&mut best_genome);
+        repair_complete_weekends(&mut best_genome);
+        repair_shift_streaks(&mut best_genome);
+        repair_preferences(&mut best_genome);
+        repair_workload_balance(&mut best_genome);
 
         // Post-VND Min-Cost Flow Polish (capture any remaining free optimal coverage gains)
         flow.optimize_all_days(&optimizer, &mut best_genome, &pacing);
 
         // Final polish pass for shift streak continuity
         run_shift_streak_harmonizer(&mut best_genome);
+        repair_complete_weekends(&mut best_genome);
+        repair_shift_streaks(&mut best_genome);
+        repair_preferences(&mut best_genome);
+        repair_workload_balance(&mut best_genome);
 
         // Final Hard Constraint Safety Check (guarantee 0 HC)
         optimizer.repair_hard_constraints(&mut best_genome);

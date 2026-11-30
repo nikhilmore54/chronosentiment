@@ -61,6 +61,7 @@ pub struct InvertedContext {
     pub shift_min_consecutive: Vec<usize>,
     pub shift_max_consecutive: Vec<usize>,
     pub nurse_complete_weekends: Vec<bool>,
+    pub nurse_avoid_weekend: Vec<bool>,
 }
 
 impl InvertedContext {
@@ -188,24 +189,16 @@ impl InvertedContext {
             nurse_secondary_skills.push(secondary);
         }
 
-        let nurse_target_bands: Vec<(usize, usize)> = (0..num_nurses)
-            .map(|n| {
-                let contract = scenario
-                    .contracts
-                    .iter()
-                    .find(|c| c.id == scenario.nurses[n].contract)
-                    .unwrap();
-                let min_a = if contract.max_assignments < scenario.number_of_weeks * contract.min_consecutive_working_days {
-                    0
-                } else {
-                    contract.min_assignments / scenario.number_of_weeks
-                };
-                let max_a = ((contract.max_assignments as f64
-                    / scenario.number_of_weeks as f64)
-                    .ceil() as usize)
-                    .max(contract.min_consecutive_working_days);
-                (min_a, max_a)
-            })
+        let pacing = crate::inrc::pacing::HorizonPacing::compute(scenario, week_data, history);
+        let nurse_target_bands: Vec<(usize, usize)> = pacing
+            .nurse_targets
+            .iter()
+            .map(|t| (t.min_assignments, t.max_assignments))
+            .collect();
+        let nurse_avoid_weekend: Vec<bool> = pacing
+            .nurse_targets
+            .iter()
+            .map(|t| t.avoid_weekend)
             .collect();
 
         let mut forbidden_matrix = vec![vec![false; num_shifts]; num_shifts];
@@ -318,6 +311,7 @@ impl InvertedContext {
             shift_min_consecutive,
             shift_max_consecutive,
             nurse_complete_weekends,
+            nurse_avoid_weekend,
         }
     }
 
@@ -356,13 +350,22 @@ impl InvertedContext {
                         .collect();
                     if !wend_candidates.is_empty() {
                         candidates = wend_candidates;
+                    } else {
+                        let non_avoid: Vec<usize> = candidates
+                            .iter()
+                            .copied()
+                            .filter(|&n| !self.nurse_avoid_weekend[n])
+                            .collect();
+                        if !non_avoid.is_empty() {
+                            candidates = non_avoid;
+                        }
                     }
                 } else if d == 5 {
                     // Saturday (d=5): prefer nurses who can work both weekend days within max_a
                     let sat_candidates: Vec<usize> = candidates
                         .iter()
                         .copied()
-                        .filter(|&n| !self.nurse_complete_weekends[n] || shift_counts[n] + 2 <= self.nurse_target_bands[n].1)
+                        .filter(|&n| !self.nurse_avoid_weekend[n] && (!self.nurse_complete_weekends[n] || shift_counts[n] + 2 <= self.nurse_target_bands[n].1))
                         .collect();
                     if !sat_candidates.is_empty() {
                         candidates = sat_candidates;
@@ -584,6 +587,9 @@ impl InvertedContext {
                                     return false;
                                 }
                             }
+                        }
+                        if (d == 5 || d == 6) && self.nurse_avoid_weekend[n] {
+                            return false;
                         }
                         // Complete weekend consistency
                         if self.nurse_complete_weekends[n] {

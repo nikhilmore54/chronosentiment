@@ -59,6 +59,7 @@ impl NursePricingSolver {
             .find(|h| &h.nurse == &nurse.id);
 
         let prev_total_assignments = hist.map(|h| h.number_of_assignments).unwrap_or(0);
+        let hist_working_weekends = hist.map(|h| h.number_of_working_weekends).unwrap_or(0);
 
         let hist_work_streak = hist
             .map(|h| {
@@ -253,6 +254,9 @@ impl NursePricingSolver {
                                     if sat_worked != sun_worked {
                                         step_cost += 30; // S6 incomplete weekend penalty
                                     }
+                                    if (sat_worked || sun_worked) && hist_working_weekends >= contract.max_working_weekends {
+                                        step_cost += 30; // S7 max working weekends penalty
+                                    }
                                 }
 
                                 if next_s > 0 {
@@ -294,28 +298,22 @@ impl NursePricingSolver {
                             continue;
                         }
 
-                        // S1 contract assignment bound penalty (exact zero penalty within [weekly_min, weekly_max] band)
-                        let weekly_min = if contract.max_assignments < optimizer.context.scenario.number_of_weeks * contract.min_consecutive_working_days {
-                            0
-                        } else {
-                            contract.min_assignments / optimizer.context.scenario.number_of_weeks
-                        };
-                        let weekly_max = ((contract.max_assignments as f64
-                            / optimizer.context.scenario.number_of_weeks as f64)
-                            .ceil() as usize)
-                            .max(contract.min_consecutive_working_days);
-                        if end_a < weekly_min {
-                            c += (weekly_min - end_a) as i32 * 20;
-                        } else if end_a > weekly_max {
-                            c += (end_a - weekly_max) as i32 * 20;
+                        // Dynamic horizon pacing target band penalty
+                        let (target_min, target_max) = optimizer.context.inverted.nurse_target_bands[nurse_idx];
+                        if end_a < target_min {
+                            c += (target_min - end_a) as i32 * 20;
+                        } else if end_a > target_max {
+                            c += (end_a - target_max) as i32 * 20;
                         }
 
-                        // Terminal Sunday boundary lookahead (only for intermediate weeks w < W - 1 and active work shifts)
+                        // Terminal Sunday boundary lookahead (for intermediate weeks w < W - 1)
                         let num_weeks = optimizer.context.scenario.number_of_weeks;
                         let week_k = (optimizer.context.history.week + 1).min(num_weeks);
-                        if week_k < num_weeks && end_s > 0 {
-                            if end_streak < contract.min_consecutive_working_days {
-                                c += (contract.min_consecutive_working_days - end_streak) as i32 * 30;
+                        if week_k < num_weeks {
+                            if end_s > 0 {
+                                if end_streak < contract.min_consecutive_working_days {
+                                    c += (contract.min_consecutive_working_days - end_streak) as i32 * 30;
+                                }
                             }
                         }
 

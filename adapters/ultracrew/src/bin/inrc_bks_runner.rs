@@ -111,6 +111,29 @@ pub struct InstanceBenchmarkTelemetry {
     pub total_solve_time_ms: f64,
 }
 
+fn find_java_binary() -> Option<PathBuf> {
+    if let Ok(output) = std::process::Command::new("java").arg("-version").output() {
+        if output.status.success() {
+            return Some(PathBuf::from("java"));
+        }
+    }
+    let candidates = [
+        "/opt/homebrew/Cellar/openjdk@21/21.0.6/bin/java",
+        "/opt/homebrew/opt/openjdk@21/bin/java",
+        "/opt/homebrew/opt/openjdk/bin/java",
+        "/opt/homebrew/opt/openjdk@17/bin/java",
+        "/opt/homebrew/Cellar/openjdk/25.0.2/bin/java",
+        "/usr/local/opt/openjdk/bin/java",
+    ];
+    for c in &candidates {
+        let p = PathBuf::from(c);
+        if p.exists() {
+            return Some(p);
+        }
+    }
+    None
+}
+
 fn get_data_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("tests")
@@ -144,9 +167,9 @@ fn run_single_instance(
     let scenario_path = scenario_dir.join(format!("Sc-{}.json", entry.scenario));
     let init_history_path = scenario_dir.join(format!("H0-{}-{}.json", entry.scenario, entry.history_idx));
 
-    let scenario = parse_scenario(scenario_path)
+    let scenario = parse_scenario(&scenario_path)
         .map_err(|e| format!("Failed to parse scenario for {}: {:?}", entry.instance_code, e))?;
-    let mut current_history = parse_history(init_history_path)
+    let mut current_history = parse_history(&init_history_path)
         .map_err(|e| format!("Failed to parse initial history for {}: {:?}", entry.instance_code, e))?;
 
     let ecology = WorkforceEcology::new();
@@ -163,6 +186,9 @@ fn run_single_instance(
     let mut all_feasible = true;
     let mut total_hard_violations = 0usize;
     let mut hard_violations_by_type: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+
+    let sol_dir = data_dir.parent().unwrap().parent().unwrap().join("target").join("inrc_solutions").join(&entry.instance_code);
+    fs::create_dir_all(&sol_dir).ok();
 
     for (week_num, &wd_idx) in entry.week_indices.iter().enumerate() {
         let wd_path = scenario_dir.join(format!("WD-{}-{}.json", entry.scenario, wd_idx));
@@ -224,6 +250,8 @@ fn run_single_instance(
             let genome = InrcGenome {
                 bits: next_state.genome_bits.clone(),
             };
+            let sol_path = sol_dir.join(format!("sol-w{}.txt", week_num));
+            let _ = ultracrew::inrc::exporter::export_inrc_solution(&genome, context.clone(), week_num, &sol_path);
             current_history = extract_next_history(&context, &genome);
 
             weekly_telemetry.push(WeeklyBenchmarkTelemetry {
@@ -238,9 +266,96 @@ fn run_single_instance(
         }
     }
 
+    let mut validator_penalty: Option<i32> = None;
+    let mut validator_feasible: Option<bool> = None;
+
+    if let Some(java_bin) = find_java_binary() {
+        let validator_jar = data_dir.join("validator.jar");
+        if validator_jar.exists() {
+            let mut cmd = std::process::Command::new(java_bin);
+            cmd.arg("-jar").arg(&validator_jar);
+            cmd.arg("--sce").arg(&scenario_path);
+            cmd.arg("--his").arg(&init_history_path);
+            cmd.arg("--weeks");
+            for &wd_idx in entry.week_indices {
+                cmd.arg(scenario_dir.join(format!("WD-{}-{}.json", entry.scenario, wd_idx)));
+            }
+            cmd.arg("--sols");
+            for w in 0..entry.num_weeks {
+                cmd.arg(sol_dir.join(format!("sol-w{}.txt", w)));
+            }
+            cmd.arg("--verbose");
+
+            if let Ok(output) = cmd.output() {
+                let stdout = String::from_utf8_lossy(&output.stdout);
+                let mut cost_map = std::collections::HashMap::new();
+                let mut total_cost: Option<i32> = None;
+                let mut hc_violations: usize = 0;
+
+                for line in stdout.lines() {
+                    let trim = line.trim();
+                    if trim.starts_with("Total cost:") {
+                        if let Some(val_str) = trim.split(':').nth(1) {
+                            if let Ok(c) = val_str.trim().parse::<i32>() {
+                                total_cost = Some(c);
+                            }
+                        }
+                    } else if trim.starts_with("Minimal coverage constraints:")
+                        || trim.starts_with("Required skill constraints:")
+                        || trim.starts_with("Illegal shift type succession constraints:")
+                        || trim.starts_with("Single assignment per day:")
+                    {
+                        if let Some(val_str) = trim.split(':').nth(1) {
+                            if let Ok(c) = val_str.trim().parse::<usize>() {
+                                hc_violations += c;
+                            }
+                        }
+                    } else if trim.contains("constraints:")
+                        || trim.starts_with("Preferences:")
+                        || trim.starts_with("Complete weekends:")
+                        || trim.starts_with("Max working weekend:")
+                    {
+                        let parts: Vec<&str> = trim.split(':').collect();
+                        if parts.len() == 2 {
+                            if let Ok(c) = parts[1].trim().parse::<i32>() {
+                                cost_map.insert(parts[0].trim().to_string(), c);
+                            }
+                        }
+                    }
+                }
+
+                let is_feas = hc_violations == 0 && !stdout.contains("INFEASIBLE");
+                validator_feasible = Some(is_feas);
+                validator_penalty = total_cost;
+
+                if let Some(cost) = total_cost {
+                    println!(
+                        "    [VALIDATOR.JAR] [{}] Official Cost: {} | HC: {} (Feasible: {}) | Coralys Internal: {} (Diff: {:+})",
+                        entry.instance_code, cost, hc_violations, is_feas, total_penalty, cost - total_penalty
+                    );
+                    println!(
+                        "      Breakdown: S1(assign)={} S2(streak)={} S3(day_off)={} S4(pref)={} S5(wend)={} S6(max_wend)={} S8(opt_cov)={}",
+                        cost_map.get("Total assignment constraints").unwrap_or(&0),
+                        cost_map.get("Consecutive constraints").unwrap_or(&0),
+                        cost_map.get("Non working days constraints").unwrap_or(&0),
+                        cost_map.get("Preferences").unwrap_or(&0),
+                        cost_map.get("Complete weekends").unwrap_or(&0),
+                        cost_map.get("Max working weekend").unwrap_or(&0),
+                        cost_map.get("Optimal coverage constraints").unwrap_or(&0)
+                    );
+                } else {
+                    eprintln!("    [VALIDATOR.JAR] Could not parse output: {}", stdout);
+                }
+            }
+        }
+    }
+
+    let final_penalty = validator_penalty.unwrap_or(total_penalty);
+    let final_feasible = validator_feasible.unwrap_or(all_feasible);
+
     let total_time_ms = start_total.elapsed().as_secs_f64() * 1000.0;
     let gap_pct = if entry.best_known_ub > 0 {
-        ((total_penalty - entry.best_known_ub) as f64 / entry.best_known_ub as f64) * 100.0
+        ((final_penalty - entry.best_known_ub) as f64 / entry.best_known_ub as f64) * 100.0
     } else {
         0.0
     };
@@ -258,9 +373,9 @@ fn run_single_instance(
         romer_mellouli_bks: entry.romer_mellouli(),
         legrain_et_al_bks: entry.legrain_et_al(),
         lit_source: entry.lit_source().to_string(),
-        coralys_penalty: total_penalty,
+        coralys_penalty: final_penalty,
         optimality_gap_pct: gap_pct,
-        is_feasible: all_feasible,
+        is_feasible: final_feasible,
         total_hard_violations,
         hard_violations_by_type,
         weekly_breakdown: weekly_telemetry,

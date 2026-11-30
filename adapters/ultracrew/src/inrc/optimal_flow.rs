@@ -98,6 +98,10 @@ impl DailyOptimalFlow {
                     continue; // Avoid creating isolated 1-day assignment that violates min working days
                 }
 
+                if (day == 5 || day == 6) && target.avoid_weekend {
+                    continue;
+                }
+
                 if contract.complete_weekends > 0 {
                     if day == 6 && optimizer.get_assigned_shift(genome, n, 5).is_none() {
                         continue; // Cannot assign Sunday without Saturday
@@ -177,6 +181,9 @@ impl DailyOptimalFlow {
                     }
 
                     let delta_s8 = cand_s8 - current_s8;
+                    if delta_s8 >= 0 {
+                        continue; // Strictly require reduction in S8 optimal coverage deficit
+                    }
                     let new_p_n = optimizer.eval_nurse_soft_penalty(&cand, n);
                     let delta_nurse = new_p_n - old_p_n;
 
@@ -321,6 +328,9 @@ impl DailyOptimalFlow {
                     if week_assignments + block_len > target.max_assignments {
                         continue;
                     }
+                    if days.iter().any(|&d| d >= 5) && target.avoid_weekend {
+                        continue;
+                    }
 
                     let old_p_n = optimizer.eval_nurse_soft_penalty(genome, n);
 
@@ -375,6 +385,9 @@ impl DailyOptimalFlow {
                         }
 
                         let delta_s8 = cand_s8 - current_s8;
+                        if delta_s8 >= 0 {
+                            continue; // Strictly require reduction in S8 optimal coverage deficit
+                        }
                         let new_p_n = optimizer.eval_nurse_soft_penalty(&cand, n);
                         let delta_nurse = new_p_n - old_p_n;
                         let net_delta = delta_s8 + delta_nurse;

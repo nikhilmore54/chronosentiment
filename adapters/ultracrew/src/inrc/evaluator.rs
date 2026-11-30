@@ -896,29 +896,52 @@ impl InrcOptimizer {
             penalty += contract.complete_weekends as i32 * weights.complete_weekends;
         }
 
-        // S7: Max working weekends
+        // S7: Max working weekends (accounting for cumulative horizon history and pacing cohort)
         let works_weekend = works_saturday || works_sunday;
-        let total_working_weekends = if works_weekend { 1 } else { 0 };
-        if total_working_weekends > contract.max_working_weekends {
-            penalty += (total_working_weekends - contract.max_working_weekends) as i32
-                * weights.max_working_weekends;
+        let hist_weekends = hist.map(|h| h.number_of_working_weekends).unwrap_or(0);
+        let prev_excess = hist_weekends.saturating_sub(contract.max_working_weekends);
+        let new_total_weekends = hist_weekends + if works_weekend { 1 } else { 0 };
+        let new_excess = new_total_weekends.saturating_sub(contract.max_working_weekends);
+        let marginal_weekend_excess = new_excess.saturating_sub(prev_excess);
+        if marginal_weekend_excess > 0 {
+            penalty += marginal_weekend_excess as i32 * weights.max_working_weekends;
+        } else if works_weekend && self.context.inverted.nurse_avoid_weekend[n] {
+            // Shadow weekend penalty for working outside designated weekend cohort
+            penalty += weights.max_working_weekends;
         }
 
-        // S1: Assignments
-        let weekly_min = if contract.max_assignments < self.context.scenario.number_of_weeks * contract.min_consecutive_working_days {
-            0
-        } else {
-            contract.min_assignments / self.context.scenario.number_of_weeks
-        };
-        let weekly_max = ((contract.max_assignments as f64
-            / self.context.scenario.number_of_weeks as f64)
-            .ceil() as usize)
-            .max(contract.min_consecutive_working_days);
-        if week_assignments < weekly_min {
-            penalty += (weekly_min - week_assignments) as i32 * weights.assignments;
+        // S1 / S6: Assignments (accounting for cumulative horizon history and pacing)
+        let hist_assignments = hist.map(|h| h.number_of_assignments).unwrap_or(0);
+        let total_assignments = hist_assignments + week_assignments;
+        let total_weeks = self.context.scenario.number_of_weeks;
+        let current_week = self.context.history.week;
+        let remaining_weeks = total_weeks.saturating_sub(current_week);
+
+        // 1. Marginal penalty for exceeding contract max assignments
+        let prev_a_excess = hist_assignments.saturating_sub(contract.max_assignments);
+        let new_a_excess = total_assignments.saturating_sub(contract.max_assignments);
+        let marginal_a_excess = new_a_excess.saturating_sub(prev_a_excess);
+        if marginal_a_excess > 0 {
+            penalty += marginal_a_excess as i32 * weights.assignments;
         }
-        if week_assignments > weekly_max {
-            penalty += (week_assignments - weekly_max) as i32 * weights.assignments;
+
+        // 2. Final week minimum assignments check OR intermediate pacing check
+        if remaining_weeks <= 1 {
+            if total_assignments < contract.min_assignments {
+                penalty += (contract.min_assignments - total_assignments) as i32 * weights.assignments;
+            }
+        } else {
+            let max_possible_future = (remaining_weeks - 1) * contract.max_consecutive_working_days.min(5);
+            if total_assignments + max_possible_future < contract.min_assignments {
+                let unrecoverable = contract.min_assignments - (total_assignments + max_possible_future);
+                penalty += unrecoverable as i32 * weights.assignments;
+            }
+            let (target_min, target_max) = self.context.inverted.nurse_target_bands[n];
+            if week_assignments > target_max && total_assignments <= contract.max_assignments {
+                penalty += (week_assignments - target_max) as i32 * weights.assignments;
+            } else if week_assignments < target_min {
+                penalty += (target_min - week_assignments) as i32 * (weights.assignments / 2).max(10);
+            }
         }
 
         penalty
@@ -1111,10 +1134,9 @@ impl InrcOptimizer {
 
             for n in 0..num_nurses {
                 let old_p = self.eval_nurse_soft_penalty(genome, n);
-                if old_p == 0 {
-                    continue;
-                }
-
+                let cur_shifts = (0..self.context.num_days)
+                    .filter(|&d| self.get_assigned_shift(genome, n, d).is_some())
+                    .count();
                 let contract = self
                     .context
                     .scenario
@@ -1123,46 +1145,59 @@ impl InrcOptimizer {
                     .find(|c| c.id == self.context.scenario.nurses[n].contract)
                     .unwrap();
 
+                let max_a = contract.max_consecutive_working_days.min(5);
+                if old_p == 0 && cur_shifts >= max_a {
+                    continue;
+                }
+
                 let target = (contract.min_assignments + contract.max_assignments)
                     / (2 * self.context.scenario.number_of_weeks);
 
                 let mut best_cand: Option<(InrcGenome, i32)> = None;
                 let mut max_gain = 0;
 
+                let targets_to_test = if cur_shifts < max_a {
+                    vec![target, max_a]
+                } else {
+                    vec![target]
+                };
+
                 // Test dynamic pricing across shadow credits and zero credits
-                for credits in &[&shadow_credits, &zero_credits] {
-                    if let Some(cand_rot) = pricing_solver.solve_optimal_rotation(self, n, credits, target) {
-                        let mut test_genome = genome.clone();
-                        let mut changed_days = Vec::new();
-                        for d in 0..self.context.num_days {
-                            let cur_s = self.get_assigned_shift(genome, n, d);
-                            let rot_s = cand_rot[d];
-                            if cur_s != rot_s {
-                                changed_days.push(d);
-                                self.set_assigned_shift(&mut test_genome, n, d, rot_s);
+                for &t_tgt in &targets_to_test {
+                    for credits in &[&shadow_credits, &zero_credits] {
+                        if let Some(cand_rot) = pricing_solver.solve_optimal_rotation(self, n, credits, t_tgt) {
+                            let mut test_genome = genome.clone();
+                            let mut changed_days = Vec::new();
+                            for d in 0..self.context.num_days {
+                                let cur_s = self.get_assigned_shift(genome, n, d);
+                                let rot_s = cand_rot[d];
+                                if cur_s != rot_s {
+                                    changed_days.push(d);
+                                    self.set_assigned_shift(&mut test_genome, n, d, rot_s);
+                                }
                             }
-                        }
 
-                        if changed_days.is_empty() {
-                            continue;
-                        }
+                            if changed_days.is_empty() {
+                                continue;
+                            }
 
-                        if !self.nurse_satisfies_hard_contracts(&test_genome, n) {
-                            continue;
-                        }
+                            if !self.nurse_satisfies_hard_contracts(&test_genome, n) {
+                                continue;
+                            }
 
-                        let (is_feas, new_s8) = self.eval_days_coverage(&test_genome, &changed_days);
-                        if !is_feas {
-                            continue;
-                        }
+                            let (is_feas, new_s8) = self.eval_days_coverage(&test_genome, &changed_days);
+                            if !is_feas {
+                                continue;
+                            }
 
-                        let (_, old_s8) = self.eval_days_coverage(genome, &changed_days);
-                        let new_p = self.eval_nurse_soft_penalty(&test_genome, n);
-                        let gain = (old_p - new_p) + (old_s8 - new_s8);
+                            let (_, old_s8) = self.eval_days_coverage(genome, &changed_days);
+                            let new_p = self.eval_nurse_soft_penalty(&test_genome, n);
+                            let gain = (old_p - new_p) + (old_s8 - new_s8);
 
-                        if gain > max_gain {
-                            max_gain = gain;
-                            best_cand = Some((test_genome, gain));
+                            if gain > max_gain {
+                                max_gain = gain;
+                                best_cand = Some((test_genome, gain));
+                            }
                         }
                     }
                 }
@@ -1553,28 +1588,16 @@ impl<'a> InrcAnnealingDomain<'a> {
             }
         }
 
-        let nurse_target_bands: Vec<(usize, usize)> = (0..num_nurses)
-            .map(|n| {
-                let contract = optimizer
-                    .context
-                    .scenario
-                    .contracts
-                    .iter()
-                    .find(|c| c.id == optimizer.context.scenario.nurses[n].contract)
-                    .unwrap();
-                let min_a = contract.min_assignments / optimizer.context.scenario.number_of_weeks;
-                let max_a = (contract.max_assignments as f64
-                    / optimizer.context.scenario.number_of_weeks as f64)
-                    .ceil() as usize;
-                (min_a, max_a)
-            })
-            .collect();
-
         let pacing = super::pacing::HorizonPacing::compute(
             &optimizer.context.scenario,
             &optimizer.context.week_data,
             &optimizer.context.history,
         );
+        let nurse_target_bands: Vec<(usize, usize)> = pacing
+            .nurse_targets
+            .iter()
+            .map(|t| (t.min_assignments, t.max_assignments))
+            .collect();
         let optimal_flow = super::optimal_flow::DailyOptimalFlow::new();
         let ruin_recreate = super::ruin_recreate::ClusterRuinRecreate::new();
         let contract_clusters = super::ruin_recreate::ClusterRuinRecreate::find_contract_clusters(optimizer);
@@ -1632,8 +1655,8 @@ impl<'a> InrcAnnealingDomain<'a> {
                         self.optimizer.set_assigned_shift(&mut cand, v, d, s_u);
                     }
 
-                    if !self.optimizer.nurse_has_forbidden_succession(&cand, u)
-                        && !self.optimizer.nurse_has_forbidden_succession(&cand, v)
+                    if self.optimizer.nurse_satisfies_hard_contracts(&cand, u)
+                        && self.optimizer.nurse_satisfies_hard_contracts(&cand, v)
                     {
                         let new_p_u = self.optimizer.eval_nurse_soft_penalty(&cand, u);
                         let new_p_v = self.optimizer.eval_nurse_soft_penalty(&cand, v);
@@ -1681,7 +1704,7 @@ impl<'a> InrcAnnealingDomain<'a> {
                         }
                     }
 
-                    if !changed_days.is_empty() && !self.optimizer.nurse_has_forbidden_succession(&cand, n) {
+                    if !changed_days.is_empty() && self.optimizer.nurse_satisfies_hard_contracts(&cand, n) {
                         let (is_feas, new_s8) = self.optimizer.eval_days_coverage(&cand, &changed_days);
                         if is_feas {
                             let (_, old_s8) = self.optimizer.eval_days_coverage(current, &changed_days);
@@ -1726,8 +1749,8 @@ impl<'a> InrcAnnealingDomain<'a> {
                         self.optimizer.set_assigned_shift(&mut cand, v, 6, None);
                         self.optimizer.set_assigned_shift(&mut cand, u, 6, Some(s_sun));
 
-                        if !self.optimizer.nurse_has_forbidden_succession(&cand, u)
-                            && !self.optimizer.nurse_has_forbidden_succession(&cand, v)
+                        if self.optimizer.nurse_satisfies_hard_contracts(&cand, u)
+                            && self.optimizer.nurse_satisfies_hard_contracts(&cand, v)
                         {
                             let (new_feas, new_s8) = self.optimizer.eval_days_coverage(&cand, &[6]);
                             if new_feas {
@@ -1835,7 +1858,7 @@ impl<'a> InrcAnnealingDomain<'a> {
                             && self.optimizer.nurse_satisfies_hard_contracts(&cand, u)
                         {
                             let (new_feas, new_s8) = self.optimizer.eval_days_coverage(&cand, days);
-                            if new_feas {
+                            if new_feas && new_s8 < old_s8 {
                                 let new_p_u = self.optimizer.eval_nurse_soft_penalty(&cand, u);
                                 let delta = (new_p_u - old_p_u) + (new_s8 - old_s8);
                                 return Some((cand, delta as f64));
@@ -1926,8 +1949,8 @@ impl<'a> InrcAnnealingDomain<'a> {
                         self.optimizer.set_assigned_shift(&mut cand, n, d, None);
                         self.optimizer.set_assigned_shift(&mut cand, u, d, s_n);
 
-                        let valid = !self.optimizer.nurse_has_forbidden_succession(&cand, n)
-                            && !self.optimizer.nurse_has_forbidden_succession(&cand, u);
+                        let valid = self.optimizer.nurse_satisfies_hard_contracts(&cand, n)
+                            && self.optimizer.nurse_satisfies_hard_contracts(&cand, u);
                         let (new_feas, new_s8) = if valid {
                             self.optimizer.eval_days_coverage(&cand, &[d])
                         } else {
@@ -2043,8 +2066,8 @@ impl<'a> InrcAnnealingDomain<'a> {
                             self.optimizer.set_assigned_shift(&mut cand, v, d, s);
                         }
 
-                        let valid = !self.optimizer.nurse_has_forbidden_succession(&cand, u)
-                            && !self.optimizer.nurse_has_forbidden_succession(&cand, v);
+                        let valid = self.optimizer.nurse_satisfies_hard_contracts(&cand, u)
+                            && self.optimizer.nurse_satisfies_hard_contracts(&cand, v);
                         let (new_feas, new_s8) = if valid {
                             self.optimizer.eval_days_coverage(&cand, &days)
                         } else {
@@ -2128,7 +2151,7 @@ impl<'a> InrcAnnealingDomain<'a> {
                     self.optimizer.set_assigned_shift(&mut cand, n, d, new_shift);
                 }
 
-                if self.optimizer.nurse_has_forbidden_succession(&cand, n) {
+                if !self.optimizer.nurse_satisfies_hard_contracts(&cand, n) {
                     return None;
                 }
 
@@ -2216,8 +2239,8 @@ impl<'a> InrcAnnealingDomain<'a> {
                     self.optimizer.set_assigned_shift(&mut cand, n2, d, s1);
                 }
 
-                let valid_succession = !self.optimizer.nurse_has_forbidden_succession(&cand, n1)
-                    && !self.optimizer.nurse_has_forbidden_succession(&cand, n2);
+                let valid_succession = self.optimizer.nurse_satisfies_hard_contracts(&cand, n1)
+                    && self.optimizer.nurse_satisfies_hard_contracts(&cand, n2);
 
                 if !valid_succession {
                     return None;
@@ -2993,73 +3016,89 @@ impl FitnessEvaluator<InrcGenome> for InrcOptimizer {
                 }
             }
 
-            // S7: Max Working Weekends
+            // S7: Max Working Weekends (accounting for cumulative horizon history)
             let works_weekend = works_saturday || works_sunday;
-            // The validator does not accumulate history weekends for S7 when validating single weeks.
-            // To achieve perfect parity with the official validator, we match this behavior.
-            let total_working_weekends = if works_weekend { 1 } else { 0 };
-            if total_working_weekends > contract.max_working_weekends {
-                let excess = total_working_weekends - contract.max_working_weekends;
-                let cost = excess as i32 * weights.max_working_weekends;
+            let hist_weekends = hist.map(|h| h.number_of_working_weekends).unwrap_or(0);
+            let prev_excess = hist_weekends.saturating_sub(contract.max_working_weekends);
+            let new_total_weekends = hist_weekends + if works_weekend { 1 } else { 0 };
+            let new_excess = new_total_weekends.saturating_sub(contract.max_working_weekends);
+            let marginal_excess = new_excess.saturating_sub(prev_excess);
+            if marginal_excess > 0 {
+                let cost = marginal_excess as i32 * weights.max_working_weekends;
                 weekend_penalty += cost;
                 soft_violations.push(Violation {
                     constraint_id: "S7_MaxWorkingWeekends".to_string(),
                     severity: "Soft".to_string(),
-                    value: Some(total_working_weekends as f64),
+                    value: Some(new_total_weekends as f64),
                     expected: format!("<= {}", contract.max_working_weekends),
-                    actual: total_working_weekends.to_string(),
+                    actual: new_total_weekends.to_string(),
                     description: format!(
                         "Nurse {} exceeded max working weekends: {} (maximum {})",
-                        nurse.id, total_working_weekends, contract.max_working_weekends
+                        nurse.id, new_total_weekends, contract.max_working_weekends
                     ),
                     penalty: cost,
                 });
             }
 
-            // S1: Assignments (Scaled for 1 week)
-            let weekly_min = if contract.max_assignments < self.context.scenario.number_of_weeks * contract.min_consecutive_working_days {
-                0
+            // S1 / S6: Assignments (accounting for cumulative horizon history and pacing)
+            let hist_assignments = hist.map(|h| h.number_of_assignments).unwrap_or(0);
+            let total_assignments = hist_assignments + week_assignments;
+            let total_weeks = self.context.scenario.number_of_weeks;
+            let current_week = self.context.history.week;
+            let remaining_weeks = total_weeks.saturating_sub(current_week);
+
+            let prev_a_excess = hist_assignments.saturating_sub(contract.max_assignments);
+            let new_a_excess = total_assignments.saturating_sub(contract.max_assignments);
+            let marginal_a_excess = new_a_excess.saturating_sub(prev_a_excess);
+            if marginal_a_excess > 0 {
+                let cost = marginal_a_excess as i32 * weights.assignments;
+                assignment_penalty += cost;
+                soft_violations.push(Violation {
+                    constraint_id: "S6_TotalAssignments".to_string(),
+                    severity: "Soft".to_string(),
+                    value: Some(total_assignments as f64),
+                    expected: format!("<= {}", contract.max_assignments),
+                    actual: total_assignments.to_string(),
+                    description: format!(
+                        "Nurse {} exceeded max total assignments: {} (maximum {})",
+                        nurse.id, total_assignments, contract.max_assignments
+                    ),
+                    penalty: cost,
+                });
+            }
+
+            if remaining_weeks <= 1 {
+                if total_assignments < contract.min_assignments {
+                    let diff = contract.min_assignments - total_assignments;
+                    let cost = diff as i32 * weights.assignments;
+                    assignment_penalty += cost;
+                    soft_violations.push(Violation {
+                        constraint_id: "S6_TotalAssignments".to_string(),
+                        severity: "Soft".to_string(),
+                        value: Some(total_assignments as f64),
+                        expected: format!(">= {}", contract.min_assignments),
+                        actual: total_assignments.to_string(),
+                        description: format!(
+                            "Nurse {} total assignments {} below minimum {}",
+                            nurse.id, total_assignments, contract.min_assignments
+                        ),
+                        penalty: cost,
+                    });
+                }
             } else {
-                contract.min_assignments / self.context.scenario.number_of_weeks
-            };
-            let weekly_max = ((contract.max_assignments as f64
-                / self.context.scenario.number_of_weeks as f64)
-                .ceil() as usize)
-                .max(contract.min_consecutive_working_days);
-
-            if week_assignments < weekly_min {
-                let diff = weekly_min - week_assignments;
-                let cost = diff as i32 * weights.assignments;
-                assignment_penalty += cost;
-                soft_violations.push(Violation {
-                    constraint_id: "S1_TotalAssignments".to_string(),
-                    severity: "Soft".to_string(),
-                    value: Some(week_assignments as f64),
-                    expected: format!(">= {}", weekly_min),
-                    actual: week_assignments.to_string(),
-                    description: format!(
-                        "Nurse {} total assignments {} below weekly minimum {}",
-                        nurse.id, week_assignments, weekly_min
-                    ),
-                    penalty: cost,
-                });
-            }
-            if week_assignments > weekly_max {
-                let diff = week_assignments - weekly_max;
-                let cost = diff as i32 * weights.assignments;
-                assignment_penalty += cost;
-                soft_violations.push(Violation {
-                    constraint_id: "S1_TotalAssignments".to_string(),
-                    severity: "Soft".to_string(),
-                    value: Some(week_assignments as f64),
-                    expected: format!("<= {}", weekly_max),
-                    actual: week_assignments.to_string(),
-                    description: format!(
-                        "Nurse {} total assignments {} above weekly maximum {}",
-                        nurse.id, week_assignments, weekly_max
-                    ),
-                    penalty: cost,
-                });
+                let max_possible_future = (remaining_weeks - 1) * contract.max_consecutive_working_days.min(5);
+                if total_assignments + max_possible_future < contract.min_assignments {
+                    let diff = contract.min_assignments - (total_assignments + max_possible_future);
+                    let cost = diff as i32 * weights.assignments;
+                    assignment_penalty += cost;
+                }
+                let is_alternating = contract.max_assignments < total_weeks * contract.min_consecutive_working_days;
+                let remaining_budget = contract.max_assignments.saturating_sub(hist_assignments);
+                let pacing_max = (remaining_budget / remaining_weeks).clamp(1, contract.max_consecutive_working_days.min(5));
+                if !is_alternating && week_assignments > pacing_max && total_assignments <= contract.max_assignments {
+                    let cost = (week_assignments - pacing_max) as i32 * (weights.assignments / 2).max(10);
+                    assignment_penalty += cost;
+                }
             }
         }
 
