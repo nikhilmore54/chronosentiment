@@ -17,6 +17,10 @@ pub trait AnnealingDomain<G> {
     /// Negative delta_cost represents an improvement.
     /// Returns None if no valid candidate move could be generated.
     fn propose_move(&self, current: &G, rng: &mut dyn rand::RngCore) -> Option<(G, f64)>;
+
+    /// Optional callback invoked after SA decides whether the proposed move was accepted
+    /// and whether it established a new global best (used by ALNS to award tiered credits).
+    fn record_outcome(&self, _accepted: bool, _is_new_global_best: bool) {}
 }
 
 /// Configuration parameters for Simulated Annealing.
@@ -79,12 +83,23 @@ impl SimulatedAnnealingEngine {
         let mut best_cost = current_cost;
 
         let mut temp = self.config.initial_temperature;
+        let t_init = self.config.initial_temperature.max(1e-6);
+        let t_min = self.config.min_temperature.max(1e-6).min(t_init);
+        let log_ratio = (t_min / t_init).ln();
+        let budget_ms = (self.config.time_budget_ms as f64).max(1.0);
+
         let mut telemetry = AnnealingTelemetry {
             initial_cost: current_cost,
             ..Default::default()
         };
 
         while (telemetry.total_iterations & 63) != 0 || start.elapsed().as_millis() < self.config.time_budget_ms as u128 {
+            if (telemetry.total_iterations & 63) == 0 {
+                // Wall-clock normalized geometric cooling ensures consistent exploration -> convergence across N=30..120
+                let elapsed = start.elapsed().as_secs_f64() * 1000.0;
+                let progress = (elapsed / budget_ms).clamp(0.0, 1.0);
+                temp = t_init * (log_ratio * progress).exp();
+            }
             telemetry.total_iterations += 1;
 
             if let Some((candidate_genome, delta)) = domain.propose_move(&current_genome, rng) {
@@ -96,6 +111,7 @@ impl SimulatedAnnealingEngine {
                     rng.gen_bool(prob.min(1.0))
                 };
 
+                let mut is_new_global_best = false;
                 if accept {
                     telemetry.accepted_moves += 1;
                     current_genome = candidate_genome;
@@ -104,17 +120,14 @@ impl SimulatedAnnealingEngine {
                     if current_cost < best_cost {
                         best_cost = current_cost;
                         best_genome = current_genome.clone();
+                        is_new_global_best = true;
                     }
                 } else {
                     telemetry.rejected_moves += 1;
                 }
-            }
-
-            temp *= self.config.cooling_rate;
-            if temp < self.config.min_temperature {
-                temp = self.config.restart_temperature;
-                current_genome = best_genome.clone();
-                current_cost = best_cost;
+                domain.record_outcome(accept, is_new_global_best);
+            } else {
+                domain.record_outcome(false, false);
             }
         }
 

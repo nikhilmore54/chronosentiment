@@ -34,6 +34,19 @@ impl ClusterRuinRecreate {
         clusters
     }
 
+    /// Finds nurse clusters grouped by identical sorted skill set (mixed contracts).
+    /// Allows ALNS destroy/recreate to rebalance weekends and 4-week workloads across
+    /// FullTime, PartTime, HalfTime, and 20Percent nurses who share exact skills.
+    pub fn find_skill_clusters(optimizer: &InrcOptimizer) -> HashMap<String, Vec<usize>> {
+        let mut clusters: HashMap<String, Vec<usize>> = HashMap::new();
+        for (idx, nurse) in optimizer.context.scenario.nurses.iter().enumerate() {
+            let mut skills = nurse.skills.clone();
+            skills.sort();
+            clusters.entry(skills.join("|")).or_default().push(idx);
+        }
+        clusters
+    }
+
     /// Performs one step of Adaptive Large Neighborhood Search on `genome`.
     /// Returns `Some((cand_genome, delta_penalty))` if a feasible move was found.
     pub fn step<R: Rng + ?Sized>(
@@ -63,11 +76,17 @@ impl ClusterRuinRecreate {
 
         let (selected_nurses, days) = match destroy_mode {
             0 => {
-                // Destroy 1: Temporal Window Ruin on a contract cluster
+                // Destroy 1: Temporal Window Ruin on a mixed-contract skill cluster
                 let mut viable_clusters: Vec<&Vec<usize>> = clusters
                     .values()
                     .filter(|group| group.len() >= 4)
                     .collect();
+                if viable_clusters.is_empty() {
+                    viable_clusters = clusters
+                        .values()
+                        .filter(|group| group.len() >= 2)
+                        .collect();
+                }
                 viable_clusters.sort_by_key(|c| (c.len(), c.first().copied().unwrap_or(0)));
 
                 if viable_clusters.is_empty() {
@@ -75,17 +94,57 @@ impl ClusterRuinRecreate {
                 }
 
                 let cluster = viable_clusters[rng.gen_range(0..viable_clusters.len())];
-                let k = rng.gen_range(4..=8.min(cluster.len()));
+                let k = rng.gen_range(4.min(cluster.len())..=8.min(cluster.len()));
+
+                // Pair highest-penalty / weekend-working nurses with low-penalty / weekend-free nurses
+                let mut scored: Vec<(usize, i32, u8)> = cluster
+                    .iter()
+                    .map(|&n| {
+                        let pen = optimizer.eval_nurse_soft_penalty(current, n);
+                        let works_wend = u8::from(
+                            optimizer.get_assigned_shift(current, n, 5).is_some()
+                                || optimizer.get_assigned_shift(current, n, 6).is_some(),
+                        );
+                        (n, pen, works_wend)
+                    })
+                    .collect();
+                scored.sort_by_key(|&(_, pen, w)| std::cmp::Reverse((pen, w)));
 
                 let mut nurses = Vec::with_capacity(k);
-                let mut indices: Vec<usize> = (0..cluster.len()).collect();
-                for _ in 0..k {
-                    let pick = rng.gen_range(0..indices.len());
-                    nurses.push(cluster[indices.swap_remove(pick)]);
+                let high_target = (k / 2).max(1);
+                let top_pool_len = (high_target * 2).min(scored.len());
+                let mut top_indices: Vec<usize> = (0..top_pool_len).collect();
+                for _ in 0..high_target.min(top_indices.len()) {
+                    let pick = rng.gen_range(0..top_indices.len());
+                    nurses.push(scored[top_indices.swap_remove(pick)].0);
                 }
 
-                let days = if rng.gen_bool(0.50) {
+                let mut remaining: Vec<usize> = scored
+                    .iter()
+                    .rev()
+                    .map(|&(n, _, _)| n)
+                    .filter(|n| !nurses.contains(n))
+                    .collect();
+                let low_pool_len = ((k - nurses.len()) * 2 + 2).min(remaining.len());
+                let mut low_indices: Vec<usize> = (0..low_pool_len).collect();
+                while nurses.len() < k && !low_indices.is_empty() {
+                    let pick = rng.gen_range(0..low_indices.len());
+                    let idx = low_indices.swap_remove(pick);
+                    nurses.push(remaining[idx]);
+                }
+                remaining.retain(|n| !nurses.contains(n));
+                while nurses.len() < k && !remaining.is_empty() {
+                    let pick = rng.gen_range(0..remaining.len());
+                    nurses.push(remaining.swap_remove(pick));
+                }
+
+                let win_roll = rng.gen_range(0..100);
+                let days = if win_roll < 30 {
                     vec![5, 6] // Weekend
+                } else if win_roll < 55 {
+                    vec![3, 4, 5, 6] // 4-day weekend block (fits min_work = 3..4 contracts)
+                } else if win_roll < 75 {
+                    (0..7).collect() // Entire week cross-contract workload rebalance
                 } else {
                     let start_d = rng.gen_range(0..5);
                     vec![start_d, start_d + 1]
@@ -93,14 +152,38 @@ impl ClusterRuinRecreate {
                 (nurses, days)
             }
             1 => {
-                // Destroy 2: High-Penalty Worst Nurses Ruin
+                // Destroy 2: High-Penalty Worst Nurse + Exact-Skill Cluster Partners Ruin
                 let mut nurse_penalties: Vec<(usize, i32)> = (0..num_nurses)
                     .map(|n| (n, optimizer.eval_nurse_soft_penalty(current, n)))
                     .collect();
                 nurse_penalties.sort_by_key(|&(_, p)| std::cmp::Reverse(p));
 
-                let k = rng.gen_range(2..=5.min(num_nurses));
-                let nurses: Vec<usize> = nurse_penalties.iter().take(k).map(|&(n, _)| n).collect();
+                let top_u_cap = if rng.gen_bool(0.5) { 1 } else { 3.min(nurse_penalties.len()) };
+                let u = nurse_penalties[rng.gen_range(0..top_u_cap)].0;
+                let mut nurses = vec![u];
+
+                if let Some(cluster) = clusters.values().find(|grp| grp.contains(&u)) {
+                    let mut partners: Vec<(usize, i32)> = cluster
+                        .iter()
+                        .copied()
+                        .filter(|&n| n != u)
+                        .map(|n| (n, optimizer.eval_nurse_soft_penalty(current, n)))
+                        .collect();
+                    partners.sort_by_key(|&(_, p)| p); // lowest-penalty / most-slack nurses first
+                    let partner_pool_len = 6.min(partners.len());
+                    let mut pool_indices: Vec<usize> = (0..partner_pool_len).collect();
+                    let need = 4.min(pool_indices.len());
+                    for _ in 0..need {
+                        let pick = rng.gen_range(0..pool_indices.len());
+                        nurses.push(partners[pool_indices.swap_remove(pick)].0);
+                    }
+                }
+
+                if nurses.len() < 2 {
+                    let k = rng.gen_range(2..=5.min(num_nurses));
+                    nurses = nurse_penalties.iter().take(k).map(|&(n, _)| n).collect();
+                }
+
                 let days = (0..7).collect(); // Entire week
                 (nurses, days)
             }
@@ -277,53 +360,10 @@ impl ClusterRuinRecreate {
             }
         }
 
-        // Feasibility and Hard Constraint Check
+        // Feasibility and Hard/Monotone-Cap Constraint Check
         for &n in &selected_nurses {
-            if optimizer.nurse_has_forbidden_succession(&cand, n) {
+            if !optimizer.nurse_preserves_or_improves_caps(current, &cand, n) {
                 return None;
-            }
-
-            let nurse = &optimizer.context.scenario.nurses[n];
-            let contract = optimizer
-                .context
-                .scenario
-                .contracts
-                .iter()
-                .find(|c| c.id == nurse.contract)
-                .unwrap();
-            let hist = optimizer
-                .context
-                .history
-                .nurse_history
-                .iter()
-                .find(|h| &h.nurse == &nurse.id);
-            let prev_total = hist.map(|h| h.number_of_assignments).unwrap_or(0);
-            let week_assignments = (0..7)
-                .filter(|&d| optimizer.get_assigned_shift(&cand, n, d).is_some())
-                .count();
-            if prev_total + week_assignments > contract.max_assignments {
-                return None;
-            }
-
-            let prev_consecutive = hist
-                .map(|h| {
-                    if h.number_of_consecutive_days_off > 0 {
-                        0
-                    } else {
-                        h.number_of_consecutive_assignments
-                    }
-                })
-                .unwrap_or(0);
-            let mut current_streak = prev_consecutive;
-            for d in 0..7 {
-                if optimizer.get_assigned_shift(&cand, n, d).is_some() {
-                    current_streak += 1;
-                    if current_streak > contract.max_consecutive_working_days {
-                        return None;
-                    }
-                } else {
-                    current_streak = 0;
-                }
             }
         }
 

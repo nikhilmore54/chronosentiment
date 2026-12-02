@@ -938,14 +938,14 @@ impl Default for InrcOptimizationConfig {
 #[derive(Debug, Clone, Default)]
 pub struct CoralysInrcVndEngine;
 
-impl ReasoningEngine for CoralysInrcVndEngine {
-    type Plugin = InrcDecisionPlugin;
-    type Config = InrcOptimizationConfig;
-
-    fn solve(
+impl CoralysInrcVndEngine {
+    /// Executes the 4-phase single-week pipeline with an optional wall-clock SA budget override
+    /// (used by Stage-1 warm-start seeding for whole-horizon Stage-2 joint optimization).
+    pub fn solve_with_sa_budget(
         &self,
-        plugin: &mut Self::Plugin,
-        config: &Self::Config,
+        plugin: &mut InrcDecisionPlugin,
+        config: &InrcOptimizationConfig,
+        sa_budget_override_ms: Option<u64>,
     ) -> Result<Vec<DecisionProposal>, String> {
         let optimizer = InrcOptimizer {
             context: plugin.context.clone(),
@@ -1070,7 +1070,7 @@ impl ReasoningEngine for CoralysInrcVndEngine {
 
         let pricing_solver = crate::inrc::pricing::NursePricingSolver::new();
         let ruin_recreate = crate::inrc::ruin_recreate::ClusterRuinRecreate::new();
-        let contract_clusters = crate::inrc::ruin_recreate::ClusterRuinRecreate::find_contract_clusters(&optimizer);
+        let contract_clusters = crate::inrc::ruin_recreate::ClusterRuinRecreate::find_skill_clusters(&optimizer);
 
         // Helper closure: executes exhaustive sweeps of the Hierarchical VND Ladder
         let run_vnd_ladder = |current_genome: &mut InrcGenome| {
@@ -1082,31 +1082,35 @@ impl ReasoningEngine for CoralysInrcVndEngine {
                 outer_improved = false;
                 round += 1;
 
-                // ── Neighborhood 1: Single-Day Intra-Skill & Group Swaps ───────────────
+                // ── Neighborhood 1: Single-Day Intra-Skill Swaps (Cross-Contract) ──────
                 let mut n1_improved = true;
-                while n1_improved {
+                let mut n1_iters = 0;
+                while n1_improved && n1_iters < 32 {
                     n1_improved = false;
+                    n1_iters += 1;
                     for d in 0..num_days {
-                        for grp in &contract_skill_groups {
+                        for grp in &eligible_groups {
                             for i in 0..grp.len().saturating_sub(1) {
+                                let u = grp[i];
                                 for j in (i + 1)..grp.len() {
-                                    let u = grp[i];
                                     let v = grp[j];
                                     let s_u = optimizer.get_assigned_shift(current_genome, u, d);
                                     let s_v = optimizer.get_assigned_shift(current_genome, v, d);
                                     if s_u == s_v {
                                         continue;
                                     }
-
-                                    let mut cand = current_genome.clone();
                                     let old_p_u = optimizer.eval_nurse_soft_penalty(current_genome, u);
                                     let old_p_v = optimizer.eval_nurse_soft_penalty(current_genome, v);
+                                    if old_p_u == 0 && old_p_v == 0 {
+                                        continue;
+                                    }
 
+                                    let mut cand = current_genome.clone();
                                     optimizer.set_assigned_shift(&mut cand, u, d, s_v);
                                     optimizer.set_assigned_shift(&mut cand, v, d, s_u);
 
-                                    if optimizer.nurse_satisfies_hard_contracts(&cand, u)
-                                        && optimizer.nurse_satisfies_hard_contracts(&cand, v)
+                                    if optimizer.nurse_preserves_or_improves_caps(current_genome, &cand, u)
+                                        && optimizer.nurse_preserves_or_improves_caps(current_genome, &cand, v)
                                     {
                                         let new_p_u = optimizer.eval_nurse_soft_penalty(&cand, u);
                                         let new_p_v = optimizer.eval_nurse_soft_penalty(&cand, v);
@@ -1125,13 +1129,20 @@ impl ReasoningEngine for CoralysInrcVndEngine {
 
                 // ── Neighborhood 1b: Pairwise Work-Day Exchange (Zero-Coverage Disruption) ──
                 let mut n1b_improved = true;
-                while n1b_improved {
+                let mut n1b_iters = 0;
+                while n1b_improved && n1b_iters < 48 {
                     n1b_improved = false;
-                    'n1b_outer: for grp in &contract_skill_groups {
+                    n1b_iters += 1;
+                    'n1b_outer: for grp in &eligible_groups {
                         for i in 0..grp.len().saturating_sub(1) {
+                            let u = grp[i];
+                            let old_p_u = optimizer.eval_nurse_soft_penalty(current_genome, u);
                             for j in (i + 1)..grp.len() {
-                                let u = grp[i];
                                 let v = grp[j];
+                                let old_p_v = optimizer.eval_nurse_soft_penalty(current_genome, v);
+                                if old_p_u == 0 && old_p_v == 0 {
+                                    continue;
+                                }
 
                                 for d1 in 0..num_days {
                                     let s_u = optimizer.get_assigned_shift(current_genome, u, d1);
@@ -1149,16 +1160,13 @@ impl ReasoningEngine for CoralysInrcVndEngine {
                                                 // Homogeneous shift-type day exchange preserves shift streak integrity
                                                 if su == sv && nurse_can_work[u][d2][sv] && nurse_can_work[v][d1][su] {
                                                     let mut cand = current_genome.clone();
-                                                    let old_p_u = optimizer.eval_nurse_soft_penalty(current_genome, u);
-                                                    let old_p_v = optimizer.eval_nurse_soft_penalty(current_genome, v);
-
                                                     optimizer.set_assigned_shift(&mut cand, u, d1, None);
                                                     optimizer.set_assigned_shift(&mut cand, v, d1, Some(su));
                                                     optimizer.set_assigned_shift(&mut cand, v, d2, None);
                                                     optimizer.set_assigned_shift(&mut cand, u, d2, Some(sv));
 
-                                                    if optimizer.nurse_satisfies_hard_contracts(&cand, u)
-                                                        && optimizer.nurse_satisfies_hard_contracts(&cand, v)
+                                                    if optimizer.nurse_preserves_or_improves_caps(current_genome, &cand, u)
+                                                        && optimizer.nurse_preserves_or_improves_caps(current_genome, &cand, v)
                                                     {
                                                         let new_p_u = optimizer.eval_nurse_soft_penalty(&cand, u);
                                                         let new_p_v = optimizer.eval_nurse_soft_penalty(&cand, v);
@@ -1217,8 +1225,8 @@ impl ReasoningEngine for CoralysInrcVndEngine {
                                 optimizer.set_assigned_shift(&mut cand, v, 6, None);
                                 optimizer.set_assigned_shift(&mut cand, u, 6, Some(s_sun));
 
-                                if optimizer.nurse_satisfies_hard_contracts(&cand, u)
-                                    && optimizer.nurse_satisfies_hard_contracts(&cand, v)
+                                if optimizer.nurse_preserves_or_improves_caps(current_genome, &cand, u)
+                                    && optimizer.nurse_preserves_or_improves_caps(current_genome, &cand, v)
                                 {
                                     let (is_feas, new_s8) = optimizer.eval_days_coverage(&cand, &[6]);
                                     if is_feas {
@@ -1248,8 +1256,8 @@ impl ReasoningEngine for CoralysInrcVndEngine {
                                 optimizer.set_assigned_shift(&mut cand, u, 5, None);
                                 optimizer.set_assigned_shift(&mut cand, v, 5, Some(s_sat));
 
-                                if optimizer.nurse_satisfies_hard_contracts(&cand, u)
-                                    && optimizer.nurse_satisfies_hard_contracts(&cand, v)
+                                if optimizer.nurse_preserves_or_improves_caps(current_genome, &cand, u)
+                                    && optimizer.nurse_preserves_or_improves_caps(current_genome, &cand, v)
                                 {
                                     let (is_feas, new_s8) = optimizer.eval_days_coverage(&cand, &[5]);
                                     if is_feas {
@@ -1272,35 +1280,115 @@ impl ReasoningEngine for CoralysInrcVndEngine {
                     }
                 }
 
-                // ── Neighborhood 3: Multi-Day Interval Block Swap (2-Day / 3-Day) ──────
-                let mut n3_improved = true;
-                while n3_improved {
-                    n3_improved = false;
-                    'n3_block: for block_len in [2, 3] {
-                        for start_d in 0..=(num_days.saturating_sub(block_len)) {
-                            for grp in &contract_skill_groups {
-                                for i in 0..grp.len().saturating_sub(1) {
-                                    for j in (i + 1)..grp.len() {
-                                        let u = grp[i];
-                                        let v = grp[j];
+                // ── Neighborhood 2b: Cross-Skill Promotion & Handoff (Mon..Sun) ─────────
+                // Allows dual-skill nurses (HeadNurse/Nurse, Nurse/Caretaker) on abundant slots
+                // to hand off their shift to an idle single-skill/overlapping nurse v and either
+                // drop surplus load or shift into an uncovered HeadNurse/Nurse slot on day d.
+                let mut n2b_improved = true;
+                let mut n2b_iters = 0;
+                while n2b_improved && n2b_iters < 32 {
+                    n2b_improved = false;
+                    n2b_iters += 1;
+                    'n2b_loop: for d in 0..num_days {
+                        let (_, old_s8_d) = optimizer.eval_days_coverage(current_genome, &[d]);
+                        for u in 0..num_nurses {
+                            let Some(su) = optimizer.get_assigned_shift(current_genome, u, d) else {
+                                continue;
+                            };
+                            let old_p_u = optimizer.eval_nurse_soft_penalty(current_genome, u);
+                            if old_s8_d == 0 && old_p_u == 0 {
+                                continue;
+                            }
+                            let mask_u = optimizer.context.nurse_skill_masks[u];
+                            for v in 0..num_nurses {
+                                if u == v || optimizer.get_assigned_shift(current_genome, v, d).is_some() {
+                                    continue;
+                                }
+                                let mask_v = optimizer.context.nurse_skill_masks[v];
+                                if mask_u == mask_v || (mask_u & mask_v) == 0 || !nurse_can_work[v][d][su] {
+                                    continue;
+                                }
+                                let old_p_v = optimizer.eval_nurse_soft_penalty(current_genome, v);
+                                for new_su in std::iter::once(None).chain(
+                                    (0..num_shifts)
+                                        .filter(|&s| s != su && old_s8_d > 0 && nurse_can_work[u][d][s])
+                                        .map(Some),
+                                ) {
+                                    let mut cand = current_genome.clone();
+                                    optimizer.set_assigned_shift(&mut cand, v, d, Some(su));
+                                    optimizer.set_assigned_shift(&mut cand, u, d, new_su);
 
-                                        let mut any_diff = false;
-                                        for k in 0..block_len {
-                                            let day = start_d + k;
-                                            if optimizer.get_assigned_shift(current_genome, u, day)
-                                                != optimizer.get_assigned_shift(current_genome, v, day)
-                                            {
-                                                any_diff = true;
-                                                break;
+                                    if !optimizer.nurse_has_forbidden_succession(&cand, u)
+                                        && !optimizer.nurse_has_forbidden_succession(&cand, v)
+                                        && optimizer.nurse_preserves_or_improves_caps(current_genome, &cand, u)
+                                        && optimizer.nurse_preserves_or_improves_caps(current_genome, &cand, v)
+                                    {
+                                        let (is_feas, new_s8_d) = optimizer.eval_days_coverage(&cand, &[d]);
+                                        if is_feas {
+                                            let new_p_u = optimizer.eval_nurse_soft_penalty(&cand, u);
+                                            let new_p_v = optimizer.eval_nurse_soft_penalty(&cand, v);
+                                            let delta = (new_p_u + new_p_v) - (old_p_u + old_p_v)
+                                                + (new_s8_d - old_s8_d);
+                                            if delta < 0 {
+                                                *current_genome = cand;
+                                                n2b_improved = true;
+                                                outer_improved = true;
+                                                break 'n2b_loop;
                                             }
                                         }
-                                        if !any_diff {
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ── Neighborhood 3: Multi-Day & Full-Week Block Swap (Cross-Contract) ──────
+                let mut n3_improved = true;
+                let mut n3_iters = 0;
+                while n3_improved && n3_iters < 48 {
+                    n3_improved = false;
+                    n3_iters += 1;
+                    'n3_block: for block_len in [7, 4, 3, 2] {
+                        for start_d in 0..=(num_days.saturating_sub(block_len)) {
+                            for grp in &eligible_groups {
+                                for i in 0..grp.len().saturating_sub(1) {
+                                    let u = grp[i];
+                                    let old_p_u = optimizer.eval_nurse_soft_penalty(current_genome, u);
+                                    for j in (i + 1)..grp.len() {
+                                        let v = grp[j];
+                                        let old_p_v = optimizer.eval_nurse_soft_penalty(current_genome, v);
+                                        if old_p_u == 0 && old_p_v == 0 {
+                                            continue;
+                                        }
+
+                                        let mut any_diff = false;
+                                        let mut skill_ok = true;
+                                        for k in 0..block_len {
+                                            let day = start_d + k;
+                                            let s_u = optimizer.get_assigned_shift(current_genome, u, day);
+                                            let s_v = optimizer.get_assigned_shift(current_genome, v, day);
+                                            if s_u != s_v {
+                                                any_diff = true;
+                                            }
+                                            if let Some(sv) = s_v {
+                                                if !nurse_can_work[u][day][sv] {
+                                                    skill_ok = false;
+                                                    break;
+                                                }
+                                            }
+                                            if let Some(su) = s_u {
+                                                if !nurse_can_work[v][day][su] {
+                                                    skill_ok = false;
+                                                    break;
+                                                }
+                                            }
+                                        }
+                                        if !any_diff || !skill_ok {
                                             continue;
                                         }
 
                                         let mut cand = current_genome.clone();
-                                        let old_p_u = optimizer.eval_nurse_soft_penalty(current_genome, u);
-                                        let old_p_v = optimizer.eval_nurse_soft_penalty(current_genome, v);
 
                                         for k in 0..block_len {
                                             let day = start_d + k;
@@ -1310,8 +1398,10 @@ impl ReasoningEngine for CoralysInrcVndEngine {
                                             optimizer.set_assigned_shift(&mut cand, v, day, s_u);
                                         }
 
-                                        if optimizer.nurse_satisfies_hard_contracts(&cand, u)
-                                            && optimizer.nurse_satisfies_hard_contracts(&cand, v)
+                                        if !optimizer.nurse_has_forbidden_succession(&cand, u)
+                                            && !optimizer.nurse_has_forbidden_succession(&cand, v)
+                                            && optimizer.nurse_preserves_or_improves_caps(current_genome, &cand, u)
+                                            && optimizer.nurse_preserves_or_improves_caps(current_genome, &cand, v)
                                         {
                                             let new_p_u = optimizer.eval_nurse_soft_penalty(&cand, u);
                                             let new_p_v = optimizer.eval_nurse_soft_penalty(&cand, v);
@@ -1330,10 +1420,148 @@ impl ReasoningEngine for CoralysInrcVndEngine {
                     }
                 }
 
-                // ── Neighborhood 4: Dynamic RCSP Pricing on DAG ────────────────────────
-                let shadow_credits = pricing_solver.compute_shadow_credits(&optimizer, current_genome);
+                // ── Neighborhood 3b: Generalized Weekend-for-Weekday Block Exchange ──
+                // Relieves over-weekend FullTime nurses by exchanging 2-day (Sat, Sun) with
+                // contiguous or non-adjacent weekday pairs, plus 3-day [4,5,6] <-> [0..3]/[1..4]
+                // and 4-day [3,4,5,6] <-> [0,1,2] blocks for min_work=3..4 contracts.
+                const WEEKEND_BLOCK_PAIRS: &[(&[usize], &[usize])] = &[
+                    (&[5, 6], &[0, 1]),
+                    (&[5, 6], &[1, 2]),
+                    (&[5, 6], &[2, 3]),
+                    (&[5, 6], &[3, 4]),
+                    (&[5, 6], &[0, 2]),
+                    (&[5, 6], &[0, 3]),
+                    (&[5, 6], &[0, 4]),
+                    (&[5, 6], &[1, 3]),
+                    (&[5, 6], &[1, 4]),
+                    (&[5, 6], &[2, 4]),
+                    (&[4, 5, 6], &[0, 1, 2]),
+                    (&[4, 5, 6], &[1, 2, 3]),
+                    (&[3, 4, 5, 6], &[0, 1, 2]),
+                ];
+                let nurse_has_valid_hc3 = |genome: &InrcGenome, nurse_idx: usize| -> bool {
+                    if num_days == 0 {
+                        return true;
+                    }
+                    if let Some(s0) = optimizer.get_assigned_shift(genome, nurse_idx, 0) {
+                        if optimizer.context.inverted.history_forbidden[nurse_idx][s0] {
+                            return false;
+                        }
+                    }
+                    for d in 1..num_days {
+                        if let (Some(prev), Some(cur)) = (
+                            optimizer.get_assigned_shift(genome, nurse_idx, d - 1),
+                            optimizer.get_assigned_shift(genome, nurse_idx, d),
+                        ) {
+                            if optimizer.context.inverted.forbidden_matrix[prev][cur] {
+                                return false;
+                            }
+                        }
+                    }
+                    true
+                };
+
+                let mut n3b_improved = true;
+                let mut n3b_iters = 0;
+                while n3b_improved && n3b_iters < 48 {
+                    n3b_improved = false;
+                    n3b_iters += 1;
+                    'n3b_loop: for grp in &eligible_groups {
+                        for &u in grp {
+                            let mut u_shifts = [None; 7];
+                            let mut u_mask = 0u8;
+                            for d in 0..num_days.min(7) {
+                                u_shifts[d] = optimizer.get_assigned_shift(current_genome, u, d);
+                                if u_shifts[d].is_some() {
+                                    u_mask |= 1u8 << d;
+                                }
+                            }
+                            if (u_mask & ((1 << 5) | (1 << 6))) != ((1 << 5) | (1 << 6)) {
+                                continue;
+                            }
+                            let old_p_u = optimizer.eval_nurse_soft_penalty(current_genome, u);
+
+                            for &v in grp {
+                                if u == v {
+                                    continue;
+                                }
+                                let mut v_shifts = [None; 7];
+                                let mut v_mask = 0u8;
+                                for d in 0..num_days.min(7) {
+                                    v_shifts[d] =
+                                        optimizer.get_assigned_shift(current_genome, v, d);
+                                    if v_shifts[d].is_some() {
+                                        v_mask |= 1u8 << d;
+                                    }
+                                }
+                                if (v_mask & ((1 << 5) | (1 << 6))) != 0 {
+                                    continue;
+                                }
+                                let old_p_v = optimizer.eval_nurse_soft_penalty(current_genome, v);
+                                if old_p_u == 0 && old_p_v == 0 {
+                                    continue;
+                                }
+
+                                for &(u_days, v_days) in WEEKEND_BLOCK_PAIRS {
+                                    let u_req: u8 = u_days.iter().fold(0u8, |m, &d| m | (1u8 << d));
+                                    let v_req: u8 = v_days.iter().fold(0u8, |m, &d| m | (1u8 << d));
+                                    let both = u_req | v_req;
+                                    if (u_mask & both) != u_req || (v_mask & both) != v_req {
+                                        continue;
+                                    }
+
+                                    let v_can_take_u = u_days.iter().all(|&d| {
+                                        u_shifts[d].is_some_and(|s| nurse_can_work[v][d][s])
+                                    });
+                                    let u_can_take_v = v_days.iter().all(|&d| {
+                                        v_shifts[d].is_some_and(|s| nurse_can_work[u][d][s])
+                                    });
+                                    if !v_can_take_u || !u_can_take_v {
+                                        continue;
+                                    }
+
+                                    let mut cand = current_genome.clone();
+                                    for &d in u_days {
+                                        optimizer.set_assigned_shift(&mut cand, u, d, None);
+                                        optimizer.set_assigned_shift(&mut cand, v, d, u_shifts[d]);
+                                    }
+                                    for &d in v_days {
+                                        optimizer.set_assigned_shift(&mut cand, v, d, None);
+                                        optimizer.set_assigned_shift(&mut cand, u, d, v_shifts[d]);
+                                    }
+
+                                    if nurse_has_valid_hc3(&cand, u)
+                                        && nurse_has_valid_hc3(&cand, v)
+                                        && optimizer.nurse_preserves_or_improves_caps(
+                                            current_genome,
+                                            &cand,
+                                            u,
+                                        )
+                                        && optimizer.nurse_preserves_or_improves_caps(
+                                            current_genome,
+                                            &cand,
+                                            v,
+                                        )
+                                    {
+                                        let new_p_u = optimizer.eval_nurse_soft_penalty(&cand, u);
+                                        let new_p_v = optimizer.eval_nurse_soft_penalty(&cand, v);
+                                        if (new_p_u + new_p_v) < (old_p_u + old_p_v) {
+                                            *current_genome = cand;
+                                            n3b_improved = true;
+                                            outer_improved = true;
+                                            break 'n3b_loop;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ── Neighborhood 4: Dynamic RCSP Pricing on DAG (Skill-Aware) ──────────
+                let mut shadow_table = pricing_solver.compute_shadow_credits_by_mask(&optimizer, current_genome);
                 let zero_credits = [[0i32; crate::inrc::pricing::MAX_PRICING_SHIFTS]; 7];
-                let has_shadow_credits = shadow_credits.iter().any(|row| row.iter().any(|&c| c > 0));
+                let has_shadow_credits = shadow_table.iter().any(|mat| mat.iter().any(|row| row.iter().any(|&c| c > 0)));
 
                 let mut nurses_by_priority: Vec<usize> = (0..num_nurses).collect();
                 nurses_by_priority.sort_by_key(|&n| {
@@ -1374,11 +1602,18 @@ impl ReasoningEngine for CoralysInrcVndEngine {
                         targets.push(cur_shifts);
                     }
 
-                    let mut best_rcsp_cand: Option<(InrcGenome, i32)> = None;
+                    let mask_idx = (optimizer.context.nurse_skill_masks[n] as usize) & 0x0F;
+                    let nurse_credits = pricing_solver.nurse_leave_one_out_credits(
+                        &optimizer,
+                        current_genome,
+                        n,
+                        &shadow_table[mask_idx],
+                    );
+                    let mut best_rcsp_cand: Option<(InrcGenome, Vec<usize>, i32)> = None;
                     let mut max_rcsp_gain = 0;
 
                     for &t in &targets {
-                        for credits in &[&shadow_credits, &zero_credits] {
+                        for credits in &[&nurse_credits, &zero_credits] {
                             if let Some(cand_rot) = pricing_solver.solve_optimal_rotation(&optimizer, n, credits, t) {
                                 let mut changed_days = Vec::new();
                                 let mut cand = current_genome.clone();
@@ -1390,7 +1625,7 @@ impl ReasoningEngine for CoralysInrcVndEngine {
                                         optimizer.set_assigned_shift(&mut cand, n, d, rot_s);
                                     }
                                 }
-                                if !changed_days.is_empty() && optimizer.nurse_satisfies_hard_contracts(&cand, n) {
+                                if !changed_days.is_empty() && optimizer.nurse_preserves_or_improves_caps(current_genome, &cand, n) {
                                     let (is_feas, new_s8) = optimizer.eval_days_coverage(&cand, &changed_days);
                                     if is_feas {
                                         let (_, old_s8) = optimizer.eval_days_coverage(current_genome, &changed_days);
@@ -1399,7 +1634,7 @@ impl ReasoningEngine for CoralysInrcVndEngine {
                                         let gain = (old_p - new_p) + (old_s8 - new_s8);
                                         if gain > max_rcsp_gain {
                                             max_rcsp_gain = gain;
-                                            best_rcsp_cand = Some((cand, gain));
+                                            best_rcsp_cand = Some((cand, changed_days, gain));
                                         }
                                     }
                                 }
@@ -1407,8 +1642,9 @@ impl ReasoningEngine for CoralysInrcVndEngine {
                         }
                     }
 
-                    if let Some((better_genome, _)) = best_rcsp_cand {
+                    if let Some((better_genome, changed_days, _)) = best_rcsp_cand {
                         *current_genome = better_genome;
+                        pricing_solver.refresh_shadow_credits_days_by_mask(&optimizer, current_genome, &changed_days, &mut shadow_table);
                         outer_improved = true;
                     }
                 }
@@ -1431,8 +1667,10 @@ impl ReasoningEngine for CoralysInrcVndEngine {
             }
         }
 
-        // High-velocity SA Memetic Polish across all 10 specialized operators (scaled to 150ms/nurse/week)
-        let sa_budget = (num_nurses as u64 * 150).max(6500);
+        // Fleet-scaled SA Memetic Polish: ~60ms/nurse/week, anchored at 1800ms for N=30.
+        // Uses (base * N) / 30 to avoid integer truncation for N=40,50.
+        let sa_budget = sa_budget_override_ms
+            .unwrap_or_else(|| ((1800u64 * num_nurses as u64) / 30).max(1800));
         let domain = InrcAnnealingDomain::new(&optimizer);
         let sa_config = AnnealingConfig {
             initial_temperature: 30.0,
@@ -1445,7 +1683,8 @@ impl ReasoningEngine for CoralysInrcVndEngine {
         let (polished_genome, _, _) = sa_engine.optimize(&domain, &best_genome, &mut rng);
         best_genome = polished_genome;
 
-        // Post-SA Rotation Optimization Pass
+        // Post-SA Deterministic VND Ladder + RCSP Polish
+        run_vnd_ladder(&mut best_genome);
         optimizer.optimize_rotations(&mut best_genome);
 
         // ═════════════════════════════════════════════════════════════════════════
@@ -1472,12 +1711,17 @@ impl ReasoningEngine for CoralysInrcVndEngine {
                                     if su != sv {
                                         let old_p_u = optimizer.eval_nurse_soft_penalty(current_genome, u);
                                         let old_p_v = optimizer.eval_nurse_soft_penalty(current_genome, v);
+                                        let old_cap_u = optimizer.nurse_cap_excess(current_genome, u);
+                                        let old_cap_v = optimizer.nurse_cap_excess(current_genome, v);
 
                                         optimizer.set_assigned_shift(current_genome, u, d, Some(sv));
                                         optimizer.set_assigned_shift(current_genome, v, d, Some(su));
 
                                         if optimizer.nurse_satisfies_hard_contracts(current_genome, u)
                                             && optimizer.nurse_satisfies_hard_contracts(current_genome, v)
+                                            && (pacing.remaining_weeks <= 1
+                                                || (optimizer.nurse_cap_excess(current_genome, u) <= old_cap_u
+                                                    && optimizer.nurse_cap_excess(current_genome, v) <= old_cap_v))
                                         {
                                             let new_p_u = optimizer.eval_nurse_soft_penalty(current_genome, u);
                                             let new_p_v = optimizer.eval_nurse_soft_penalty(current_genome, v);
@@ -1516,12 +1760,17 @@ impl ReasoningEngine for CoralysInrcVndEngine {
                                     if !optimizer.is_forbidden_succession(v, d, su, current_genome) {
                                         let old_p_u = optimizer.eval_nurse_soft_penalty(current_genome, u);
                                         let old_p_v = optimizer.eval_nurse_soft_penalty(current_genome, v);
+                                        let old_cap_u = optimizer.nurse_cap_excess(current_genome, u);
+                                        let old_cap_v = optimizer.nurse_cap_excess(current_genome, v);
 
                                         optimizer.set_assigned_shift(current_genome, u, d, None);
                                         optimizer.set_assigned_shift(current_genome, v, d, Some(su));
 
                                         if optimizer.nurse_satisfies_hard_contracts(current_genome, u)
                                             && optimizer.nurse_satisfies_hard_contracts(current_genome, v)
+                                            && (pacing.remaining_weeks <= 1
+                                                || (optimizer.nurse_cap_excess(current_genome, u) <= old_cap_u
+                                                    && optimizer.nurse_cap_excess(current_genome, v) <= old_cap_v))
                                         {
                                             let new_p_u = optimizer.eval_nurse_soft_penalty(current_genome, u);
                                             let new_p_v = optimizer.eval_nurse_soft_penalty(current_genome, v);
@@ -1542,8 +1791,71 @@ impl ReasoningEngine for CoralysInrcVndEngine {
                     }
                 }
 
-                // Pass 3: Complete Weekend Kempe transfer between same-cohort nurses (preserves weekend completeness S6)
-                for grp in &contract_skill_groups {
+                // Pass 2b: Multi-Day Block Workload Transfer (2-Day / 3-Day, preserves min_work streaks)
+                for block_len in [2usize, 3] {
+                    for start_d in 0..=(num_days - block_len) {
+                        for grp in &eligible_groups {
+                            for &u in grp {
+                                let old_p_u = optimizer.eval_nurse_soft_penalty(current_genome, u);
+                                if old_p_u == 0 {
+                                    continue;
+                                }
+                                let mut u_shifts = [None; 3];
+                                let mut u_full = true;
+                                for k in 0..block_len {
+                                    u_shifts[k] = optimizer.get_assigned_shift(current_genome, u, start_d + k);
+                                    if u_shifts[k].is_none() {
+                                        u_full = false;
+                                        break;
+                                    }
+                                }
+                                if !u_full {
+                                    continue;
+                                }
+                                for &v in grp {
+                                    if u == v {
+                                        continue;
+                                    }
+                                    let mut v_free = true;
+                                    for k in 0..block_len {
+                                        let day = start_d + k;
+                                        let su = u_shifts[k].unwrap();
+                                        if optimizer.get_assigned_shift(current_genome, v, day).is_some()
+                                            || !nurse_can_work[v][day][su]
+                                        {
+                                            v_free = false;
+                                            break;
+                                        }
+                                    }
+                                    if !v_free {
+                                        continue;
+                                    }
+                                    let old_p_v = optimizer.eval_nurse_soft_penalty(current_genome, v);
+                                    let mut cand = current_genome.clone();
+                                    for k in 0..block_len {
+                                        let day = start_d + k;
+                                        optimizer.set_assigned_shift(&mut cand, u, day, None);
+                                        optimizer.set_assigned_shift(&mut cand, v, day, u_shifts[k]);
+                                    }
+                                    if optimizer.nurse_preserves_or_improves_caps(current_genome, &cand, u)
+                                        && optimizer.nurse_preserves_or_improves_caps(current_genome, &cand, v)
+                                    {
+                                        let new_p_u = optimizer.eval_nurse_soft_penalty(&cand, u);
+                                        let new_p_v = optimizer.eval_nurse_soft_penalty(&cand, v);
+                                        if (new_p_u + new_p_v) < (old_p_u + old_p_v) {
+                                            *current_genome = cand;
+                                            p4_improved = true;
+                                            break;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Pass 3: Complete Weekend Kempe transfer across same-skill nurses (allows FullTime -> PartTime/HalfTime relief)
+                for grp in &eligible_groups {
                     for i in 0..grp.len() {
                         for j in 0..grp.len() {
                             if i == j {
@@ -1562,6 +1874,8 @@ impl ReasoningEngine for CoralysInrcVndEngine {
                                 {
                                     let old_p_u = optimizer.eval_nurse_soft_penalty(current_genome, u);
                                     let old_p_v = optimizer.eval_nurse_soft_penalty(current_genome, v);
+                                    let old_cap_u = optimizer.nurse_cap_excess(current_genome, u);
+                                    let old_cap_v = optimizer.nurse_cap_excess(current_genome, v);
 
                                     optimizer.set_assigned_shift(current_genome, u, 5, None);
                                     optimizer.set_assigned_shift(current_genome, u, 6, None);
@@ -1570,6 +1884,9 @@ impl ReasoningEngine for CoralysInrcVndEngine {
 
                                     if optimizer.nurse_satisfies_hard_contracts(current_genome, u)
                                         && optimizer.nurse_satisfies_hard_contracts(current_genome, v)
+                                        && (pacing.remaining_weeks <= 1
+                                            || (optimizer.nurse_cap_excess(current_genome, u) <= old_cap_u
+                                                && optimizer.nurse_cap_excess(current_genome, v) <= old_cap_v))
                                     {
                                         let new_p_u = optimizer.eval_nurse_soft_penalty(current_genome, u);
                                         let new_p_v = optimizer.eval_nurse_soft_penalty(current_genome, v);
@@ -1618,12 +1935,17 @@ impl ReasoningEngine for CoralysInrcVndEngine {
                                 {
                                     let old_p_u = optimizer.eval_nurse_soft_penalty(current_genome, u);
                                     let old_p_v = optimizer.eval_nurse_soft_penalty(current_genome, v);
+                                    let old_cap_u = optimizer.nurse_cap_excess(current_genome, u);
+                                    let old_cap_v = optimizer.nurse_cap_excess(current_genome, v);
 
                                     optimizer.set_assigned_shift(current_genome, u, d + 1, None);
                                     optimizer.set_assigned_shift(current_genome, v, d + 1, Some(s_next));
 
                                     if optimizer.nurse_satisfies_hard_contracts(current_genome, u)
                                         && optimizer.nurse_satisfies_hard_contracts(current_genome, v)
+                                        && (pacing.remaining_weeks <= 1
+                                            || (optimizer.nurse_cap_excess(current_genome, u) <= old_cap_u
+                                                && optimizer.nurse_cap_excess(current_genome, v) <= old_cap_v))
                                     {
                                         let new_p_u = optimizer.eval_nurse_soft_penalty(current_genome, u);
                                         let new_p_v = optimizer.eval_nurse_soft_penalty(current_genome, v);
@@ -1688,8 +2010,8 @@ impl ReasoningEngine for CoralysInrcVndEngine {
                     optimizer.set_assigned_shift(&mut cand, v, 6, None);
                     optimizer.set_assigned_shift(&mut cand, u, 6, Some(s_sun));
 
-                    if optimizer.nurse_satisfies_hard_contracts(&cand, u)
-                        && optimizer.nurse_satisfies_hard_contracts(&cand, v)
+                    if optimizer.nurse_preserves_or_improves_caps(current_genome, &cand, u)
+                        && optimizer.nurse_preserves_or_improves_caps(current_genome, &cand, v)
                     {
                         let (is_feas, _) = optimizer.eval_days_coverage(&cand, &[6]);
                         if is_feas {
@@ -1723,14 +2045,19 @@ impl ReasoningEngine for CoralysInrcVndEngine {
                         }
                         let mut cand = current_genome.clone();
                         optimizer.set_assigned_shift(&mut cand, u, 6, Some(s_sun));
-                        if optimizer.nurse_satisfies_hard_contracts(&cand, u) {
+                        if optimizer.nurse_preserves_or_improves_caps(current_genome, &cand, u) {
                             let (is_feas, new_s8) = optimizer.eval_days_coverage(&cand, &[6]);
                             if is_feas {
                                 let (_, old_s8) = optimizer.eval_days_coverage(current_genome, &[6]);
                                 let old_p = optimizer.eval_nurse_soft_penalty(current_genome, u);
                                 let new_p = optimizer.eval_nurse_soft_penalty(&cand, u);
                                 let delta = (new_p - old_p) + (new_s8 - old_s8);
-                                if delta < 0 {
+                                let allow = if pacing.remaining_weeks > 1 && new_s8 >= old_s8 {
+                                    delta < -15
+                                } else {
+                                    delta < 0
+                                };
+                                if allow {
                                     *current_genome = cand;
                                     break;
                                 }
@@ -1758,14 +2085,19 @@ impl ReasoningEngine for CoralysInrcVndEngine {
                         }
                         let mut cand = current_genome.clone();
                         optimizer.set_assigned_shift(&mut cand, u, 5, Some(s_sat));
-                        if optimizer.nurse_satisfies_hard_contracts(&cand, u) {
+                        if optimizer.nurse_preserves_or_improves_caps(current_genome, &cand, u) {
                             let (is_feas, new_s8) = optimizer.eval_days_coverage(&cand, &[5]);
                             if is_feas {
                                 let (_, old_s8) = optimizer.eval_days_coverage(current_genome, &[5]);
                                 let old_p = optimizer.eval_nurse_soft_penalty(current_genome, u);
                                 let new_p = optimizer.eval_nurse_soft_penalty(&cand, u);
                                 let delta = (new_p - old_p) + (new_s8 - old_s8);
-                                if delta < 0 {
+                                let allow = if pacing.remaining_weeks > 1 && new_s8 >= old_s8 {
+                                    delta < -15
+                                } else {
+                                    delta < 0
+                                };
+                                if allow {
                                     *current_genome = cand;
                                     break;
                                 }
@@ -1796,7 +2128,7 @@ impl ReasoningEngine for CoralysInrcVndEngine {
                             let mut cand = current_genome.clone();
                             optimizer.set_assigned_shift(&mut cand, u, d_wend, None);
                             optimizer.set_assigned_shift(&mut cand, u, d_wk, Some(s_wk));
-                            if optimizer.nurse_satisfies_hard_contracts(&cand, u) {
+                            if optimizer.nurse_preserves_or_improves_caps(current_genome, &cand, u) {
                                 let (feas_wend, s8_wend) = optimizer.eval_days_coverage(&cand, &[d_wend]);
                                 let (feas_wk, s8_wk) = optimizer.eval_days_coverage(&cand, &[d_wk]);
                                 if feas_wend && feas_wk {
@@ -1828,7 +2160,7 @@ impl ReasoningEngine for CoralysInrcVndEngine {
                     let d_wend = if s_sat.is_some() { 5 } else { 6 };
                     let mut cand = current_genome.clone();
                     optimizer.set_assigned_shift(&mut cand, u, d_wend, None);
-                    if optimizer.nurse_satisfies_hard_contracts(&cand, u) {
+                    if optimizer.nurse_preserves_or_improves_caps(current_genome, &cand, u) {
                         let (feas_wend, s8_wend) = optimizer.eval_days_coverage(&cand, &[d_wend]);
                         if feas_wend {
                             let (_, old_s8_wend) = optimizer.eval_days_coverage(current_genome, &[d_wend]);
@@ -1863,14 +2195,14 @@ impl ReasoningEngine for CoralysInrcVndEngine {
                             if optimizer.context.inverted.nurse_can_work[u][d + 1][s] {
                                 let mut cand = current_genome.clone();
                                 optimizer.set_assigned_shift(&mut cand, u, d + 1, Some(s));
-                                if optimizer.nurse_satisfies_hard_contracts(&cand, u) {
+                                if optimizer.nurse_preserves_or_improves_caps(current_genome, &cand, u) {
                                     let (is_feas, new_s8) = optimizer.eval_days_coverage(&cand, &[d + 1]);
                                     if is_feas {
                                         let (_, old_s8) = optimizer.eval_days_coverage(current_genome, &[d + 1]);
                                         let old_p = optimizer.eval_nurse_soft_penalty(current_genome, u);
                                         let new_p = optimizer.eval_nurse_soft_penalty(&cand, u);
                                         let delta = (new_p - old_p) + (new_s8 - old_s8);
-                                        if delta < 0 {
+                                        if delta < 0 && (pacing.remaining_weeks <= 1 || new_s8 < old_s8) {
                                             *current_genome = cand;
                                         }
                                     }
@@ -1883,14 +2215,14 @@ impl ReasoningEngine for CoralysInrcVndEngine {
                             if optimizer.context.inverted.nurse_can_work[u][d - 1][s] {
                                 let mut cand = current_genome.clone();
                                 optimizer.set_assigned_shift(&mut cand, u, d - 1, Some(s));
-                                if optimizer.nurse_satisfies_hard_contracts(&cand, u) {
+                                if optimizer.nurse_preserves_or_improves_caps(current_genome, &cand, u) {
                                     let (is_feas, new_s8) = optimizer.eval_days_coverage(&cand, &[d - 1]);
                                     if is_feas {
                                         let (_, old_s8) = optimizer.eval_days_coverage(current_genome, &[d - 1]);
                                         let old_p = optimizer.eval_nurse_soft_penalty(current_genome, u);
                                         let new_p = optimizer.eval_nurse_soft_penalty(&cand, u);
                                         let delta = (new_p - old_p) + (new_s8 - old_s8);
-                                        if delta < 0 {
+                                        if delta < 0 && (pacing.remaining_weeks <= 1 || new_s8 < old_s8) {
                                             *current_genome = cand;
                                         }
                                     }
@@ -1932,8 +2264,8 @@ impl ReasoningEngine for CoralysInrcVndEngine {
                                         optimizer.set_assigned_shift(&mut cand, v, d + 1, None);
                                         optimizer.set_assigned_shift(&mut cand, u, d + 1, Some(s));
 
-                                        if optimizer.nurse_satisfies_hard_contracts(&cand, u)
-                                            && optimizer.nurse_satisfies_hard_contracts(&cand, v)
+                                        if optimizer.nurse_preserves_or_improves_caps(current_genome, &cand, u)
+                                            && optimizer.nurse_preserves_or_improves_caps(current_genome, &cand, v)
                                         {
                                             let new_p_u = optimizer.eval_nurse_soft_penalty(&cand, u);
                                             let new_p_v = optimizer.eval_nurse_soft_penalty(&cand, v);
@@ -1966,8 +2298,8 @@ impl ReasoningEngine for CoralysInrcVndEngine {
                                         optimizer.set_assigned_shift(&mut cand, v, d - 1, None);
                                         optimizer.set_assigned_shift(&mut cand, u, d - 1, Some(s));
 
-                                        if optimizer.nurse_satisfies_hard_contracts(&cand, u)
-                                            && optimizer.nurse_satisfies_hard_contracts(&cand, v)
+                                        if optimizer.nurse_preserves_or_improves_caps(current_genome, &cand, u)
+                                            && optimizer.nurse_preserves_or_improves_caps(current_genome, &cand, v)
                                         {
                                             let new_p_u = optimizer.eval_nurse_soft_penalty(&cand, u);
                                             let new_p_v = optimizer.eval_nurse_soft_penalty(&cand, v);
@@ -2030,8 +2362,8 @@ impl ReasoningEngine for CoralysInrcVndEngine {
                                 optimizer.set_assigned_shift(&mut cand, u, d, None);
                                 optimizer.set_assigned_shift(&mut cand, v, d, Some(s));
 
-                                if optimizer.nurse_satisfies_hard_contracts(&cand, u)
-                                    && optimizer.nurse_satisfies_hard_contracts(&cand, v)
+                                if optimizer.nurse_preserves_or_improves_caps(current_genome, &cand, u)
+                                    && optimizer.nurse_preserves_or_improves_caps(current_genome, &cand, v)
                                 {
                                     let (is_feas, _) = optimizer.eval_days_coverage(&cand, &[d]);
                                     if is_feas {
@@ -2103,8 +2435,8 @@ impl ReasoningEngine for CoralysInrcVndEngine {
                                         optimizer.set_assigned_shift(&mut cand, v, d2, None);
                                         optimizer.set_assigned_shift(&mut cand, u, d2, Some(s_v));
 
-                                        if optimizer.nurse_satisfies_hard_contracts(&cand, u)
-                                            && optimizer.nurse_satisfies_hard_contracts(&cand, v)
+                                        if optimizer.nurse_preserves_or_improves_caps(current_genome, &cand, u)
+                                            && optimizer.nurse_preserves_or_improves_caps(current_genome, &cand, v)
                                         {
                                             let (f1, _) = optimizer.eval_days_coverage(&cand, &[d1]);
                                             let (f2, _) = optimizer.eval_days_coverage(&cand, &[d2]);
@@ -2138,8 +2470,8 @@ impl ReasoningEngine for CoralysInrcVndEngine {
                                     optimizer.set_assigned_shift(&mut cand, u, d1, None);
                                     optimizer.set_assigned_shift(&mut cand, v, d1, Some(s_u));
 
-                                    if optimizer.nurse_satisfies_hard_contracts(&cand, u)
-                                        && optimizer.nurse_satisfies_hard_contracts(&cand, v)
+                                    if optimizer.nurse_preserves_or_improves_caps(current_genome, &cand, u)
+                                        && optimizer.nurse_preserves_or_improves_caps(current_genome, &cand, v)
                                     {
                                         let (f1, _) = optimizer.eval_days_coverage(&cand, &[d1]);
                                         if f1 {
@@ -2170,7 +2502,8 @@ impl ReasoningEngine for CoralysInrcVndEngine {
         repair_preferences(&mut best_genome);
         repair_workload_balance(&mut best_genome);
 
-        // Post-VND Min-Cost Flow Polish (capture any remaining free optimal coverage gains)
+        // Post-VND Redundant Block Trimming & Min-Cost Flow Polish
+        flow.trim_redundant_blocks(&optimizer, &mut best_genome, &pacing);
         flow.optimize_all_days(&optimizer, &mut best_genome, &pacing);
 
         // Final polish pass for shift streak continuity
@@ -2199,6 +2532,19 @@ impl ReasoningEngine for CoralysInrcVndEngine {
         };
 
         Ok(vec![proposal])
+    }
+}
+
+impl ReasoningEngine for CoralysInrcVndEngine {
+    type Plugin = InrcDecisionPlugin;
+    type Config = InrcOptimizationConfig;
+
+    fn solve(
+        &self,
+        plugin: &mut Self::Plugin,
+        config: &Self::Config,
+    ) -> Result<Vec<DecisionProposal>, String> {
+        self.solve_with_sa_budget(plugin, config, None)
     }
 }
 

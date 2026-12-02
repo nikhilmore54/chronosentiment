@@ -1,9 +1,112 @@
 use super::optimization::{InrcContext, InrcGenome, InrcOptimizer};
 use crate::inrc::models::InrcHistory;
-use coralys_matching::AssignmentSolver;
+use std::collections::HashMap;
 use std::fs::File;
 use std::io::{Result, Write};
 use std::path::Path;
+
+fn dfs_aug(
+    u: usize,
+    adj: &[Vec<usize>],
+    match_worker: &mut [Option<usize>],
+    match_slot: &mut [Option<usize>],
+    visited: &mut [bool],
+) -> bool {
+    for &v in &adj[u] {
+        if !visited[v] {
+            visited[v] = true;
+            if match_slot[v].is_none()
+                || dfs_aug(match_slot[v].unwrap(), adj, match_worker, match_slot, visited)
+            {
+                match_worker[u] = Some(v);
+                match_slot[v] = Some(u);
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// Lexicographically maximizes `(min_demands, opt_demands)` skill coverage for a single `(day, shift)`.
+/// Phase 1 maximizes cardinality over `min_demands` (guaranteeing HC2 feasibility whenever one exists).
+/// Phase 2 augments unmatched workers through ALL `[min_slots ++ opt_slots]` so multi-skill workers
+/// currently filling a `min` slot can step into an `opt` slot while an unmatched specialist covers `min`.
+pub fn assign_min_then_opt_skills(
+    workers: &[(usize, Vec<String>)],
+    min_demands: &[(String, usize)],
+    opt_demands: &[(String, usize)],
+) -> (
+    HashMap<usize, String>,
+    HashMap<String, usize>,
+    HashMap<String, usize>,
+) {
+    let mut demand_slots: Vec<String> = Vec::new();
+    for (skill, count) in min_demands {
+        for _ in 0..*count {
+            demand_slots.push(skill.clone());
+        }
+    }
+    let min_count = demand_slots.len();
+    for (skill, count) in opt_demands {
+        for _ in 0..*count {
+            demand_slots.push(skill.clone());
+        }
+    }
+    let total_slots = demand_slots.len();
+    let num_workers = workers.len();
+
+    let mut min_adj = vec![Vec::new(); num_workers];
+    let mut full_adj = vec![Vec::new(); num_workers];
+    for (i, (_, skills)) in workers.iter().enumerate() {
+        for (j, slot_skill) in demand_slots.iter().enumerate() {
+            if skills.contains(slot_skill) {
+                if j < min_count {
+                    min_adj[i].push(j);
+                }
+                full_adj[i].push(j);
+            }
+        }
+    }
+
+    let mut match_worker: Vec<Option<usize>> = vec![None; num_workers];
+    let mut match_slot: Vec<Option<usize>> = vec![None; total_slots];
+    let mut visited = vec![false; total_slots];
+
+    // Phase 1: Maximize minimum coverage strictly first
+    for i in 0..num_workers {
+        visited[..min_count].fill(false);
+        let _ = dfs_aug(i, &min_adj, &mut match_worker, &mut match_slot, &mut visited);
+    }
+
+    // Phase 2: Augment unmatched workers into [min_slots ++ opt_slots] preserving all matched min slots
+    if total_slots > min_count {
+        for i in 0..num_workers {
+            if match_worker[i].is_none() {
+                visited.fill(false);
+                let _ = dfs_aug(i, &full_adj, &mut match_worker, &mut match_slot, &mut visited);
+            }
+        }
+    }
+
+    let mut nurse_to_skill = HashMap::with_capacity(num_workers);
+    let mut min_fulfilled: HashMap<String, usize> = HashMap::new();
+    let mut opt_fulfilled: HashMap<String, usize> = HashMap::new();
+
+    for (slot_idx, opt_w) in match_slot.iter().enumerate() {
+        if let Some(worker_pos) = *opt_w {
+            let nurse_idx = workers[worker_pos].0;
+            let skill = &demand_slots[slot_idx];
+            nurse_to_skill.insert(nurse_idx, skill.clone());
+            if slot_idx < min_count {
+                *min_fulfilled.entry(skill.clone()).or_insert(0) += 1;
+            } else {
+                *opt_fulfilled.entry(skill.clone()).or_insert(0) += 1;
+            }
+        }
+    }
+
+    (nurse_to_skill, min_fulfilled, opt_fulfilled)
+}
 
 pub fn export_inrc_solution(
     genome: &InrcGenome,
@@ -70,29 +173,8 @@ pub fn export_inrc_solution(
                 .map(|&n| (n, context.scenario.nurses[n].skills.clone()))
                 .collect();
 
-            let min_matching =
-                coralys_matching::BipartiteMatchingSolver.assign(&workers, &min_demands);
-
-            let mut nurse_to_skill = std::collections::HashMap::new();
-            let mut matched_nurse_indices = std::collections::HashSet::new();
-            for (n, skill) in &min_matching.assignments {
-                nurse_to_skill.insert(*n, skill.clone());
-                matched_nurse_indices.insert(*n);
-            }
-
-            let unassigned_workers: Vec<(usize, Vec<String>)> = workers
-                .iter()
-                .filter(|(n, _)| !matched_nurse_indices.contains(n))
-                .cloned()
-                .collect();
-
-            if !unassigned_workers.is_empty() && !opt_demands.is_empty() {
-                let opt_matching =
-                    coralys_matching::BipartiteMatchingSolver.assign(&unassigned_workers, &opt_demands);
-                for (n, skill) in &opt_matching.assignments {
-                    nurse_to_skill.insert(*n, skill.clone());
-                }
-            }
+            let (mut nurse_to_skill, _, _) =
+                assign_min_then_opt_skills(&workers, &min_demands, &opt_demands);
 
             // For leftovers (unmatched nurses), assign them to their first skill
             for &n in &available_nurses {

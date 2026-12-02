@@ -18,13 +18,16 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
 
-use coralys_core::{DecisionPlugin, ReasoningEngine};
+use coralys_core::{DecisionPlugin, DecisionProposal};
 use ultracrew::ecology::WorkforceEcology;
 use ultracrew::inrc::decision_plugin::{
-    CANONICAL_INRC_BKS_TABLE, CoralysInrcEngine, InrcBksEntry, InrcDecisionPlugin,
-    InrcOptimizationConfig,
+    CANONICAL_INRC_BKS_TABLE, CoralysInrcVndEngine, InrcAction, InrcBksEntry,
+    InrcDecisionPlugin, InrcOptimizationConfig,
 };
 use ultracrew::inrc::history::extract_next_history;
+use ultracrew::inrc::cg_master::solve_elite_union_mip;
+use ultracrew::inrc::horizon28::{HorizonProblem, HorizonState, polish_horizon_alns};
+use ultracrew::inrc::models::ObjectiveWeights;
 use ultracrew::inrc::optimization::{InrcContext, InrcGenome};
 use ultracrew::inrc::parser::{parse_history, parse_scenario, parse_week_data};
 
@@ -169,16 +172,24 @@ fn run_single_instance(
 
     let scenario = parse_scenario(&scenario_path)
         .map_err(|e| format!("Failed to parse scenario for {}: {:?}", entry.instance_code, e))?;
-    let mut current_history = parse_history(&init_history_path)
+    let init_history = parse_history(&init_history_path)
         .map_err(|e| format!("Failed to parse initial history for {}: {:?}", entry.instance_code, e))?;
+    let mut current_history = init_history.clone();
 
     let ecology = WorkforceEcology::new();
-    let engine = CoralysInrcEngine;
+    let vnd_engine = CoralysInrcVndEngine;
     let config = InrcOptimizationConfig {
         population_size: pop,
         generation_limit: gen,
         seed: Some(seed),
     };
+
+    // Total whole-horizon budget (~8s at N=30 scaling linearly to ~32s at N=120 for 4w).
+    // Stage 1 takes ~15% for fast 0-HC weekly seeding; Stage 2 takes ~85% for whole-horizon ALNS.
+    let weeks_scale = ((entry.num_weeks as u64).max(4)) / 4;
+    let total_horizon_ms = (((8_000u64 * scenario.nurses.len() as u64) / 30).max(8_000)) * weeks_scale;
+    let stage1_wk_sa_ms = ((total_horizon_ms * 15 / 100) / entry.num_weeks.max(1) as u64).max(150);
+    let stage2_ms = (total_horizon_ms * 85 / 100).max(2_000);
 
     let start_total = Instant::now();
     let mut weekly_telemetry = Vec::new();
@@ -190,6 +201,11 @@ fn run_single_instance(
     let sol_dir = data_dir.parent().unwrap().parent().unwrap().join("target").join("inrc_solutions").join(&entry.instance_code);
     fs::create_dir_all(&sol_dir).ok();
 
+    let mut week_datas = Vec::with_capacity(entry.num_weeks);
+    let mut stage1_genomes = Vec::with_capacity(entry.num_weeks);
+    let mut stage1_solve_ms = Vec::with_capacity(entry.num_weeks);
+
+    // Stage 1: Fast sequential week-by-week solver to construct a certified 0-HC warm-start seed.
     for (week_num, &wd_idx) in entry.week_indices.iter().enumerate() {
         let wd_path = scenario_dir.join(format!("WD-{}-{}.json", entry.scenario, wd_idx));
         let week_data = parse_week_data(wd_path)
@@ -197,7 +213,7 @@ fn run_single_instance(
 
         let context = Arc::new(InrcContext::new(
             scenario.clone(),
-            week_data,
+            week_data.clone(),
             current_history.clone(),
             ecology.clone(),
         ));
@@ -205,8 +221,8 @@ fn run_single_instance(
         let mut plugin = InrcDecisionPlugin::from_context(context.clone(), week_num);
 
         let t0 = Instant::now();
-        let proposals = engine
-            .solve(&mut plugin, &config)
+        let proposals = vnd_engine
+            .solve_with_sa_budget(&mut plugin, &config, Some(stage1_wk_sa_ms))
             .map_err(|e| format!("Solve error week {}: {}", week_num, e))?;
         let solve_ms = t0.elapsed().as_secs_f64() * 1000.0;
 
@@ -215,55 +231,151 @@ fn run_single_instance(
                 .simulate(&plugin.current_state(), proposal)
                 .map_err(|e| format!("Simulate error week {}: {}", week_num, e))?;
 
-            let eval = plugin.evaluate(&next_state);
-            let hard_viols = eval.hard_constraint_violations.len();
-            let soft_pen = next_state.total_soft_penalty;
-
-            for v in &eval.hard_constraint_violations {
-                eprintln!("  [HC-VIOLATION] week {}: {} - {}", week_num, v.constraint_id, v.description);
-                *hard_violations_by_type.entry(v.constraint_id.clone()).or_insert(0) += 1;
-            }
-
-            if hard_viols > 0 {
-                all_feasible = false;
-                total_hard_violations += hard_viols;
-            }
-            total_penalty += soft_pen;
-            println!(
-                "    [METRICS] [{}] week {}: assign={:.0} streak={:.0} day_off={:.0} wend={:.0} pref={:.0} opt_cov={:.0}",
-                entry.instance_code,
-                week_num,
-                eval.metrics.get("assignment_penalty").unwrap_or(&0.0),
-                eval.metrics.get("work_streak_penalty").unwrap_or(&0.0),
-                eval.metrics.get("day_off_penalty").unwrap_or(&0.0),
-                eval.metrics.get("weekend_penalty").unwrap_or(&0.0),
-                eval.metrics.get("preferences_penalty").unwrap_or(&0.0),
-                eval.metrics.get("optimal_coverage_penalty").unwrap_or(&0.0),
-            );
-            if verbose {
-                for v in &eval.soft_constraint_violations {
-                    println!("       [{}] {}", v.constraint_id, v.description);
-                }
-            }
-
-            // Extract next history for rolling horizon
             let genome = InrcGenome {
                 bits: next_state.genome_bits.clone(),
             };
-            let sol_path = sol_dir.join(format!("sol-w{}.txt", week_num));
-            let _ = ultracrew::inrc::exporter::export_inrc_solution(&genome, context.clone(), week_num, &sol_path);
             current_history = extract_next_history(&context, &genome);
-
-            weekly_telemetry.push(WeeklyBenchmarkTelemetry {
-                week_idx: week_num,
-                week_data_idx: wd_idx,
-                hard_violations: hard_viols,
-                soft_penalty: soft_pen,
-                solve_time_ms: solve_ms,
-            });
+            week_datas.push(week_data);
+            stage1_genomes.push(genome);
+            stage1_solve_ms.push(solve_ms);
         } else {
             return Err(format!("Engine returned no proposal for week {}", week_num));
         }
+    }
+
+    // Stage 2: Whole-horizon (N x 7*W) joint ALNS + compressed RCSP polishing.
+    let weights = ObjectiveWeights::default();
+    let prob = HorizonProblem::from_inrc(&scenario, &init_history, &week_datas, &weights);
+    let t_s2 = Instant::now();
+    let final_genomes = if let Ok(mut state28) =
+        HorizonState::from_stage1_genomes(&scenario, &stage1_genomes, &prob)
+    {
+        let s1_cost = state28.total_cost();
+        let mip_budget_ms = (stage2_ms * 10) / 100;
+        let alns_total_ms = stage2_ms.saturating_sub(mip_budget_ms);
+        let island0_ms = (alns_total_ms * 75) / 100;
+        let island1_ms = alns_total_ms.saturating_sub(island0_ms);
+
+        let mut island1 = state28.clone();
+        polish_horizon_alns(&prob, &mut state28, island0_ms, seed);
+        polish_horizon_alns(&prob, &mut island1, island1_ms, seed ^ 0x9E37_79B9_7F4A_7C15);
+
+        let mut elites = if island1.total_cost() < state28.total_cost() {
+            let prev = state28.clone();
+            state28 = island1;
+            vec![state28.clone(), prev]
+        } else {
+            vec![state28.clone(), island1]
+        };
+        let best_island_cost = state28.total_cost();
+        let mut union_info = String::from("none");
+        if let Some((merged, cols, status)) =
+            solve_elite_union_mip(&prob, &elites, mip_budget_ms.min(1_500).max(600))
+        {
+            state28 = merged;
+            union_info = format!("cols={},mip={}", cols, status);
+        }
+        elites.clear();
+        let s2_reported = state28.total_cost();
+        if let Err(e) = state28.recompute_totals(&prob) {
+            eprintln!("  [STAGE-2-AUDIT-ERR] [{}] {}", entry.instance_code, e);
+        }
+        let s2_cost = state28.total_cost();
+        let s2_ms = t_s2.elapsed().as_secs_f64() * 1000.0;
+        let weekly = state28.to_weekly_genomes(&prob);
+        let roundtrip_cost = HorizonState::from_stage1_genomes(&scenario, &weekly, &prob)
+            .map(|s| s.total_cost())
+            .unwrap_or(0);
+        println!(
+            "  [STAGE-2+UNION] [{}] {}d Horizon: S1={} -> IslandBest={} -> UnionMIP={} ({}, reported={} recomputed={} roundtrip={}, {:+} pts in {:.0}ms)",
+            entry.instance_code,
+            prob.total_days,
+            s1_cost,
+            best_island_cost,
+            s2_cost,
+            union_info,
+            s2_reported,
+            s2_cost,
+            roundtrip_cost,
+            s2_cost as i64 - s1_cost as i64,
+            s2_ms,
+        );
+        if std::env::var("CORALYS_S1_DIAG").is_ok() {
+            println!("  [S1-DIAG] [{}] {}", entry.instance_code, state28.diagnose_s1(&prob));
+        }
+        weekly
+    } else {
+        stage1_genomes
+    };
+    let s2_per_week_ms = t_s2.elapsed().as_secs_f64() * 1000.0 / entry.num_weeks.max(1) as f64;
+
+    // Re-roll rolling history across the Stage-2 polished weekly genomes for exact metrics, HC audit, and export.
+    current_history = init_history;
+    for (week_num, (&wd_idx, genome)) in entry.week_indices.iter().zip(final_genomes.iter()).enumerate() {
+        let context = Arc::new(InrcContext::new(
+            scenario.clone(),
+            week_datas[week_num].clone(),
+            current_history.clone(),
+            ecology.clone(),
+        ));
+        let plugin = InrcDecisionPlugin::from_context(context.clone(), week_num);
+        let action = InrcAction::SetGenome {
+            bits: genome.bits.clone(),
+        };
+        let proposal = DecisionProposal {
+            priority: 1.0,
+            estimated_gain: 0.0,
+            affected_resources: scenario.nurses.iter().map(|n| n.id.clone()).collect(),
+            violations_resolved: vec![],
+            confidence: 1.0,
+            payload: serde_json::to_value(&action).map_err(|e| e.to_string())?,
+        };
+        let next_state = plugin
+            .simulate(&plugin.current_state(), &proposal)
+            .map_err(|e| format!("Post-polish simulate error week {}: {}", week_num, e))?;
+
+        let eval = plugin.evaluate(&next_state);
+        let hard_viols = eval.hard_constraint_violations.len();
+        let soft_pen = next_state.total_soft_penalty;
+
+        for v in &eval.hard_constraint_violations {
+            eprintln!("  [HC-VIOLATION] week {}: {} - {}", week_num, v.constraint_id, v.description);
+            *hard_violations_by_type.entry(v.constraint_id.clone()).or_insert(0) += 1;
+        }
+
+        if hard_viols > 0 {
+            all_feasible = false;
+            total_hard_violations += hard_viols;
+        }
+        total_penalty += soft_pen;
+        println!(
+            "    [METRICS] [{}] week {}: assign={:.0} streak={:.0} day_off={:.0} wend={:.0} pref={:.0} opt_cov={:.0}",
+            entry.instance_code,
+            week_num,
+            eval.metrics.get("assignment_penalty").unwrap_or(&0.0),
+            eval.metrics.get("work_streak_penalty").unwrap_or(&0.0),
+            eval.metrics.get("day_off_penalty").unwrap_or(&0.0),
+            eval.metrics.get("weekend_penalty").unwrap_or(&0.0),
+            eval.metrics.get("preferences_penalty").unwrap_or(&0.0),
+            eval.metrics.get("optimal_coverage_penalty").unwrap_or(&0.0),
+        );
+        if verbose {
+            for v in &eval.soft_constraint_violations {
+                println!("       [{}] {}", v.constraint_id, v.description);
+            }
+        }
+
+        let sol_path = sol_dir.join(format!("sol-w{}.txt", week_num));
+        let _ = ultracrew::inrc::exporter::export_inrc_solution(genome, context.clone(), week_num, &sol_path);
+        current_history = extract_next_history(&context, genome);
+
+        weekly_telemetry.push(WeeklyBenchmarkTelemetry {
+            week_idx: week_num,
+            week_data_idx: wd_idx,
+            hard_violations: hard_viols,
+            soft_penalty: soft_pen,
+            solve_time_ms: stage1_solve_ms[week_num] + s2_per_week_ms,
+        });
     }
 
     let mut validator_penalty: Option<i32> = None;

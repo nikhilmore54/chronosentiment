@@ -102,58 +102,59 @@ impl HorizonPacing {
 
             let remaining_working_weekends =
                 contract.max_working_weekends.saturating_sub(hist_weekends);
-            let weekend_cohort_active = if remaining_working_weekends == 0 {
-                false
-            } else if contract.max_working_weekends >= total_weeks {
+            let avoid_weekend = if remaining_working_weekends == 0 {
                 true
-            } else if contract.max_working_weekends == 1 {
-                (n_idx % total_weeks) == (current_week % total_weeks)
-            } else if contract.max_working_weekends == 2 && total_weeks == 4 {
-                (n_idx % 2) == (current_week % 2)
+            } else if remaining_working_weekends >= remaining_weeks {
+                false
+            } else if contract.max_assignments <= 15 {
+                // Non-FullTime contracts (PartTime/HalfTime/20Percent) have fewer shifts/week:
+                // keep all remaining weekends eligible so they relieve FullTime Sat/Sun load
+                // rather than exhausting their assignment cap on Mon-Fri.
+                false
             } else {
-                let interval = (total_weeks + contract.max_working_weekends - 1) / contract.max_working_weekends;
-                ((n_idx + current_week) % interval) == 0
-            };
-            let avoid_weekend = remaining_working_weekends == 0 || !weekend_cohort_active;
-
-            let is_alternating = contract.max_assignments < total_weeks * contract.min_consecutive_working_days;
-
-            let (min_assignments, max_assignments, target_assignments) = if is_alternating {
-                // Alternating contract (e.g. HalfTime):
-                // Stagger cohorts across weeks: Cohort A on even weeks, Cohort B on odd weeks.
-                let has_ongoing_work = hist.map(|h| h.number_of_consecutive_assignments > 0).unwrap_or(false);
-                let has_short_rest = hist.map(|h| h.number_of_consecutive_days_off > 0 && h.number_of_consecutive_days_off < contract.min_consecutive_days_off).unwrap_or(false);
-
-                let cohort_active = (n_idx % 2) == (current_week % 2);
-                let can_work = remaining_contract_capacity >= contract.min_consecutive_working_days;
-                let should_be_active = (has_ongoing_work || cohort_active) && !has_short_rest && can_work;
-
-                if should_be_active {
-                    let max_a = contract.max_consecutive_working_days.min(remaining_contract_capacity).min(5);
-                    let tgt = max_a.max(contract.min_consecutive_working_days);
-                    let min_a = if remaining_weeks == 1 { remaining_contract_min.min(max_a) } else { 0 };
-                    (min_a, max_a, tgt)
+                // Dynamic pace check for FullTime: distribute allowed weekends evenly across horizon.
+                let lhs = hist_weekends * total_weeks;
+                let rhs = current_week * contract.max_working_weekends;
+                if lhs > rhs {
+                    true
+                } else if lhs < rhs {
+                    false
                 } else {
-                    (0, 0, 0)
+                    (n_idx % 2) != (current_week % 2)
                 }
-            } else if remaining_weeks == 1 {
-                let max_a = remaining_contract_capacity.min(contract.max_consecutive_working_days.min(5));
+            };
+
+            let (min_assignments, max_assignments, target_assignments) = if remaining_weeks == 1 {
+                let max_a = remaining_contract_capacity.min(7);
                 let min_a = remaining_contract_min.min(max_a);
-                let tgt = ((min_a + max_a) as f64 / 2.0).round() as usize;
+                let tgt = max_a;
                 (min_a, max_a, tgt)
+            } else if remaining_contract_capacity == 0 {
+                (0, 0, 0)
             } else {
-                // Non-alternating contract (e.g. FullTime, PartTime):
-                let pace_cap = if remaining_weeks > 1 {
-                    ((remaining_contract_capacity + remaining_weeks - 1) / remaining_weeks).max(contract.min_consecutive_working_days)
+                // Unified horizon pacing across all contracts (eliminates false alternating lockouts).
+                let pace_cap = (remaining_contract_capacity + remaining_weeks - 1) / remaining_weeks;
+                let pace_floor = remaining_contract_capacity / remaining_weeks;
+                let week_ceil = contract.max_consecutive_working_days.min(6);
+                let max_a = pace_cap
+                    .max(contract.min_consecutive_working_days.min(remaining_contract_capacity))
+                    .min(remaining_contract_capacity)
+                    .min(week_ceil);
+                let max_future = (remaining_weeks - 1) * contract.max_consecutive_working_days.min(5);
+                let must_do = remaining_contract_min.saturating_sub(max_future);
+                let paced_min = if remaining_contract_min > 0 && contract.max_consecutive_days_off <= 3 {
+                    (remaining_contract_min / remaining_weeks).min(max_a)
                 } else {
-                    remaining_contract_capacity
+                    must_do
                 };
-                let min_week = contract.min_assignments / total_weeks;
-                let max_week = contract.max_consecutive_working_days.min(5).min(pace_cap);
-                let min_a = (remaining_contract_min / remaining_weeks).clamp(min_week, max_week);
-                let max_a = max_week.max(min_a);
-                let ideal = ((remaining_contract_min + remaining_contract_capacity) as f64 / (2.0 * remaining_weeks as f64)).round() as usize;
-                let tgt = ideal.clamp(min_a, max_a);
+                let min_a = must_do.max(paced_min).min(max_a);
+                // Prioritize FullTime (max_off <= 3 / maxA >= 18) for weekly utilization while keeping
+                // flexible part-time targets conservative so Weeks 0-2 don't burn Week 3 capacity.
+                let tgt = if contract.max_assignments >= 18 {
+                    pace_cap.clamp(min_a, max_a)
+                } else {
+                    pace_floor.clamp(min_a, max_a)
+                };
                 (min_a, max_a, tgt)
             };
 

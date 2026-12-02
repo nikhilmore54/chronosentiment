@@ -63,6 +63,7 @@ impl DailyOptimalFlow {
 
             let mut best_move: Option<(usize, usize, i32)> = None; // (nurse, shift, net_reduction)
             let mut best_reduction = 0i32;
+            let mut best_skills_count = usize::MAX;
 
             for n in 0..num_nurses {
                 if assigned[n] {
@@ -197,8 +198,14 @@ impl DailyOptimalFlow {
                     let total_delta = delta_s8 + delta_nurse + lookahead_delta;
                     let reduction = -total_delta;
 
-                    if reduction > best_reduction {
+                    let sk_count = optimizer.context.inverted.nurse_skills_count[n];
+                    if reduction > best_reduction
+                        || (reduction == best_reduction
+                            && reduction > 0
+                            && sk_count < best_skills_count)
+                    {
                         best_reduction = reduction;
+                        best_skills_count = sk_count;
                         best_move = Some((n, s, reduction));
                     }
                 }
@@ -266,6 +273,102 @@ impl DailyOptimalFlow {
         total_improvement
     }
 
+    /// Trims redundant 1..=5 day work blocks that contribute zero coverage (`delta_s8 == 0`)
+    /// without increasing soft penalties or Sunday terminal lookahead cost, recovering
+    /// multi-week assignment capacity for later peak weeks.
+    pub fn trim_redundant_blocks(
+        &self,
+        optimizer: &InrcOptimizer,
+        genome: &mut InrcGenome,
+        pacing: &HorizonPacing,
+    ) -> i32 {
+        let num_nurses = optimizer.context.num_nurses;
+        let mut total_improvement = 0i32;
+
+        // Prioritize trimming surplus blocks from nurses with tighter remaining multi-week budgets
+        let mut nurse_order: Vec<usize> = (0..num_nurses).collect();
+        nurse_order.sort_by_key(|&n| pacing.nurse_targets[n].remaining_contract_capacity);
+
+        let all_days: Vec<usize> = (0..7).collect();
+        let (_, mut current_s8_by_day) = {
+            let mut v = [0i32; 7];
+            for d in 0..7 {
+                v[d] = optimizer.eval_days_coverage(genome, &[d]).1;
+            }
+            (true, v)
+        };
+        let _ = all_days;
+
+        for &n in &nurse_order {
+            'nurse_loop: for block_len in (1usize..=5).rev() {
+                for start_d in 0..=(7 - block_len) {
+                    let days: Vec<usize> = (start_d..start_d + block_len).collect();
+                    if !days.iter().all(|&d| optimizer.get_assigned_shift(genome, n, d).is_some()) {
+                        continue;
+                    }
+
+                    let mut cand = genome.clone();
+                    for &d in &days {
+                        optimizer.set_assigned_shift(&mut cand, n, d, None);
+                    }
+
+                    if optimizer.nurse_has_forbidden_succession(&cand, n) {
+                        continue;
+                    }
+
+                    let (cand_feas, cand_s8) = optimizer.eval_days_coverage(&cand, &days);
+                    if !cand_feas {
+                        continue;
+                    }
+
+                    let old_s8: i32 = days.iter().map(|&d| current_s8_by_day[d]).sum();
+                    let delta_s8 = cand_s8 - old_s8;
+                    if delta_s8 > 0 {
+                        continue;
+                    }
+
+                    let old_p = optimizer.eval_nurse_soft_penalty(genome, n);
+                    let new_p = optimizer.eval_nurse_soft_penalty(&cand, n);
+                    let delta_p = new_p - old_p;
+                    let delta_look = if pacing.remaining_weeks > 1 {
+                        self.lookahead.eval_nurse_sunday_delta(optimizer, genome, &cand, n)
+                    } else {
+                        0
+                    };
+
+                    let net_gain = -(delta_s8 + delta_p);
+                    let rem_cap = pacing.nurse_targets[n].remaining_contract_capacity;
+                    let tight_budget = rem_cap <= pacing.remaining_weeks * 3;
+                    let recovery_credit =
+                        if pacing.remaining_weeks > 1 && delta_s8 == 0 && tight_budget {
+                            block_len as i32 * 18
+                        } else {
+                            0
+                        };
+                    // Accept if strictly improving, intermediate zero-cost capacity recovery,
+                    // or tight-budget surplus block recovery whose saved capacity outweighs lookahead.
+                    let should_trim = net_gain > 0
+                        || (pacing.remaining_weeks > 1
+                            && delta_s8 == 0
+                            && delta_p <= 0
+                            && delta_look <= 0)
+                        || (recovery_credit > 0
+                            && (net_gain + recovery_credit - delta_look.max(0)) > 0);
+                    if should_trim {
+                        *genome = cand;
+                        for &d in &days {
+                            current_s8_by_day[d] = optimizer.eval_days_coverage(genome, &[d]).1;
+                        }
+                        total_improvement += net_gain.max(0);
+                        break 'nurse_loop;
+                    }
+                }
+            }
+        }
+
+        total_improvement
+    }
+
     /// Evaluates multi-day block augmenting moves (2-day and 3-day consecutive assignments)
     /// to assign idle nurses whose assignment quota is below target without violating
     /// min_consecutive_working_days.
@@ -305,15 +408,24 @@ impl DailyOptimalFlow {
                     let week_assignments = (0..7).filter(|&d| optimizer.get_assigned_shift(genome, n, d).is_some()).count();
                     let target = &pacing.nurse_targets[n];
                     let deficit = target.target_assignments.saturating_sub(week_assignments);
-                    std::cmp::Reverse(deficit)
+                    (
+                        optimizer.context.inverted.nurse_skills_count[n],
+                        std::cmp::Reverse(deficit),
+                    )
                 });
 
                 for n in idle_nurses {
                     let nurse = &optimizer.context.scenario.nurses[n];
                     let contract = optimizer.context.scenario.contracts.iter().find(|c| c.id == nurse.contract).unwrap();
 
-                    // Ergonomic compliance: block length must satisfy contract bounds
-                    if block_len < contract.min_consecutive_working_days || block_len > contract.max_consecutive_working_days {
+                    // Allow block_len < min_work when directly adjoining an existing shift block
+                    let adjoins = (start_d > 0
+                        && optimizer.get_assigned_shift(genome, n, start_d - 1).is_some())
+                        || (start_d + block_len < 7
+                            && optimizer.get_assigned_shift(genome, n, start_d + block_len).is_some());
+                    if (!adjoins && block_len < contract.min_consecutive_working_days)
+                        || block_len > contract.max_consecutive_working_days
+                    {
                         continue;
                     }
 
@@ -375,7 +487,7 @@ impl DailyOptimalFlow {
                             optimizer.set_assigned_shift(&mut cand, n, d, Some(s));
                         }
 
-                        if !optimizer.nurse_satisfies_hard_contracts(&cand, n) {
+                        if !optimizer.nurse_preserves_or_improves_caps(genome, &cand, n) {
                             continue;
                         }
 

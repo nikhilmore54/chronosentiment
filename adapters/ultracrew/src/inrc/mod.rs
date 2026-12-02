@@ -1,11 +1,15 @@
 pub mod annealing;
 pub mod audit;
 pub mod baseline;
+pub mod cg_master;
 pub mod decision_plugin;
 pub mod evaluator;
 pub mod exporter;
+pub mod fix_optimize_mip;
 pub mod history;
+pub mod horizon28;
 pub mod inverted;
+pub mod lagrangian_rcsp;
 pub mod lookahead;
 pub mod models;
 pub mod observer;

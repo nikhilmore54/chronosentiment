@@ -62,6 +62,8 @@ pub struct InvertedContext {
     pub shift_max_consecutive: Vec<usize>,
     pub nurse_complete_weekends: Vec<bool>,
     pub nurse_avoid_weekend: Vec<bool>,
+    pub nurse_remaining_capacity: Vec<usize>,
+    pub nurse_remaining_weekends: Vec<usize>,
 }
 
 impl InvertedContext {
@@ -200,6 +202,16 @@ impl InvertedContext {
             .iter()
             .map(|t| t.avoid_weekend)
             .collect();
+        let nurse_remaining_capacity: Vec<usize> = pacing
+            .nurse_targets
+            .iter()
+            .map(|t| t.remaining_contract_capacity)
+            .collect();
+        let nurse_remaining_weekends: Vec<usize> = pacing
+            .nurse_targets
+            .iter()
+            .map(|t| t.remaining_working_weekends)
+            .collect();
 
         let mut forbidden_matrix = vec![vec![false; num_shifts]; num_shifts];
         for f in &scenario.forbidden_shift_type_successions {
@@ -312,6 +324,8 @@ impl InvertedContext {
             shift_max_consecutive,
             nurse_complete_weekends,
             nurse_avoid_weekend,
+            nurse_remaining_capacity,
+            nurse_remaining_weekends,
         }
     }
 
@@ -395,14 +409,26 @@ impl InvertedContext {
                     candidates = legal_candidates;
                 }
 
-                // CAPACITY CEILING HARDENING (Prioritize nurses under their weekly max_a first):
+                // CAPACITY CEILING HARDENING:
+                // Tier 1: under weekly pacing target_max; Tier 2: under remaining contract A_max; Tier 3: fallback.
                 let under_max: Vec<usize> = candidates
                     .iter()
                     .copied()
                     .filter(|&n| shift_counts[n] < self.nurse_target_bands[n].1)
                     .collect();
+                let under_contract: Vec<usize> = if under_max.is_empty() {
+                    candidates
+                        .iter()
+                        .copied()
+                        .filter(|&n| shift_counts[n] < self.nurse_remaining_capacity[n])
+                        .collect()
+                } else {
+                    Vec::new()
+                };
                 let effective = if !under_max.is_empty() {
                     &under_max
+                } else if !under_contract.is_empty() {
+                    &under_contract
                 } else {
                     &candidates
                 };
@@ -418,6 +444,8 @@ impl InvertedContext {
                     candidates = primary_candidates;
                 } else if !under_max.is_empty() {
                     candidates = under_max;
+                } else if !under_contract.is_empty() {
+                    candidates = under_contract;
                 }
 
                 if candidates.is_empty() {
@@ -440,7 +468,9 @@ impl InvertedContext {
                             let needed = min_a.saturating_sub(shift_counts[n]);
 
                             // Pacing Urgency: nurses who will violate S1 if not assigned immediately
-                            if needed > 0 {
+                            if shift_counts[n] >= self.nurse_remaining_capacity[n] {
+                                score += 15000; // Strong barrier against exceeding 4-week A_max
+                            } else if needed > 0 {
                                 if remaining_days <= needed {
                                     score -= 3000;
                                 } else if remaining_days <= needed + 1 {
@@ -450,6 +480,30 @@ impl InvertedContext {
                                 }
                             } else if shift_counts[n] >= max_a {
                                 score += 6000;
+                            }
+
+                            // Reserve weekend headroom on Mon-Fri for designated weekend cohort nurses,
+                            // and penalize exhausted weekend quotas on Sat/Sun.
+                            if d < 5 && !self.nurse_avoid_weekend[n] && self.nurse_remaining_weekends[n] > 0 {
+                                let reserve: usize = if self.nurse_complete_weekends[n] { 2 } else { 1 };
+                                let weekday_cap = max_a.saturating_sub(reserve);
+                                if shift_counts[n] >= weekday_cap {
+                                    score += 3200;
+                                } else if self.nurse_complete_weekends[n]
+                                    && shift_counts[n] == 0
+                                    && max_a < self.nurse_min_work_days[n] + 2
+                                    && d + weekday_cap < 5
+                                    && current_off_streak[n] + 1 < self.nurse_max_off_days[n]
+                                {
+                                    // Avoid starting an early-week min_work block that cannot reach Sat/Sun within max_a
+                                    score += 2500;
+                                }
+                            } else if d >= 5 {
+                                if self.nurse_remaining_weekends[n] == 0 {
+                                    score += 12000;
+                                } else if self.nurse_avoid_weekend[n] {
+                                    score += 3000;
+                                }
                             }
 
                             // Consecutive working days and days off streak scoring
@@ -474,7 +528,11 @@ impl InvertedContext {
                                         score += 1200;
                                     }
                                 } else if o >= self.nurse_max_off_days[n] {
-                                    score -= 1000;
+                                    // At or past max_off: pull to work immediately (avoids max-off penalty)
+                                    score -= if d >= 5 || self.nurse_max_off_days[n] < 6 { 7000 } else { 2500 };
+                                } else if o + 1 >= self.nurse_max_off_days[n] {
+                                    // One day before max_off: pull strongly only for short max_off or weekend
+                                    score -= if d >= 5 || self.nurse_max_off_days[n] < 6 { 3000 } else { 500 };
                                 } else if shift_counts[n] < min_a {
                                     score -= 500;
                                 }
@@ -546,7 +604,33 @@ impl InvertedContext {
                 }
             }
 
-            // Fill optimal demand slots if nurses have remaining capacity (up to max_a)
+            // Update streaks at end of day d (Pass 1)
+            for n in 0..self.num_nurses {
+                if let Some(s) = assigned_shift[n][d] {
+                    current_work_streak[n] += 1;
+                    current_off_streak[n] = 0;
+                    if current_shift_type[n] == Some(s) {
+                        current_shift_streak[n] += 1;
+                    } else {
+                        current_shift_type[n] = Some(s);
+                        current_shift_streak[n] = 1;
+                    }
+                } else {
+                    current_off_streak[n] += 1;
+                    current_work_streak[n] = 0;
+                    current_shift_type[n] = None;
+                    current_shift_streak[n] = 0;
+                }
+            }
+        }
+
+        // Pass 2: Fill optimal demand slots across all days (now that all mandatory HC1 slots are secured)
+        current_work_streak = self.nurse_initial_work_streak.clone();
+        current_off_streak = self.nurse_initial_off_streak.clone();
+        current_shift_type = self.nurse_initial_shift_type.clone();
+        current_shift_streak = self.nurse_initial_shift_streak.clone();
+
+        for d in 0..self.num_days {
             let mut day_opt_slots = self.opt_slots_by_day[d].clone();
             day_opt_slots.sort_by_key(|&sid| self.slots[sid].eligible_nurses.len());
             for sid in day_opt_slots {
@@ -556,7 +640,32 @@ impl InvertedContext {
                     .iter()
                     .copied()
                     .filter(|&n| {
-                        if assigned_shift[n][d].is_some() || shift_counts[n] >= self.nurse_target_bands[n].1 {
+                        let mut cap_limit = self.nurse_target_bands[n].1.min(self.nurse_remaining_capacity[n]);
+                        if d < 5 && !self.nurse_avoid_weekend[n] && self.nurse_remaining_weekends[n] > 0 {
+                            let reserve: usize = if self.nurse_complete_weekends[n] { 2 } else { 1 };
+                            // Subtract weekend shifts already scheduled in Pass 1
+                            let wend_already = usize::from(assigned_shift[n][5].is_some()) + usize::from(assigned_shift[n][6].is_some());
+                            cap_limit = cap_limit.saturating_sub(reserve.saturating_sub(wend_already));
+                        }
+                        if assigned_shift[n][d].is_some() || shift_counts[n] >= cap_limit {
+                            return false;
+                        }
+                        // Respect future day d+1 already filled in Pass 1 (succession + max_work)
+                        if d + 1 < self.num_days {
+                            if let Some(next_s) = assigned_shift[n][d + 1] {
+                                if self.forbidden_matrix[slot.shift_idx][next_s] {
+                                    return false;
+                                }
+                            }
+                        }
+                        // Compute resulting contiguous work streak if day d is added
+                        let mut forward_work = 0usize;
+                        let mut dd = d + 1;
+                        while dd < self.num_days && assigned_shift[n][dd].is_some() {
+                            forward_work += 1;
+                            dd += 1;
+                        }
+                        if current_work_streak[n] + 1 + forward_work > self.nurse_max_work_days[n] {
                             return false;
                         }
                         // Avoid isolated 1-day assignments that violate min_consecutive_working_days
@@ -565,12 +674,13 @@ impl InvertedContext {
                         } else {
                             assigned_shift[n][d - 1].is_some()
                         };
+                        let has_next = forward_work > 0;
                         let min_w = self.nurse_min_work_days[n];
-                        if min_w > 1 && !has_prev {
+                        if min_w > 1 && !has_prev && !has_next {
                             let min_st = self.shift_min_consecutive[slot.shift_idx];
                             let min_req = min_w.max(min_st);
                             let can_start_streak = d + min_req <= self.num_days
-                                && shift_counts[n] + min_req <= self.nurse_target_bands[n].1
+                                && shift_counts[n] + min_req <= cap_limit
                                 && current_off_streak[n] >= self.nurse_min_off_days[n];
                             if !can_start_streak {
                                 return false;
@@ -593,7 +703,7 @@ impl InvertedContext {
                         }
                         // Complete weekend consistency
                         if self.nurse_complete_weekends[n] {
-                            if d == 5 && shift_counts[n] + 2 > self.nurse_target_bands[n].1 {
+                            if d == 5 && assigned_shift[n][6].is_none() && shift_counts[n] + 2 > cap_limit {
                                 return false;
                             }
                             if d == 6 && assigned_shift[n][5].is_none() {
@@ -643,7 +753,9 @@ impl InvertedContext {
 
                             let remaining_days = self.num_days - d;
                             let needed = min_a.saturating_sub(shift_counts[n]);
-                            if needed > 0 {
+                            if shift_counts[n] >= self.nurse_remaining_capacity[n] {
+                                score += 15000;
+                            } else if needed > 0 {
                                 if remaining_days <= needed {
                                     score -= 3000;
                                 } else if remaining_days <= needed + 1 {
@@ -653,6 +765,28 @@ impl InvertedContext {
                                 }
                             } else if shift_counts[n] >= max_a {
                                 score += 6000;
+                            }
+
+                            if d < 5 && !self.nurse_avoid_weekend[n] && self.nurse_remaining_weekends[n] > 0 {
+                                let reserve: usize = if self.nurse_complete_weekends[n] { 2 } else { 1 };
+                                let weekday_cap = max_a.saturating_sub(reserve);
+                                if shift_counts[n] >= weekday_cap {
+                                    score += 3200;
+                                } else if self.nurse_complete_weekends[n]
+                                    && shift_counts[n] == 0
+                                    && max_a < self.nurse_min_work_days[n] + 2
+                                    && d + weekday_cap < 5
+                                    && current_off_streak[n] + 1 < self.nurse_max_off_days[n]
+                                {
+                                    // Avoid starting an early-week min_work block that cannot reach Sat/Sun within max_a
+                                    score += 2500;
+                                }
+                            } else if d >= 5 {
+                                if self.nurse_remaining_weekends[n] == 0 {
+                                    score += 12000;
+                                } else if self.nurse_avoid_weekend[n] {
+                                    score += 3000;
+                                }
                             }
 
                             if current_work_streak[n] > 0 {
@@ -676,7 +810,9 @@ impl InvertedContext {
                                         score += 1200;
                                     }
                                 } else if o >= self.nurse_max_off_days[n] {
-                                    score -= 1000;
+                                    score -= if d >= 5 || self.nurse_max_off_days[n] < 6 { 7000 } else { 2500 };
+                                } else if o + 1 >= self.nurse_max_off_days[n] {
+                                    score -= if d >= 5 || self.nurse_max_off_days[n] < 6 { 3000 } else { 500 };
                                 } else if shift_counts[n] < min_a {
                                     score -= 500;
                                 }

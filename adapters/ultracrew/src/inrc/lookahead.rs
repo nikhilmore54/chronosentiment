@@ -166,6 +166,18 @@ impl SundayLookahead {
                     let deficit = min_rest - rest_streak;
                     penalty += deficit as i32 * self.short_rest_streak_price;
                 }
+
+                // Max off-streak lookahead: do not penalize full off-weeks on long max_off contracts (>= 6)
+                // whose 4-week budget requires off-weeks (e.g., 20Percent/HalfTime).
+                let max_rest = contract.max_consecutive_days_off;
+                if rest_streak > max_rest {
+                    let excess = rest_streak - max_rest;
+                    penalty += excess as i32 * 30;
+                } else if rest_streak == max_rest {
+                    penalty += if max_rest >= 6 { 10 } else { 20 };
+                } else if rest_streak + 1 >= max_rest && max_rest < 6 {
+                    penalty += 10;
+                }
             }
         }
 
@@ -197,6 +209,77 @@ impl SundayLookahead {
         let old_p = self.eval_nurse_terminal_penalty(optimizer, current_genome, nurse_idx);
         let new_p = self.eval_nurse_terminal_penalty(optimizer, cand_genome, nurse_idx);
         new_p - old_p
+    }
+
+    /// Week-2 pacing penalty: protects Week 3 from S8 (opt_cov) starvation and S6 (max_wend) exhaustion.
+    ///
+    /// For non-alternating contracts at the end of Week 2 (current_week == 2):
+    /// - If cumulative assignments > 78% of A_max, penalize to reserve shift headroom for Week 3.
+    /// - If cumulative working weekends > 75% of max_working_weekends, penalize to pace weekend usage.
+    ///
+    /// This is a soft steering signal, not a hard constraint.
+    pub fn eval_week2_pacing_penalty(
+        optimizer: &InrcOptimizer,
+        genome: &InrcGenome,
+        pacing: &super::pacing::HorizonPacing,
+    ) -> i32 {
+        // Only activate on week 2 of a 4-week horizon
+        if pacing.current_week != 2 || pacing.total_weeks < 4 {
+            return 0;
+        }
+
+        let mut total_penalty = 0i32;
+
+        for (n_idx, nurse) in optimizer.context.scenario.nurses.iter().enumerate() {
+            let contract = match optimizer.context.scenario.contracts.iter().find(|c| c.id == nurse.contract) {
+                Some(c) => c,
+                None => continue,
+            };
+
+            // Skip alternating contracts — they have different pacing logic
+            let is_alternating = contract.max_assignments < pacing.total_weeks * contract.min_consecutive_working_days;
+            if is_alternating {
+                continue;
+            }
+
+            let target = &pacing.nurse_targets[n_idx];
+
+            // Count assignments this week
+            let mut week_assignments = 0usize;
+            for d in 0..7 {
+                if optimizer.get_assigned_shift(genome, n_idx, d).is_some() {
+                    week_assignments += 1;
+                }
+            }
+
+            // Estimate cumulative assignments after this week:
+            // hist_assignments + this_week_assignments
+            let hist_assignments = contract.max_assignments.saturating_sub(target.remaining_contract_capacity);
+            let cumulative = hist_assignments + week_assignments;
+
+            // S8 protection: if cumulative > 78% of A_max, penalize excess
+            let amax_threshold = ((contract.max_assignments as f64) * 0.78).ceil() as usize;
+            if cumulative > amax_threshold && contract.max_assignments > 0 {
+                let excess = cumulative - amax_threshold;
+                // 20 pts per excess assignment over the 78% threshold
+                total_penalty += excess as i32 * 20;
+            }
+
+            // S6 protection: if cumulative weekends > 80% of max_working_weekends, penalize
+            let hist_weekends = contract.max_working_weekends.saturating_sub(target.remaining_working_weekends);
+            let sat_assigned = optimizer.get_assigned_shift(genome, n_idx, 5).is_some();
+            let sun_assigned = optimizer.get_assigned_shift(genome, n_idx, 6).is_some();
+            let this_week_weekend = if sat_assigned || sun_assigned { 1 } else { 0 };
+            let cumulative_weekends = hist_weekends + this_week_weekend;
+            let wend_threshold = ((contract.max_working_weekends as f64) * 0.80).ceil() as usize;
+            if cumulative_weekends > wend_threshold && contract.max_working_weekends > 0 {
+                let excess = cumulative_weekends - wend_threshold;
+                // 30 pts per excess weekend over the 80% threshold
+                total_penalty += excess as i32 * 30;
+            }
+        }
+
+        total_penalty
     }
 }
 
