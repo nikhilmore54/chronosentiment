@@ -28,6 +28,13 @@ import time
 import urllib.request
 from typing import Any, Dict, List, Optional, Tuple
 
+from scripts.rp608_net_contract_v1 import (
+    COST_CONTRACT_ID,
+    FEE_BPS_PER_LEG,
+    SLIPPAGE_BPS_PER_LEG,
+    compute_net_contract_v1,
+    stamp_close_accounting,
+)
 from scripts.rp608_order_flow_mark import (
     ORDER_FLOW_EXIT_LABEL,
     ORDER_FLOW_LABEL,
@@ -64,6 +71,14 @@ from scripts.rp608_gate2e_rejected_cf import (
 from scripts.rp608_adapter_select_15m import (
     PROTOCOL_ID as ADAPTER_SELECT_15M_PROTOCOL_ID,
     recommend as adapter_select_15m_recommend,
+)
+from scripts.rp608_gate2e_15m_trend_agree import (
+    PROTOCOL_ID as TREND_AGREE_PROTOCOL_ID,
+    agreement as trend_agreement,
+)
+from scripts.rp608_sci_adapter_rec import (
+    PROTOCOL_ID as SCI_ADAPTER_REC_PROTOCOL_ID,
+    recommend as sci_adapter_rec_recommend,
 )
 from scripts.rp608_crypto_trade_pattern_library import (
     default_baseline_library_path as crypto_baseline_pattern_library_path,
@@ -583,7 +598,13 @@ CONFIG: Dict[str, Any] = {
     "price_tick_size": 0.01,
     "taker_fee_bps": 5.0,
     "slippage_bps": 1.0,
-    "round_trip_friction_bps": 12.0,  # 2 * (5.0 + 1.0) bps
+    # D5 GO (2026-12-02): close PnL uses fee_bps_per_leg + slippage_bps_per_leg
+    # via RP-608-COST-CONTRACT-V1. round_trip_friction_bps remains the Gate2X MFE
+    # arm / cost-clear floor on entry notional only — not the close-PnL multiplier.
+    "fee_bps_per_leg": FEE_BPS_PER_LEG,
+    "slippage_bps_per_leg": SLIPPAGE_BPS_PER_LEG,
+    "cost_contract_id": COST_CONTRACT_ID,
+    "round_trip_friction_bps": 12.0,  # 2 * (5.0 + 1.0) bps — arm floor only
     "max_quote_age_ms": 500,
     "order_authority_pct": 0.0,
     # OF paper anti-churn (PAPER only; does not raise live authority)
@@ -930,6 +951,10 @@ class TradePlanOverlayManager:
     def _require_adapter_select_15m(self) -> bool:
         """Clean-slate twin only: require Rust 15m soft-score ENTER (config override)."""
         return bool(self._config_overrides.get("require_adapter_select_15m"))
+
+    def _require_sci_adapter_rec(self) -> bool:
+        """SCI-ADAPTER-REC P2 twin: S1=b generator (config override; default off)."""
+        return bool(self._config_overrides.get("require_sci_adapter_rec"))
 
     def _require_trend_agree(self) -> bool:
         """B twin only: require L3/L8/L20 15m OHLCV agreement (config override)."""
@@ -1418,30 +1443,27 @@ class TradePlanOverlayManager:
             merged["gate2x_ratchet_peak_frac"] = float(
                 self._cfg("gate2x_ratchet_peak_frac") or 0.30
             )
-        net_pnl = result.get("net_pnl")
-        if net_pnl is None:
-            if direction == "LONG":
-                gross_pnl = (merged["exit_price"] - entry_price) * qty
-            else:
-                gross_pnl = (entry_price - merged["exit_price"]) * qty
-            friction = (merged["simulated_notional_usdt"] + (merged["exit_price"] * qty)) * (
-                6.0 / 10000.0
-            )
-            net_pnl = round(gross_pnl - friction, 2)
-            merged["gross_pnl_usdt"] = round(gross_pnl, 2)
-            merged["friction_usdt"] = round(friction, 4)
+        # D5 GO: contract is stamp authority. Do not keep a mismatched Rust net
+        # while restamping 6bps friction (ELR-008 D1 residual). Journals immutable
+        # for historical rows; this only affects forward closes.
+        if direction == "LONG":
+            gross_pnl = (merged["exit_price"] - entry_price) * qty
         else:
-            net_pnl = round(float(net_pnl), 2)
-            if direction == "LONG":
-                gross_pnl = (merged["exit_price"] - entry_price) * qty
-            else:
-                gross_pnl = (entry_price - merged["exit_price"]) * qty
-            merged["gross_pnl_usdt"] = round(gross_pnl, 2)
-            friction = (merged["simulated_notional_usdt"] + (merged["exit_price"] * qty)) * (
-                6.0 / 10000.0
-            )
-            merged["friction_usdt"] = round(friction, 4)
-        merged["net_pnl_usdt"] = net_pnl
+            gross_pnl = (entry_price - merged["exit_price"]) * qty
+        acct = stamp_close_accounting(merged, gross_pnl)
+        net_pnl = float(acct["net_pnl_usdt"])
+        # If Rust returned a net that breaks identity vs contract, keep DATA_MEASUREMENT.
+        rust_net = result.get("net_pnl")
+        if rust_net is not None:
+            try:
+                if abs(float(rust_net) - net_pnl) >= 0.02:
+                    merged["data_quality_status"] = "DATA_MEASUREMENT"
+                    merged["net_identity_residual_usdt"] = round(
+                        abs(float(rust_net) - net_pnl), 6
+                    )
+                    merged["rust_net_pnl_usdt"] = round(float(rust_net), 2)
+            except (TypeError, ValueError):
+                pass
         merged["exit_reason"] = exit_reason
 
         self.state["closed_plans_count"] += 1
@@ -3818,6 +3840,78 @@ class TradePlanOverlayManager:
         )
         if direction in ("LONG", "SHORT"):
             self._note_policy_b(_note_ms, str(direction))
+
+        now_ms = int(
+            (current_quote or {}).get("exchange_event_time_ms")
+            or card.get("close_time_ms")
+            or time.time() * 1000
+        )
+
+        # SCI-ADAPTER-REC P2: S1=b side generator (observational twin; default off).
+        # May open even when Coralys/Estimand emits NO_TRADE. Does not touch
+        # Gate 2E B, adapter_select, PRIMARY, or coralys-*.
+        if self._require_sci_adapter_rec():
+            closes_raw = (
+                card.get("ohlcv_closes_15m")
+                or card.get("completed_closes")
+                or []
+            )
+            vols_raw = (
+                card.get("ohlcv_volumes_15m")
+                or card.get("completed_volumes")
+                or []
+            )
+            closes: List[float] = []
+            volumes: List[float] = []
+            if isinstance(closes_raw, list):
+                for x in closes_raw:
+                    try:
+                        closes.append(float(x))
+                    except (TypeError, ValueError):
+                        continue
+            if isinstance(vols_raw, list):
+                for x in vols_raw:
+                    try:
+                        volumes.append(float(x))
+                    except (TypeError, ValueError):
+                        continue
+            pack_override = self._config_overrides.get("sci_adapter_rec_pack")
+            pack_path = Path(str(pack_override)) if pack_override else None
+            sci = sci_adapter_rec_recommend(closes, volumes, pack_path=pack_path)
+            card["sci_adapter_rec"] = sci
+            if sci.get("blocks_entry") or str(sci.get("side") or "").upper() not in {
+                "LONG",
+                "SHORT",
+            }:
+                self.state["suppressed_signals_count"] = int(
+                    self.state.get("suppressed_signals_count") or 0
+                ) + 1
+                summ = self.state.setdefault("outcomes_summary", {})
+                summ["sci_adapter_rec_suppressions"] = int(
+                    summ.get("sci_adapter_rec_suppressions") or 0
+                ) + 1
+                self.state["last_suppressed_sci_adapter_rec"] = {
+                    "suppressed_ms": now_ms,
+                    "book_id": self.book_id,
+                    **sci,
+                }
+                self._log_event(
+                    "SUPPRESSED_SCI_ADAPTER_REC",
+                    {"book_id": self.book_id, "side": sci.get("side")},
+                    {
+                        "sci_adapter_rec": sci,
+                        "protocol_id": SCI_ADAPTER_REC_PROTOCOL_ID,
+                        "card_bar_idx": card.get("bar_idx"),
+                        "n_closes": len(closes),
+                        "n_volumes": len(volumes),
+                    },
+                )
+                self._save_state()
+                return None
+            direction = str(sci.get("side")).upper()
+            card["policy_b_action"] = direction
+            self._note_policy_b(now_ms, direction)
+
         if direction not in ("LONG", "SHORT"):
             # If no new signal, preserve and return existing active plan
             active = self.state.get("active_plan")
@@ -3848,11 +3942,6 @@ class TradePlanOverlayManager:
                 return active
 
         # Gate 2E: same-direction cooldown after fast SL / path-scratch.
-        now_ms = int(
-            (current_quote or {}).get("exchange_event_time_ms")
-            or card.get("close_time_ms")
-            or time.time() * 1000
-        )
         cool = self._gate2e_cooldown_blocks(str(direction), now_ms)
         if cool:
             self.state["suppressed_signals_count"] = int(
@@ -3973,6 +4062,8 @@ class TradePlanOverlayManager:
         plan["volume_pattern_axes"] = bool(self.volume_pattern_axes)
         if isinstance(card.get("adapter_select_15m"), dict):
             plan["adapter_select_15m"] = card.get("adapter_select_15m")
+        if isinstance(card.get("sci_adapter_rec"), dict):
+            plan["sci_adapter_rec"] = card.get("sci_adapter_rec")
         if isinstance(card.get("trend_agree"), dict):
             plan["trend_agree"] = card.get("trend_agree")
         self._stamp_gate2x_runtime_on_plan(plan)
@@ -4110,12 +4201,17 @@ class TradePlanOverlayManager:
 
         # Gate 2E regime-align + DI skew (decision-engine tune):
         # DIRECTIONAL adverse, or SIDEWAYS/TRANSITIONING with large DI skew fighting side.
-        # PRIMARY only by default; BASELINE/r50 twins remain ungated for CF.
+        # PRIMARY only by default; BASELINE/r50/SCI-clean twins remain ungated for CF.
+        # P1a: config skip_gate2e_regime_align forces non-blocking (stamp still written).
         regime_stamp = evaluate_regime_align(
             direction=str(direction),
             regime=regime_dict_from_card(card),
             book_id=self.book_id,
         )
+        if bool(self._config_overrides.get("skip_gate2e_regime_align")):
+            regime_stamp = dict(regime_stamp)
+            regime_stamp["blocks_entry"] = False
+            regime_stamp["p1a_sci_clean_bypass"] = True
         plan["regime_align"] = regime_stamp
         card["regime_align"] = regime_stamp
         if regime_stamp.get("blocks_entry"):
@@ -4623,13 +4719,8 @@ class TradePlanOverlayManager:
                 gross_pnl = (plan["exit_price"] - entry_price) * qty
             else:
                 gross_pnl = (entry_price - plan["exit_price"]) * qty
-            friction = (plan["simulated_notional_usdt"] + (plan["exit_price"] * qty)) * (
-                6.0 / 10000.0
-            )
-            net_pnl = round(gross_pnl - friction, 2)
-            plan["gross_pnl_usdt"] = round(gross_pnl, 2)
-            plan["friction_usdt"] = round(friction, 4)
-            plan["net_pnl_usdt"] = net_pnl
+            acct = stamp_close_accounting(plan, gross_pnl)
+            net_pnl = float(acct["net_pnl_usdt"])
             plan["exit_reason"] = exit_reason
             self.state["closed_plans_count"] += 1
             summ = self.state.setdefault("outcomes_summary", {})
@@ -4686,13 +4777,8 @@ class TradePlanOverlayManager:
                     gross_pnl = (plan["exit_price"] - entry_price) * qty
                 else:
                     gross_pnl = (entry_price - plan["exit_price"]) * qty
-                friction = (plan["simulated_notional_usdt"] + (plan["exit_price"] * qty)) * (
-                    6.0 / 10000.0
-                )
-                net_pnl = round(gross_pnl - friction, 2)
-                plan["gross_pnl_usdt"] = round(gross_pnl, 2)
-                plan["friction_usdt"] = round(friction, 4)
-                plan["net_pnl_usdt"] = net_pnl
+                acct = stamp_close_accounting(plan, gross_pnl)
+                net_pnl = float(acct["net_pnl_usdt"])
                 plan["exit_reason"] = exit_reason
                 self.state["closed_plans_count"] += 1
                 self.state["outcomes_summary"]["cumulative_net_pnl_usdt"] += net_pnl
@@ -4853,12 +4939,8 @@ class TradePlanOverlayManager:
             else:
                 gross_pnl = (entry_price - plan["exit_price"]) * qty
 
-            friction = (plan["simulated_notional_usdt"] + (plan["exit_price"] * qty)) * (6.0 / 10000.0)
-            net_pnl = round(gross_pnl - friction, 2)
-
-            plan["gross_pnl_usdt"] = round(gross_pnl, 2)
-            plan["friction_usdt"] = round(friction, 4)
-            plan["net_pnl_usdt"] = net_pnl
+            acct = stamp_close_accounting(plan, gross_pnl)
+            net_pnl = float(acct["net_pnl_usdt"])
             plan["exit_reason"] = exit_reason
 
             self.state["closed_plans_count"] += 1
@@ -4926,15 +5008,14 @@ class TradePlanOverlayManager:
                 "is_expired": True
             }
 
-        # Open position mark-to-market
+        # Open position mark-to-market under D5 5+1 contract (display only).
         if direction == "LONG":
             gross_pnl = (exec_exit_p - entry_p) * qty
         else:
             gross_pnl = (entry_p - exec_exit_p) * qty
 
-        # Round-trip 12 bps friction on notional
-        friction = (notional + (exec_exit_p * qty)) * (6.0 / 10000.0)
-        net_pnl = gross_pnl - friction
+        acct = compute_net_contract_v1(gross_pnl, notional, exec_exit_p * qty)
+        net_pnl = float(acct["net_pnl_usdt"])
         net_ret_bps = (net_pnl / notional) * 10000.0 if notional > 0 else 0.0
 
         time_remaining = max(0, int((plan.get("expiry_time_ms", now_ms) - now_ms) / 1000))
@@ -4944,8 +5025,11 @@ class TradePlanOverlayManager:
             "current_bid": bid_p,
             "current_ask": ask_p,
             "executable_exit_price": exec_exit_p,
-            "unrealized_gross_pnl_usdt": round(gross_pnl, 2),
-            "unrealized_net_pnl_usdt": round(net_pnl, 2),
+            "unrealized_gross_pnl_usdt": acct["gross_pnl_usdt"],
+            "unrealized_net_pnl_usdt": acct["net_pnl_usdt"],
+            "unrealized_fees_usdt": acct["fees_usdt"],
+            "unrealized_slippage_usdt": acct["slippage_usdt"],
+            "unrealized_friction_usdt": acct["friction_usdt"],
             "unrealized_net_return_bps": round(net_ret_bps, 2),
             "time_remaining_seconds": time_remaining,
             "is_expired": (time_remaining == 0)

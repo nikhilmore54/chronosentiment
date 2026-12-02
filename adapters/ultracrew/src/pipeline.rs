@@ -15,6 +15,8 @@ pub fn run_pipeline(
     context: Arc<ScheduleContext>,
     config: EvolutionConfig,
 ) -> Result<ScheduleSolution, Box<dyn Error>> {
+    let gen_limit = config.generation_limit;
+
     // Initialize the observatory with the population size
     context
         .observatory
@@ -43,7 +45,10 @@ pub fn run_pipeline(
     solution.recommendations = Some(recs);
 
     // Populate telemetry
-    let reports = context.observatory.lock().unwrap().reports.clone();
+    let mut reports = context.observatory.lock().unwrap().reports.clone();
+    if gen_limit > 0 && reports.len() > gen_limit {
+        reports.truncate(gen_limit);
+    }
     solution.telemetry = Some(crate::optimization::OptimizationReport {
         generations: reports,
     });

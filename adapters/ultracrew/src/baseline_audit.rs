@@ -230,7 +230,7 @@ pub fn audit_hospital_baseline(req: &BaselineAuditRequest) -> Result<BaselineAud
             detailed_findings.push(AuditFinding {
                 code: "INTEG-EXCESS-SHIFT".to_string(),
                 severity: "Warning".to_string(),
-                description: format!("Shift ID {} in baseline does not match any required position in canonical demand (excess historical duty)", a.shift_id),
+                description: format!("Shift ID {} in baseline does not match any required position in canonical demand (excess historical shift assignment)", a.shift_id),
                 worker_id: Some(a.worker_id.clone()),
                 shift_id: Some(a.shift_id),
                 day_idx: None,

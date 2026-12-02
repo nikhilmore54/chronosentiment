@@ -48,6 +48,8 @@
 //! The allocation engine is a portfolio constraint layer, not a market intelligence layer.
 
 pub mod adapter_select_15m;
+pub mod sci_adapter_rec;
+pub mod sci_adapter_rec_ml1d;
 pub mod allocation_engine;
 pub mod coralys_state_bridge;
 pub mod crypto_tick_policy;
@@ -56,6 +58,7 @@ pub mod gate2x_decide;
 pub mod gate2x_features;
 pub mod gate2x_position_manage;
 pub mod ohlcv_trend_agreement;
+pub mod rp608_net_contract_v1;
 pub mod rp608_plan_lifecycle;
 pub mod deferred_live;
 pub mod deferred_live_asof_ic;
@@ -83,6 +86,14 @@ pub use adapter_select_15m::{
     recommend as adapter_select_15m, RecommendationStamp as AdapterSelect15mStamp, ENTER_ABS,
     PROTOCOL_ID as ADAPTER_SELECT_15M_PROTOCOL_ID, SCHEMA_VERSION as ADAPTER_SELECT_15M_SCHEMA,
 };
+pub use sci_adapter_rec::{
+    decide_generator as sci_adapter_rec_decide, FrozenTwinPack, DEFAULT_FROZEN_PACK_REL,
+    PROTOCOL_ID as SCI_ADAPTER_REC_PROTOCOL_ID,
+};
+pub use sci_adapter_rec_ml1d::{
+    decide_ml1d as sci_adapter_rec_ml1d_decide, Experiment as SciAdapterRecMl1dExperiment,
+    PROTOCOL_ID as SCI_ADAPTER_REC_ML1D_PROTOCOL_ID,
+};
 pub use allocation_engine::{AllocationEngine, ALLOCATION_ENGINE_VERSION};
 pub use coralys_state_bridge::*;
 pub use gate2x_decide::{gate2x_decide, Gate2xDecision};
@@ -94,6 +105,10 @@ pub use gate2x_position_manage::{Gate2xBookKind, Gate2xPositionManager};
 pub use ohlcv_trend_agreement::{
     agreement as ohlcv_trend_agreement, label_lookbacks as ohlcv_label_lookbacks,
     TrendAgreementStamp, PROTOCOL_ID as OHLCV_TREND_AGREE_PROTOCOL_ID,
+};
+pub use rp608_net_contract_v1::{
+    compute_net_contract_v1, validate_net_identity, NetContractV1, COST_CONTRACT_ID,
+    FEE_BPS_PER_LEG, NET_INVARIANT_TOL_USDT, SLIPPAGE_BPS_PER_LEG,
 };
 pub use rp608_plan_lifecycle::{
     OpenPlanState, PlanLifecycleConfig, PlanLifecycleManager, PlanQuote, PLAN_LIFECYCLE_PROTOCOL,
