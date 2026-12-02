@@ -26,7 +26,10 @@ use ultracrew::inrc::decision_plugin::{
 };
 use ultracrew::inrc::history::extract_next_history;
 use ultracrew::inrc::cg_master::{harvest_leave_one_out_columns, solve_elite_union_mip_with_extra};
-use ultracrew::inrc::horizon28::{HorizonProblem, HorizonState, polish_horizon_alns_with_snapshots};
+use ultracrew::inrc::horizon28::{
+    construct_fulltime_first_horizon, polish_horizon_alns_with_snapshots, HorizonProblem,
+    HorizonState,
+};
 use ultracrew::inrc::models::ObjectiveWeights;
 use ultracrew::inrc::optimization::{InrcContext, InrcGenome};
 use ultracrew::inrc::parser::{parse_history, parse_scenario, parse_week_data};
@@ -76,6 +79,10 @@ struct Cli {
     /// Run instances in parallel across available CPU cores
     #[arg(short = 'P', long)]
     parallel: bool,
+
+    /// Use official INRC-II competition time budget (10 + 30*(N-20)/10 sec per week)
+    #[arg(long)]
+    official_budget: bool,
 
     /// Verbose output showing violation details
     #[arg(short, long)]
@@ -164,6 +171,7 @@ fn run_single_instance(
     pop: usize,
     gen: usize,
     seed: u64,
+    official_budget: bool,
     verbose: bool,
 ) -> Result<InstanceBenchmarkTelemetry, String> {
     let scenario_dir = data_dir.join(entry.scenario);
@@ -184,10 +192,14 @@ fn run_single_instance(
         seed: Some(seed),
     };
 
-    // Total whole-horizon budget (~8s at N=30 scaling linearly to ~32s at N=120 for 4w).
-    // Stage 1 takes ~15% for fast 0-HC weekly seeding; Stage 2 takes ~85% for whole-horizon ALNS.
+    // Wall-clock budget: default fast (8s @ N=30 .. 32s @ N=120) or official INRC-II (40s/wk .. 310s/wk)
     let weeks_scale = ((entry.num_weeks as u64).max(4)) / 4;
-    let total_horizon_ms = (((8_000u64 * scenario.nurses.len() as u64) / 30).max(8_000)) * weeks_scale;
+    let total_horizon_ms = if official_budget {
+        let per_week_sec = 10 + (30 * scenario.nurses.len().saturating_sub(20)) / 10;
+        (per_week_sec as u64) * 1_000 * (entry.num_weeks as u64).max(1)
+    } else {
+        (((8_000u64 * scenario.nurses.len() as u64) / 30).max(8_000)) * weeks_scale
+    };
     let stage1_wk_sa_ms = ((total_horizon_ms * 15 / 100) / entry.num_weeks.max(1) as u64).max(150);
     let stage2_ms = (total_horizon_ms * 85 / 100).max(2_000);
 
@@ -250,19 +262,29 @@ fn run_single_instance(
     let final_genomes = if let Ok(mut state28) =
         HorizonState::from_stage1_genomes(&scenario, &stage1_genomes, &prob)
     {
+        let weekly_s1_cost = state28.total_cost();
+        let mut seed_tag = "weekly";
+        if let Some(ft_state) = construct_fulltime_first_horizon(&prob) {
+            if ft_state.total_cost() < state28.total_cost() {
+                state28 = ft_state;
+                seed_tag = "28d_ft";
+            }
+        }
         let s1_cost = state28.total_cost();
-        let mip_budget_ms = ((stage2_ms * 10) / 100).min(1_500).max(600);
-        let alns_budget_ms = stage2_ms.saturating_sub(mip_budget_ms);
+
+        let mip_budget_ms = ((stage2_ms * 10) / 100).min(1_200).max(600);
+        let alns_budget_ms = stage2_ms.saturating_sub(mip_budget_ms).max(1_500);
 
         let elites = polish_horizon_alns_with_snapshots(&prob, &mut state28, alns_budget_ms, seed);
         let best_island_cost = state28.total_cost();
         let loo_cols = harvest_leave_one_out_columns(&prob, &state28);
-        let mut union_info = String::from("none");
+
+        let mut union_info = format!("seed={}(wk={})", seed_tag, weekly_s1_cost);
         if let Some((merged, cols, status)) =
             solve_elite_union_mip_with_extra(&prob, &elites, &loo_cols, mip_budget_ms)
         {
             state28 = merged;
-            union_info = format!("cols={},mip={}", cols, status);
+            union_info.push_str(&format!(",cols={},mip={}", cols, status));
         }
         let s2_reported = state28.total_cost();
         if let Err(e) = state28.recompute_totals(&prob) {
@@ -533,36 +555,49 @@ fn main() {
         instances_to_run.len(), args.pop, args.gen, args.seed);
 
     let results: Vec<InstanceBenchmarkTelemetry> = if args.parallel {
-        println!("Running {} instances in parallel with Rayon...", instances_to_run.len());
-        instances_to_run
-            .par_iter()
-            .filter_map(|entry| {
-                println!(">> Starting instance: {} (N={}, W={})", entry.instance_code, entry.num_nurses, entry.num_weeks);
-                match run_single_instance(entry, &data_dir, args.pop, args.gen, args.seed, args.verbose) {
-                    Ok(telemetry) => {
-                        let status_str = if telemetry.is_feasible {
-                            "FEASIBLE (0 HC)"
-                        } else {
-                            "VIOLATIONS"
-                        };
-                        println!(
-                            "<< Finished: {} | Coralys: {} | BKS: {} | Gap: {:+.2}% | {} in {:.2}s",
-                            entry.instance_code,
-                            telemetry.coralys_penalty,
-                            entry.best_known_ub,
-                            telemetry.optimality_gap_pct,
-                            status_str,
-                            telemetry.total_solve_time_ms / 1000.0
-                        );
-                        Some(telemetry)
+        let workers = std::thread::available_parallelism()
+            .map(|n| (n.get() / 2).clamp(2, 4))
+            .unwrap_or(4);
+        println!(
+            "Running {} instances in parallel ({}-thread bounded Rayon pool)...",
+            instances_to_run.len(),
+            workers
+        );
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(workers)
+            .build()
+            .expect("Failed to build bounded Rayon pool");
+        pool.install(|| {
+            instances_to_run
+                .par_iter()
+                .filter_map(|entry| {
+                    println!(">> Starting instance: {} (N={}, W={})", entry.instance_code, entry.num_nurses, entry.num_weeks);
+                    match run_single_instance(entry, &data_dir, args.pop, args.gen, args.seed, args.official_budget, args.verbose) {
+                        Ok(telemetry) => {
+                            let status_str = if telemetry.is_feasible {
+                                "FEASIBLE (0 HC)"
+                            } else {
+                                "VIOLATIONS"
+                            };
+                            println!(
+                                "<< Finished: {} | Coralys: {} | BKS: {} | Gap: {:+.2}% | {} in {:.2}s",
+                                entry.instance_code,
+                                telemetry.coralys_penalty,
+                                telemetry.best_known_ub,
+                                telemetry.optimality_gap_pct,
+                                status_str,
+                                telemetry.total_solve_time_ms / 1000.0
+                            );
+                            Some(telemetry)
+                        }
+                        Err(err) => {
+                            eprintln!("Error on {}: {}", entry.instance_code, err);
+                            None
+                        }
                     }
-                    Err(err) => {
-                        eprintln!("Error on {}: {}", entry.instance_code, err);
-                        None
-                    }
-                }
-            })
-            .collect()
+                })
+                .collect()
+        })
     } else {
         let mut res = Vec::new();
         for (idx, entry) in instances_to_run.iter().enumerate() {
@@ -570,7 +605,7 @@ fn main() {
                 idx + 1, instances_to_run.len(), entry.instance_code, entry.num_nurses, entry.num_weeks);
             std::io::stdout().flush().unwrap();
 
-            match run_single_instance(entry, &data_dir, args.pop, args.gen, args.seed, args.verbose) {
+            match run_single_instance(entry, &data_dir, args.pop, args.gen, args.seed, args.official_budget, args.verbose) {
                 Ok(telemetry) => {
                     let status_str = if telemetry.is_feasible {
                         "FEASIBLE (0 HC)"

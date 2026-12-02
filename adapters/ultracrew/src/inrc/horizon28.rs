@@ -995,20 +995,20 @@ fn sa_accept(delta: i64, temp: f64, rng: &mut StdRng) -> bool {
     }
 }
 
-/// Deterministic ALNS weight tracker for the 6 Stage-2 whole-horizon operators.
+/// Deterministic ALNS weight tracker for the 8 Stage-2 whole-horizon operators.
 struct HorizonAlns {
-    weights: [u32; 6],
-    scores: [u32; 6],
-    attempts: [u32; 6],
+    weights: [u32; 8],
+    scores: [u32; 8],
+    attempts: [u32; 8],
     window_iters: usize,
 }
 
 impl HorizonAlns {
     fn new() -> Self {
         Self {
-            weights: [1800, 1600, 1600, 2200, 2000, 800],
-            scores: [0; 6],
-            attempts: [0; 6],
+            weights: [1500, 1300, 1300, 1700, 1600, 1800, 1800, 800],
+            scores: [0; 8],
+            attempts: [0; 8],
             window_iters: 0,
         }
     }
@@ -1044,7 +1044,7 @@ impl HorizonAlns {
         if self.window_iters >= ALNS_WINDOW_SIZE {
             self.window_iters = 0;
             let num_ops = self.weights.len();
-            let mut avgs = [0.0f64; 6];
+            let mut avgs = [0.0f64; 8];
             let mut sum_avg = 0.0f64;
             for i in 0..num_ops {
                 let att = self.attempts[i].max(1) as f64;
@@ -1064,10 +1064,10 @@ impl HorizonAlns {
                         .round() as u32;
                     self.weights[i] = smoothed.max(floor);
                 }
-                // Prevent expensive whole-horizon RCSP (op 5) from starving fast O(1) ops
+                // Prevent expensive whole-horizon RCSP (op 7) from starving fast O(1) ops
                 let rcsp_cap = ((self.weights.iter().sum::<u32>() as f64) * 0.22).round() as u32;
-                if self.weights[5] > rcsp_cap {
-                    self.weights[5] = rcsp_cap.max(floor);
+                if self.weights[7] > rcsp_cap {
+                    self.weights[7] = rcsp_cap.max(floor);
                 }
             }
         }
@@ -3194,6 +3194,285 @@ pub fn polish_horizon_deterministic(state: &mut HorizonState, prob: &HorizonProb
     let _ = polish_streak_transfers_and_trims(state, prob);
 }
 
+/// Op 5: Cross-Contract Asymmetric Block Handoff (`S1_over` `C1-C3` -> slack `FullTime` `C0`).
+/// Drops a `1..=4` day contiguous block `[d1..=d2]` from an overloaded nurse `u`, dropping
+/// `coverage > opt_req` surplus days directly and handing tight days to slack `C0` peers `v`
+/// already working adjacent days (`d-1` or `d+1`) in one atomic SA step.
+fn op_cross_contract_block_handoff(
+    state: &mut HorizonState,
+    prob: &HorizonProblem,
+    temp: f64,
+    rng: &mut StdRng,
+) -> (bool, i64) {
+    let td = prob.total_days;
+    if prob.num_nurses < 2 {
+        return (false, 0);
+    }
+
+    let mut u_opt: Option<usize> = None;
+    let mut best_sl = 0i32;
+    for _ in 0..8 {
+        let cand = rng.gen_range(0..prob.num_nurses);
+        let sl = nurse_assignment_slack(state, prob, cand);
+        if sl < best_sl {
+            best_sl = sl;
+            u_opt = Some(cand);
+        }
+    }
+    let Some(u) = u_opt else {
+        return (false, 0);
+    };
+
+    let d0 = rng.gen_range(0..td);
+    let Some(d_start) = (0..td)
+        .map(|off| (d0 + off) % td)
+        .find(|&d| state.get(u, d).is_some())
+    else {
+        return (false, 0);
+    };
+
+    let mut l = d_start;
+    while l > 0 && state.get(u, l - 1).is_some() {
+        l -= 1;
+    }
+    let mut r = d_start;
+    while r + 1 < td && state.get(u, r + 1).is_some() {
+        r += 1;
+    }
+
+    let len = (r - l + 1).min(4);
+    let (d1, d2) = if r - l + 1 <= 4 {
+        (l, r)
+    } else if rng.gen_bool(0.5) {
+        (l, l + len - 1)
+    } else {
+        (r + 1 - len, r)
+    };
+    let span = d2 - d1 + 1;
+
+    // Match each non-surplus day in [d1..=d2] to a slack nurse `v` (preferring C0 adjacent workers)
+    let mut saved_u: [Option<SlotAssign>; 4] = [None; 4];
+    let mut day_absorber: [Option<usize>; 4] = [None; 4];
+    let mut unique_absorbers: Vec<usize> = Vec::with_capacity(4);
+    let mut surplus_drop_indices: Vec<usize> = Vec::with_capacity(4);
+
+    for off in 0..span {
+        let d = d1 + off;
+        let a = state.get(u, d).unwrap();
+        saved_u[off] = Some(a);
+        let idx = prob.req_idx(d, a.shift as usize, a.skill as usize);
+        if state.coverage[idx] > prob.opt_req[idx] && state.coverage[idx] > prob.min_req[idx] {
+            surplus_drop_indices.push(idx);
+            continue;
+        }
+        // First check if an already-selected absorber can also take day `d`
+        let skill_bit = 1u32 << (a.skill as usize);
+        let mut picked_v = unique_absorbers.iter().copied().find(|&v| {
+            state.get(v, d).is_none()
+                && (prob.nurse_skills_mask[v] & skill_bit) != 0
+                && (nurse_assignment_slack(state, prob, v)
+                    > day_absorber.iter().filter(|&&x| x == Some(v)).count() as i32)
+        });
+        if picked_v.is_none() {
+            let mut best_score = i32::MIN;
+            let start_v = rng.gen_range(0..prob.num_nurses);
+            for step in 0..prob.num_nurses.min(28) {
+                let v = (start_v + step) % prob.num_nurses;
+                if v == u || state.get(v, d).is_some() || (prob.nurse_skills_mask[v] & skill_bit) == 0
+                {
+                    continue;
+                }
+                let sl = nurse_assignment_slack(state, prob, v);
+                if sl <= 0 {
+                    continue;
+                }
+                let adj = (d > 0 && state.get(v, d - 1).is_some())
+                    || (d + 1 < td && state.get(v, d + 1).is_some());
+                let sc = sl + if adj { 40 } else { 0 };
+                if sc > best_score {
+                    best_score = sc;
+                    picked_v = Some(v);
+                }
+            }
+        }
+        let Some(v) = picked_v else {
+            return (false, 0);
+        };
+        day_absorber[off] = Some(v);
+        if !unique_absorbers.contains(&v) {
+            unique_absorbers.push(v);
+        }
+    }
+
+    // Apply temporarily and evaluate exact nurse penalties
+    for off in 0..span {
+        let d = d1 + off;
+        state.schedules[u * td + d] = None;
+        if let Some(v) = day_absorber[off] {
+            state.schedules[v * td + d] = saved_u[off];
+        }
+    }
+
+    let Some(new_pu) = eval_nurse_horizon(u, state.nurse_row(u), prob) else {
+        for off in 0..span {
+            let d = d1 + off;
+            state.schedules[u * td + d] = saved_u[off];
+            if let Some(v) = day_absorber[off] {
+                state.schedules[v * td + d] = None;
+            }
+        }
+        return (false, 0);
+    };
+
+    let mut total_delta: i64 = new_pu as i64 - state.nurse_penalties[u] as i64;
+    let mut new_pv_list: Vec<(usize, u32)> = Vec::with_capacity(unique_absorbers.len());
+    let mut valid = true;
+    for &v in &unique_absorbers {
+        if let Some(npv) = eval_nurse_horizon(v, state.nurse_row(v), prob) {
+            total_delta += npv as i64 - state.nurse_penalties[v] as i64;
+            new_pv_list.push((v, npv));
+        } else {
+            valid = false;
+            break;
+        }
+    }
+
+    if valid && sa_accept(total_delta, temp, rng) {
+        state.nurse_penalties[u] = new_pu;
+        for (v, npv) in new_pv_list {
+            state.nurse_penalties[v] = npv;
+        }
+        state.total_nurse_penalty = (state.total_nurse_penalty as i64 + total_delta) as u32;
+        for idx in surplus_drop_indices {
+            state.coverage[idx] -= 1;
+        }
+        (true, total_delta)
+    } else {
+        for off in 0..span {
+            let d = d1 + off;
+            state.schedules[u * td + d] = saved_u[off];
+            if let Some(v) = day_absorber[off] {
+                state.schedules[v * td + d] = None;
+            }
+        }
+        (false, 0)
+    }
+}
+
+/// Op 6: Violation-Directed Peer Scan (`S5` half-weekends, `S4` preference violations, `S2` streak edges).
+/// Picks a penalized nurse `u` and an active violation day `d`, then scans compatible peers `v`
+/// on `d` (or `[Sat, Sun]`) for the lowest-delta swap instead of uniform random sampling.
+fn op_targeted_violation_repair(
+    state: &mut HorizonState,
+    prob: &HorizonProblem,
+    temp: f64,
+    rng: &mut StdRng,
+) -> (bool, i64) {
+    let td = prob.total_days;
+    if prob.num_nurses < 2 {
+        return (false, 0);
+    }
+
+    let mut u_opt = None;
+    let mut best_p = 0u32;
+    for _ in 0..8 {
+        let cand = rng.gen_range(0..prob.num_nurses);
+        if state.nurse_penalties[cand] > best_p {
+            best_p = state.nurse_penalties[cand];
+            u_opt = Some(cand);
+        }
+    }
+    let Some(u) = u_opt else {
+        return (false, 0);
+    };
+
+    // Locate an active violation hotspot day on nurse `u`
+    let c = &prob.contracts[prob.nurse_contract[u]];
+    let mut hotspot: Option<usize> = None;
+    if c.complete_weekends {
+        for w in 0..prob.num_weeks {
+            let sat = w * 7 + 5;
+            let sun = w * 7 + 6;
+            if sun < td && (state.get(u, sat).is_some() ^ state.get(u, sun).is_some()) {
+                hotspot = Some(if state.get(u, sat).is_some() { sat } else { sun });
+                break;
+            }
+        }
+    }
+    if hotspot.is_none() {
+        let start_d = rng.gen_range(0..td);
+        for off in 0..td {
+            let d = (start_d + off) % td;
+            if let Some(a) = state.get(u, d) {
+                if prob.pref_penalty[prob.pref_idx(u, d, a.shift as usize)] > 0 {
+                    hotspot = Some(d);
+                    break;
+                }
+            }
+        }
+    }
+    if hotspot.is_none() {
+        let start_d = rng.gen_range(0..td);
+        for off in 0..td {
+            let d = (start_d + off) % td;
+            if state.get(u, d).is_some()
+                && ((d == 0 || state.get(u, d - 1).is_none())
+                    || (d + 1 == td || state.get(u, d + 1).is_none()))
+            {
+                hotspot = Some(d);
+                break;
+            }
+        }
+    }
+    let Some(d) = hotspot else {
+        return (false, 0);
+    };
+
+    // Scan up to 24 peers on day `d` for the minimum-delta compatible swap
+    let su = state.get(u, d);
+    let mask_u = prob.nurse_skills_mask[u];
+    let mut best_v: Option<usize> = None;
+    let mut best_delta = i64::MAX;
+    let start_v = rng.gen_range(0..prob.num_nurses);
+
+    for step in 0..prob.num_nurses.min(24) {
+        let v = (start_v + step) % prob.num_nurses;
+        if v == u {
+            continue;
+        }
+        let sv = state.get(v, d);
+        if su == sv {
+            continue;
+        }
+        let u_ok = sv.map_or(true, |b| (mask_u & (1u32 << b.skill)) != 0);
+        let v_ok = su.map_or(true, |a| (prob.nurse_skills_mask[v] & (1u32 << a.skill)) != 0);
+        if !u_ok || !v_ok {
+            continue;
+        }
+        state.schedules[u * td + d] = sv;
+        state.schedules[v * td + d] = su;
+        let eval_res = eval_nurse_horizon(u, state.nurse_row(u), prob)
+            .and_then(|pu| eval_nurse_horizon(v, state.nurse_row(v), prob).map(|pv| (pu, pv)));
+        state.schedules[u * td + d] = su;
+        state.schedules[v * td + d] = sv;
+
+        if let Some((pu, pv)) = eval_res {
+            let delta = (pu as i64 - state.nurse_penalties[u] as i64)
+                + (pv as i64 - state.nurse_penalties[v] as i64);
+            if delta < best_delta {
+                best_delta = delta;
+                best_v = Some(v);
+            }
+        }
+    }
+
+    if let Some(v) = best_v {
+        try_swap_day_indices_checked(state, prob, u, v, &[d], temp, rng)
+    } else {
+        (false, 0)
+    }
+}
+
 /// Runs one ALNS/SA cooling wave on `state` until `deadline` is reached, optionally capturing
 /// trajectory elite snapshots at `45%`, `75%`, and major global-best milestones.
 fn run_alns_wave(
@@ -3234,7 +3513,7 @@ fn run_alns_wave(
         let temp = t_init * (log_ratio * progress).exp();
 
         let op = alns.select(rng);
-        let batch = if op < 5 { 6 } else { 1 };
+        let batch = if op < 7 { 5 } else { 1 };
         let mut any_acc = false;
         let mut net_delta = 0i64;
         let mut any_best = false;
@@ -3245,6 +3524,8 @@ fn run_alns_wave(
                 2 => op_surplus_to_deficit_reallocation(state, prob, temp, rng),
                 3 => op_cross_border_and_day_swap(state, prob, temp, rng),
                 4 => op_28d_block_slide(state, prob, temp, rng),
+                5 => op_cross_contract_block_handoff(state, prob, temp, rng),
+                6 => op_targeted_violation_repair(state, prob, temp, rng),
                 _ => op_horizon_rcsp_ruin_recreate(state, prob, scratch, temp, rng),
             };
             if accepted {
@@ -3303,6 +3584,107 @@ pub fn polish_horizon_alns_with_snapshots(
     elites.push(state.clone());
     elites.extend(snapshots);
     elites
+}
+
+/// Builds an initial `0 HC` 28-day roster in `< 80 ms` by solving `solve_nurse_horizon_rcsp`
+/// sequentially from largest capacity (`FullTime` `C0`) down to `PartTime`/`HalfTime`/`20Percent`
+/// (breaking ties by fewest eligible skills so specialists claim scarce slots first),
+/// followed by a greedy `min_req` RCSP patch and `polish_horizon_deterministic`.
+pub fn construct_fulltime_first_horizon(prob: &HorizonProblem) -> Option<HorizonState> {
+    let num_n = prob.num_nurses;
+    let td = prob.total_days;
+    let ns = prob.num_shifts;
+    let nk = prob.num_skills;
+    let num_slots = td * ns * nk;
+
+    let mut order: Vec<usize> = (0..num_n).collect();
+    order.sort_by(|&a, &b| {
+        let ca = &prob.contracts[prob.nurse_contract[a]];
+        let cb = &prob.contracts[prob.nurse_contract[b]];
+        cb.max_assignments
+            .cmp(&ca.max_assignments)
+            .then_with(|| {
+                prob.nurse_skills_mask[a]
+                    .count_ones()
+                    .cmp(&prob.nurse_skills_mask[b].count_ones())
+            })
+            .then_with(|| a.cmp(&b))
+    });
+
+    let mut schedules = vec![None; num_n * td];
+    let mut coverage = vec![0u16; num_slots];
+    let mut scratch = RcspScratchHorizon::new(td, ns);
+
+    for &n in &order {
+        let row = solve_nurse_horizon_rcsp(n, &coverage, prob, &mut scratch)?;
+        let base = n * td;
+        for d in 0..td {
+            if let Some(a) = row[d] {
+                schedules[base + d] = Some(a);
+                coverage[prob.req_idx(d, a.shift as usize, a.skill as usize)] += 1;
+            }
+        }
+    }
+
+    // Patch any remaining `min_req` deficits via RCSP on slack/compatible nurses
+    for _step in 0..num_n {
+        let deficit = (0..num_slots).find(|&idx| coverage[idx] < prob.min_req[idx]);
+        let Some(slot_idx) = deficit else {
+            break;
+        };
+        let k = slot_idx % nk;
+        let d = (slot_idx / nk) / ns;
+        let best_n = (0..num_n)
+            .filter(|&n| {
+                (prob.nurse_skills_mask[n] & (1u32 << k)) != 0 && schedules[n * td + d].is_none()
+            })
+            .max_by_key(|&n| {
+                let c = &prob.contracts[prob.nurse_contract[n]];
+                let worked = prob.nurse_history[n].init_assignments as i32
+                    + schedules[n * td..(n + 1) * td]
+                        .iter()
+                        .filter(|x| x.is_some())
+                        .count() as i32;
+                c.max_assignments as i32 - worked
+            });
+        let Some(n) = best_n else {
+            break;
+        };
+        let base = n * td;
+        for day in 0..td {
+            if let Some(a) = schedules[base + day] {
+                coverage[prob.req_idx(day, a.shift as usize, a.skill as usize)] -= 1;
+            }
+        }
+        if let Some(new_row) = solve_nurse_horizon_rcsp(n, &coverage, prob, &mut scratch) {
+            for day in 0..td {
+                schedules[base + day] = new_row[day];
+                if let Some(a) = new_row[day] {
+                    coverage[prob.req_idx(day, a.shift as usize, a.skill as usize)] += 1;
+                }
+            }
+        } else {
+            return None;
+        }
+    }
+
+    let mut st = HorizonState {
+        total_days: td,
+        schedules,
+        coverage,
+        nurse_penalties: vec![0; num_n],
+        total_nurse_penalty: 0,
+        total_opt_cov_penalty: 0,
+    };
+    if st.recompute_totals(prob).is_err() {
+        return None;
+    }
+    polish_horizon_deterministic(&mut st, prob);
+    if st.recompute_totals(prob).is_ok() {
+        Some(st)
+    } else {
+        None
+    }
 }
 
 /// Runs Stage-2 whole-horizon ALNS/SA polishing for `stage2_budget_ms` wall-clock milliseconds.
