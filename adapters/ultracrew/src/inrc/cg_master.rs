@@ -14,8 +14,8 @@ use rayon::prelude::*;
 
 use crate::inrc::horizon28::{
     eval_nurse_horizon, polish_horizon_deterministic, solve_nurse_horizon_rcsp,
-    solve_nurse_horizon_rcsp_for_duals, HorizonProblem, HorizonState, RcspScratchHorizon,
-    SlotAssign,
+    solve_nurse_horizon_rcsp_for_duals, solve_nurse_horizon_rcsp_with_ds_bias, HorizonProblem,
+    HorizonState, RcspScratchHorizon, SlotAssign,
 };
 
 const DUAL_SCALE: i64 = 1000;
@@ -77,6 +77,16 @@ pub fn polish_horizon_cg(
     state: &mut HorizonState,
     time_budget_ms: u64,
 ) -> CgResult {
+    polish_horizon_cg_with_pool(prob, state, time_budget_ms).0
+}
+
+/// Runs box-step stabilized Dantzig-Wolfe Column Generation + geometric LP diving + residual MIP,
+/// returning `(CgResult, harvested_cg_columns)` for downstream ALNS + Union-MIP polishing.
+pub fn polish_horizon_cg_with_pool(
+    prob: &HorizonProblem,
+    state: &mut HorizonState,
+    time_budget_ms: u64,
+) -> (CgResult, Vec<Vec<Vec<Option<SlotAssign>>>>) {
     let start = Instant::now();
     let initial_cost = state.total_cost();
     let num_n = prob.num_nurses;
@@ -234,8 +244,9 @@ pub fn polish_horizon_cg(
         Some((obj, alpha, combined_pi, lambdas))
     };
 
-    // Phase 1: Column Generation with Wentges dual stabilization & cohort-diversity pricing
+    // Phase 1: Box-step dual stabilized Column Generation (`+-5.0` trust region around `pi_center`)
     let no_fixes = vec![None; num_n];
+    let mut best_lp_obj = f64::NEG_INFINITY;
     for iter in 0..max_cg_iters {
         if start.elapsed().as_millis() as u64 >= lp_budget_ms {
             break;
@@ -254,8 +265,14 @@ pub fn polish_horizon_cg(
             if iter == 0 {
                 pi_smooth[idx] = combined_pi[idx];
             } else {
-                pi_smooth[idx] = 0.5 * pi_smooth[idx] + 0.5 * combined_pi[idx];
+                // Box-step trust region +-5.0 around stabilized center `pi_smooth`
+                pi_smooth[idx] = combined_pi[idx]
+                    .clamp(pi_smooth[idx] - 5.0, pi_smooth[idx] + 5.0)
+                    .max(0.0);
             }
+        }
+        if obj > best_lp_obj + 1e-4 {
+            best_lp_obj = obj;
         }
 
         let salt = (iter as u64) + 1;
@@ -278,13 +295,16 @@ pub fn polish_horizon_cg(
                 &mut seen_hashes,
                 salt + 1000,
             );
+            if added > 0 {
+                pi_smooth.copy_from_slice(&pi_exact);
+            }
         }
         if added == 0 {
             break;
         }
     }
 
-    // Phase 2: Iterative LP-Diving (Fix-and-Reoptimize 4-6 nurses per step down to <= 16 unfixed)
+    // Phase 2: Fast Geometric LP-Diving (`fix max(4, unfixed / 3)` per step down to <= 16 unfixed)
     let mut fixed_col: Vec<Option<usize>> = vec![None; num_n];
     let mut cur_lambdas = last_lp_lambdas.clone();
     let mut dive_step = 0usize;
@@ -310,7 +330,8 @@ pub fn polish_horizon_cg(
         }
         unfixed_scores.sort_by(|a, b| b.2.partial_cmp(&a.2).unwrap_or(std::cmp::Ordering::Equal));
 
-        let batch_target = (unfixed_scores.len() - 16).min(6).max(1);
+        let step_size = (unfixed_scores.len() / 3).max(4);
+        let batch_target = (unfixed_scores.len() - 16).min(step_size).max(1);
         let prev_fixed = fixed_col.clone();
         for &(n, best_p, _) in unfixed_scores.iter().take(batch_target) {
             fixed_col[n] = Some(best_p);
@@ -594,17 +615,30 @@ pub fn polish_horizon_cg(
         }
     }
 
-    CgResult {
-        initial_cost,
-        lp_bound,
-        dive_cost,
-        mip_cost,
-        final_cost,
-        cg_iters,
-        total_columns,
-        mip_status,
-        improved,
-    }
+    let exported_cols: Vec<Vec<Vec<Option<SlotAssign>>>> = (0..num_n)
+        .map(|n| {
+            kept_indices[n]
+                .iter()
+                .take(6)
+                .map(|&p_idx| pools[n][p_idx].row.clone())
+                .collect()
+        })
+        .collect();
+
+    (
+        CgResult {
+            initial_cost,
+            lp_bound,
+            dive_cost,
+            mip_cost,
+            final_cost,
+            cg_iters,
+            total_columns,
+            mip_status,
+            improved,
+        },
+        exported_cols,
+    )
 }
 
 fn price_unfixed_nurses(
@@ -653,8 +687,11 @@ fn price_unfixed_nurses(
     added
 }
 
-/// Runs 2 parallel leave-one-out RCSP sweeps over `0..num_nurses` against `coverage - best_state[n]`
-/// with `S1` assignment penalty scaled to `0.75x` and `1.35x`, harvesting diverse residual-aligned columns.
+/// Runs perturbed leave-one-out RCSP sweeps over `0..num_nurses` against `best_state`:
+/// 1. `0.75x` & `1.35x` `S1` assignment weight perturbations
+/// 2. `S1_over` Release Shadow (for slack `FullTime` nurses `worked < max_assignments`)
+/// 3. Excess-Weekend Release Shadow (for nurses with `worked_weekends < max_working_weekends`)
+/// 4. Violation-Day Tabu Perturbation (`+25` on penalized nurses' S4/streak-break days)
 pub fn harvest_leave_one_out_columns(
     prob: &HorizonProblem,
     best_state: &HorizonState,
@@ -666,24 +703,224 @@ pub fn harvest_leave_one_out_columns(
 
     let td = prob.total_days;
     let ns = prob.num_shifts;
+    let num_n = prob.num_nurses;
+    let num_slots = best_state.coverage.len();
 
-    (0..prob.num_nurses)
-        .into_par_iter()
-        .map(|n| {
-            let mut res_cov = best_state.coverage.clone();
-            for d in 0..td {
-                if let Some(a) = best_state.get(n, d) {
-                    let idx = prob.req_idx(d, a.shift as usize, a.skill as usize);
-                    res_cov[idx] = res_cov[idx].saturating_sub(1);
+    // Precompute nurse assignment & weekend counts
+    let mut nurse_assign_slack = vec![0i32; num_n];
+    let mut nurse_wend_slack = vec![0i32; num_n];
+    for n in 0..num_n {
+        let c = &prob.contracts[prob.nurse_contract[n]];
+        let hist = prob.nurse_history[n];
+        let mut a = hist.init_assignments;
+        let mut wends = hist.init_working_weekends;
+        for d in 0..td {
+            if best_state.get(n, d).is_some() {
+                a += 1;
+            }
+        }
+        for w in 0..prob.num_weeks {
+            let sat = w * 7 + 5;
+            let sun = w * 7 + 6;
+            if best_state.get(n, sat).is_some() || (sun < td && best_state.get(n, sun).is_some()) {
+                wends += 1;
+            }
+        }
+        nurse_assign_slack[n] = c.max_assignments as i32 - a as i32;
+        nurse_wend_slack[n] = c.max_working_weekends as i32 - wends as i32;
+    }
+
+    // Pass 1 Shadow: subtract 1 on slots covered by S1_over nurses (clamping to opt_req - 1)
+    let mut shadow_over_cov = best_state.coverage.clone();
+    let mut over_slot_seen = vec![false; num_slots];
+    for n in 0..num_n {
+        if nurse_assign_slack[n] >= 0 {
+            continue;
+        }
+        for d in 0..td {
+            if let Some(a) = best_state.get(n, d) {
+                let idx = prob.req_idx(d, a.shift as usize, a.skill as usize);
+                over_slot_seen[idx] = true;
+            }
+        }
+    }
+    for idx in 0..num_slots {
+        if over_slot_seen[idx] && prob.opt_req[idx] > 0 {
+            shadow_over_cov[idx] = best_state.coverage[idx]
+                .min(prob.opt_req[idx])
+                .saturating_sub(1);
+        }
+    }
+
+    // Pass 2 Shadow: subtract 1 on weekends worked by S6_max_wend > 0 nurses
+    let mut shadow_wend_cov = best_state.coverage.clone();
+    let mut wend_slot_seen = vec![false; num_slots];
+    for n in 0..num_n {
+        if nurse_wend_slack[n] >= 0 {
+            continue;
+        }
+        for w in 0..prob.num_weeks {
+            for dow in [5usize, 6usize] {
+                let d = w * 7 + dow;
+                if d < td {
+                    if let Some(a) = best_state.get(n, d) {
+                        let idx = prob.req_idx(d, a.shift as usize, a.skill as usize);
+                        wend_slot_seen[idx] = true;
+                    }
                 }
             }
+        }
+    }
+    for idx in 0..num_slots {
+        if wend_slot_seen[idx] && prob.opt_req[idx] > 0 {
+            shadow_wend_cov[idx] = best_state.coverage[idx]
+                .min(prob.opt_req[idx])
+                .saturating_sub(1);
+        }
+    }
+
+    // Pass 3 Tabu: +25 penalty on penalized nurses' preference-violating or streak-edge worked days
+    let mut prob_tabu = prob.clone();
+    for n in 0..num_n {
+        if best_state.nurse_penalties[n] == 0 {
+            continue;
+        }
+        let mut perturbed = false;
+        for d in 0..td {
+            if let Some(a) = best_state.get(n, d) {
+                let p_idx = prob.pref_idx(n, d, a.shift as usize);
+                if prob_tabu.pref_penalty[p_idx] > 0 {
+                    prob_tabu.pref_penalty[p_idx] = prob_tabu.pref_penalty[p_idx].saturating_add(25);
+                    perturbed = true;
+                }
+            }
+        }
+        if !perturbed {
+            for d in 0..td {
+                if let Some(a) = best_state.get(n, d) {
+                    let is_edge = (d == 0 || best_state.get(n, d - 1).is_none())
+                        || (d + 1 == td || best_state.get(n, d + 1).is_none());
+                    if is_edge {
+                        let p_idx = prob.pref_idx(n, d, a.shift as usize);
+                        prob_tabu.pref_penalty[p_idx] =
+                            prob_tabu.pref_penalty[p_idx].saturating_add(25);
+                    }
+                }
+            }
+        }
+    }
+
+    // Pass 4 Block-Ban & C0-Fill: collect contiguous work blocks [d1..=d2] and exact (d, s) pairs of S1_over nurses
+    let mut nurse_blocks: Vec<Vec<(usize, usize)>> = vec![Vec::new(); num_n];
+    let mut ds_block_freq: std::collections::HashMap<Vec<(usize, usize)>, usize> =
+        std::collections::HashMap::new();
+    for n in 0..num_n {
+        if nurse_assign_slack[n] >= 0 {
+            continue;
+        }
+        let mut d = 0;
+        while d < td {
+            if let Some(a0) = best_state.get(n, d) {
+                let l = d;
+                let mut ds_pairs = vec![(d, a0.shift as usize)];
+                while d + 1 < td {
+                    if let Some(an) = best_state.get(n, d + 1) {
+                        d += 1;
+                        ds_pairs.push((d, an.shift as usize));
+                    } else {
+                        break;
+                    }
+                }
+                nurse_blocks[n].push((l, d));
+                *ds_block_freq.entry(ds_pairs).or_insert(0) += 1;
+            }
+            d += 1;
+        }
+    }
+    let mut top_over_blocks: Vec<(Vec<(usize, usize)>, usize)> = ds_block_freq.into_iter().collect();
+    top_over_blocks.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    let fill_patterns: Vec<Vec<(usize, usize)>> = top_over_blocks
+        .into_iter()
+        .take(20)
+        .map(|(pat, _)| pat)
+        .collect();
+
+    let subtract_nurse = |base: &[u16], n: usize| -> Vec<u16> {
+        let mut cov = base.to_vec();
+        for d in 0..td {
+            if let Some(a) = best_state.get(n, d) {
+                let idx = prob.req_idx(d, a.shift as usize, a.skill as usize);
+                cov[idx] = cov[idx].saturating_sub(1);
+            }
+        }
+        cov
+    };
+
+    (0..num_n)
+        .into_par_iter()
+        .map(|n| {
+            let res_cov = subtract_nurse(&best_state.coverage, n);
             let mut scratch = RcspScratchHorizon::new(td, ns);
-            let mut cols = Vec::with_capacity(2);
+            let mut cols = Vec::with_capacity(8);
             if let Some(r_lo) = solve_nurse_horizon_rcsp(n, &res_cov, &prob_lo, &mut scratch) {
                 cols.push(r_lo);
             }
             if let Some(r_hi) = solve_nurse_horizon_rcsp(n, &res_cov, &prob_hi, &mut scratch) {
                 cols.push(r_hi);
+            }
+            if nurse_assign_slack[n] < 0 {
+                let mut ds_bias = vec![0i64; td * ns];
+                for &(d1, d2) in &nurse_blocks[n] {
+                    ds_bias.fill(0);
+                    for d in d1..=d2 {
+                        for s in 0..ns {
+                            ds_bias[d * ns + s] = 50_000;
+                        }
+                    }
+                    if let Some(r_ban) = solve_nurse_horizon_rcsp_with_ds_bias(
+                        n,
+                        &res_cov,
+                        prob,
+                        &mut scratch,
+                        &ds_bias,
+                    ) {
+                        cols.push(r_ban);
+                    }
+                }
+            }
+            if nurse_assign_slack[n] > 0 {
+                let s_over = subtract_nurse(&shadow_over_cov, n);
+                if let Some(r_ov) = solve_nurse_horizon_rcsp(n, &s_over, prob, &mut scratch) {
+                    cols.push(r_ov);
+                }
+                let mut ds_bias = vec![0i64; td * ns];
+                for pat in &fill_patterns {
+                    ds_bias.fill(0);
+                    for &(d, s) in pat {
+                        ds_bias[d * ns + s] = -32;
+                    }
+                    if let Some(r_fill) = solve_nurse_horizon_rcsp_with_ds_bias(
+                        n,
+                        &s_over,
+                        prob,
+                        &mut scratch,
+                        &ds_bias,
+                    ) {
+                        cols.push(r_fill);
+                    }
+                }
+            }
+            if nurse_wend_slack[n] > 0 {
+                let s_wend = subtract_nurse(&shadow_wend_cov, n);
+                if let Some(r_wd) = solve_nurse_horizon_rcsp(n, &s_wend, prob, &mut scratch) {
+                    cols.push(r_wd);
+                }
+            }
+            if best_state.nurse_penalties[n] > 0 {
+                if let Some(r_tb) = solve_nurse_horizon_rcsp(n, &res_cov, &prob_tabu, &mut scratch)
+                {
+                    cols.push(r_tb);
+                }
             }
             cols
         })
@@ -743,9 +980,15 @@ pub fn solve_elite_union_mip_with_extra(
             }
         }
     }
+    let col_budget = if time_limit_ms >= 5_000 { 1_800 } else { 1_050 };
+    let max_per_nurse =
+        (col_budget / num_n.max(1)).max(if time_limit_ms >= 5_000 { 12 } else { 6 });
     if extra_cols.len() == num_n {
         for n in 0..num_n {
             for row in &extra_cols[n] {
+                if pools[n].len() >= max_per_nurse {
+                    break;
+                }
                 let h = hash_row(row);
                 if seen[n].insert(h) {
                     if let Some(cost) = eval_nurse_horizon(n, row, prob) {

@@ -997,18 +997,18 @@ fn sa_accept(delta: i64, temp: f64, rng: &mut StdRng) -> bool {
 
 /// Deterministic ALNS weight tracker for the 8 Stage-2 whole-horizon operators.
 struct HorizonAlns {
-    weights: [u32; 8],
-    scores: [u32; 8],
-    attempts: [u32; 8],
+    weights: [u32; 9],
+    scores: [u32; 9],
+    attempts: [u32; 9],
     window_iters: usize,
 }
 
 impl HorizonAlns {
     fn new() -> Self {
         Self {
-            weights: [1500, 1300, 1300, 1700, 1600, 1800, 1800, 800],
-            scores: [0; 8],
-            attempts: [0; 8],
+            weights: [1500, 1300, 1300, 1700, 1600, 1800, 1800, 800, 1800],
+            scores: [0; 9],
+            attempts: [0; 9],
             window_iters: 0,
         }
     }
@@ -1044,7 +1044,7 @@ impl HorizonAlns {
         if self.window_iters >= ALNS_WINDOW_SIZE {
             self.window_iters = 0;
             let num_ops = self.weights.len();
-            let mut avgs = [0.0f64; 8];
+            let mut avgs = [0.0f64; 9];
             let mut sum_avg = 0.0f64;
             for i in 0..num_ops {
                 let att = self.attempts[i].max(1) as f64;
@@ -2124,6 +2124,36 @@ pub fn solve_nurse_horizon_rcsp_jitter(
     scratch: &mut RcspScratchHorizon,
     jitter: Option<(u64, i64)>,
 ) -> Option<Vec<Option<SlotAssign>>> {
+    solve_nurse_horizon_rcsp_with_bias_and_jitter(nurse_idx, coverage, prob, scratch, jitter, None)
+}
+
+/// Whole-horizon RCSP DP solver with per-`(day, shift)` reward bias (`ds_bias[d * ns + s]`,
+/// where positive masks out slots and negative incentivizes takeover) for column harvesting.
+pub fn solve_nurse_horizon_rcsp_with_ds_bias(
+    nurse_idx: usize,
+    coverage: &[u16],
+    prob: &HorizonProblem,
+    scratch: &mut RcspScratchHorizon,
+    ds_bias: &[i64],
+) -> Option<Vec<Option<SlotAssign>>> {
+    solve_nurse_horizon_rcsp_with_bias_and_jitter(
+        nurse_idx,
+        coverage,
+        prob,
+        scratch,
+        None,
+        Some(ds_bias),
+    )
+}
+
+fn solve_nurse_horizon_rcsp_with_bias_and_jitter(
+    nurse_idx: usize,
+    coverage: &[u16],
+    prob: &HorizonProblem,
+    scratch: &mut RcspScratchHorizon,
+    jitter: Option<(u64, i64)>,
+    ds_bias: Option<&[i64]>,
+) -> Option<Vec<Option<SlotAssign>>> {
     let contract = &prob.contracts[prob.nurse_contract[nurse_idx]];
     let skill_mask = prob.nurse_skills_mask[nurse_idx];
     if skill_mask == 0 {
@@ -2192,7 +2222,8 @@ pub fn solve_nurse_horizon_rcsp_jitter(
             } else {
                 best_rew
             };
-            scratch.slot_reward[ds_idx] = adj_rew;
+            let bias = ds_bias.and_then(|b| b.get(ds_idx).copied()).unwrap_or(0);
+            scratch.slot_reward[ds_idx] = adj_rew.saturating_add(bias);
         }
     }
 
@@ -3326,14 +3357,73 @@ fn op_cross_contract_block_handoff(
 
     let mut total_delta: i64 = new_pu as i64 - state.nurse_penalties[u] as i64;
     let mut new_pv_list: Vec<(usize, u32)> = Vec::with_capacity(unique_absorbers.len());
+    let mut extra_cov_changes: Vec<(usize, i32)> = Vec::new();
+    let mut opt_cov_delta: i64 = 0;
+    let opt_w = prob.weights.optimal_coverage as i64;
     let mut valid = true;
+
     for &v in &unique_absorbers {
         if let Some(npv) = eval_nurse_horizon(v, state.nurse_row(v), prob) {
             total_delta += npv as i64 - state.nurse_penalties[v] as i64;
             new_pv_list.push((v, npv));
         } else {
-            valid = false;
-            break;
+            // Fallback: try substituting any legal shift `s_v` on a day `v` absorbed
+            // (preserving `HC3` succession and `shift_max_cons[s]`) when `u`'s slot > min_req.
+            let mut best_sub: Option<(usize, SlotAssign, u32, usize, usize, i64)> = None;
+            for off in 0..span {
+                if day_absorber[off] != Some(v) {
+                    continue;
+                }
+                let d = d1 + off;
+                let orig = saved_u[off].unwrap();
+                let u_idx = prob.req_idx(d, orig.shift as usize, orig.skill as usize);
+                if state.coverage[u_idx] <= prob.min_req[u_idx] {
+                    continue;
+                }
+                let u_cov_d = if state.coverage[u_idx] <= prob.opt_req[u_idx] {
+                    opt_w
+                } else {
+                    0
+                };
+                for s_v in 0..prob.num_shifts {
+                    if s_v == orig.shift as usize {
+                        continue;
+                    }
+                    let alt = SlotAssign {
+                        shift: s_v as u8,
+                        skill: orig.skill,
+                    };
+                    state.schedules[v * td + d] = Some(alt);
+                    if let Some(npv) = eval_nurse_horizon(v, state.nurse_row(v), prob) {
+                        let v_idx = prob.req_idx(d, s_v, orig.skill as usize);
+                        let v_cov_d = if state.coverage[v_idx] < prob.opt_req[v_idx] {
+                            -opt_w
+                        } else {
+                            0
+                        };
+                        let n_d = npv as i64 - state.nurse_penalties[v] as i64;
+                        let tot = n_d + u_cov_d + v_cov_d;
+                        if best_sub.map_or(true, |b| tot < b.5) {
+                            best_sub = Some((d, alt, npv, u_idx, v_idx, tot));
+                        }
+                    }
+                    state.schedules[v * td + d] = Some(orig);
+                }
+                if best_sub.is_some() {
+                    break;
+                }
+            }
+            if let Some((d, alt, npv, u_idx, v_idx, tot)) = best_sub {
+                state.schedules[v * td + d] = Some(alt);
+                total_delta += tot;
+                opt_cov_delta += tot - (npv as i64 - state.nurse_penalties[v] as i64);
+                extra_cov_changes.push((u_idx, -1));
+                extra_cov_changes.push((v_idx, 1));
+                new_pv_list.push((v, npv));
+            } else {
+                valid = false;
+                break;
+            }
         }
     }
 
@@ -3342,9 +3432,15 @@ fn op_cross_contract_block_handoff(
         for (v, npv) in new_pv_list {
             state.nurse_penalties[v] = npv;
         }
-        state.total_nurse_penalty = (state.total_nurse_penalty as i64 + total_delta) as u32;
+        state.total_nurse_penalty =
+            (state.total_nurse_penalty as i64 + (total_delta - opt_cov_delta)) as u32;
+        state.total_opt_cov_penalty =
+            (state.total_opt_cov_penalty as i64 + opt_cov_delta) as u32;
         for idx in surplus_drop_indices {
             state.coverage[idx] -= 1;
+        }
+        for (idx, diff) in extra_cov_changes {
+            state.coverage[idx] = (state.coverage[idx] as i32 + diff) as u16;
         }
         (true, total_delta)
     } else {
@@ -3355,6 +3451,108 @@ fn op_cross_contract_block_handoff(
                 state.schedules[v * td + d] = None;
             }
         }
+        (false, 0)
+    }
+}
+
+/// Op 8: Whole-Block Surplus Drop (`S1_over` `C1–C3` nurses).
+/// Drops an entire contiguous work block `[d1..=d2]` (or `[Sat, Sun]` pair) from an `S1_over`
+/// nurse whenever `coverage > min_req` across `[d1..=d2]` and the total nurse savings
+/// (`S1_over` + `S6`/`S4`/`S2`) justifies any `S8` optimal-coverage cost.
+fn op_drop_surplus_block(
+    state: &mut HorizonState,
+    prob: &HorizonProblem,
+    temp: f64,
+    rng: &mut StdRng,
+) -> (bool, i64) {
+    let td = prob.total_days;
+    if prob.num_nurses == 0 || td == 0 {
+        return (false, 0);
+    }
+
+    let mut u_opt: Option<usize> = None;
+    let mut best_sl = 0i32;
+    for _ in 0..8 {
+        let cand = rng.gen_range(0..prob.num_nurses);
+        let sl = nurse_assignment_slack(state, prob, cand);
+        if sl < best_sl {
+            best_sl = sl;
+            u_opt = Some(cand);
+        }
+    }
+    let Some(u) = u_opt else {
+        return (false, 0);
+    };
+
+    let mut candidates: Vec<(usize, usize)> = Vec::with_capacity(12);
+    let mut d = 0;
+    while d < td {
+        if state.get(u, d).is_some() {
+            let l = d;
+            while d + 1 < td && state.get(u, d + 1).is_some() {
+                d += 1;
+            }
+            candidates.push((l, d));
+        }
+        d += 1;
+    }
+    for w in 0..prob.num_weeks {
+        let sat = 7 * w + 5;
+        let sun = 7 * w + 6;
+        if sun < td && state.get(u, sat).is_some() && state.get(u, sun).is_some() {
+            candidates.push((sat, sun));
+        }
+    }
+    if candidates.is_empty() {
+        return (false, 0);
+    }
+
+    let opt_w = prob.weights.optimal_coverage;
+    let mut best_pair: Option<(usize, usize)> = None;
+    let mut best_delta = i64::MAX;
+
+    for &(d1, d2) in &candidates {
+        if d2 - d1 + 1 > 32 {
+            continue;
+        }
+        let mut min_ok = true;
+        let mut cov_delta: i32 = 0;
+        for day in d1..=d2 {
+            let a = state.get(u, day).unwrap();
+            let idx = prob.req_idx(day, a.shift as usize, a.skill as usize);
+            let cur = state.coverage[idx];
+            if cur <= prob.min_req[idx] {
+                min_ok = false;
+                break;
+            }
+            if cur <= prob.opt_req[idx] {
+                cov_delta += opt_w;
+            }
+        }
+        if !min_ok {
+            continue;
+        }
+
+        let mut saved: [Option<SlotAssign>; 32] = [None; 32];
+        for (off, day) in (d1..=d2).enumerate() {
+            saved[off] = state.schedules[u * td + day];
+            state.schedules[u * td + day] = None;
+        }
+        if let Some(new_pu) = eval_nurse_horizon(u, state.nurse_row(u), prob) {
+            let delta = (new_pu as i64 - state.nurse_penalties[u] as i64) + cov_delta as i64;
+            if delta < best_delta {
+                best_delta = delta;
+                best_pair = Some((d1, d2));
+            }
+        }
+        for (off, day) in (d1..=d2).enumerate() {
+            state.schedules[u * td + day] = saved[off];
+        }
+    }
+
+    if let Some((d1, d2)) = best_pair {
+        try_trim_streak(state, prob, u, d1, d2, temp, rng, false)
+    } else {
         (false, 0)
     }
 }
@@ -3502,10 +3700,10 @@ fn run_alns_wave(
         let progress =
             ((start.elapsed().as_secs_f64() * 1000.0) / wave_budget_ms.max(1) as f64).clamp(0.0, 1.0);
         if let Some(ref mut snaps) = snapshots {
-            if progress >= 0.45 && !snap45 {
+            if progress >= 0.35 && !snap45 {
                 snap45 = true;
                 snaps.push(best_state.clone());
-            } else if progress >= 0.75 && !snap75 {
+            } else if progress >= 0.65 && !snap75 {
                 snap75 = true;
                 snaps.push(best_state.clone());
             }
@@ -3513,7 +3711,7 @@ fn run_alns_wave(
         let temp = t_init * (log_ratio * progress).exp();
 
         let op = alns.select(rng);
-        let batch = if op < 7 { 5 } else { 1 };
+        let batch = if op != 7 { 5 } else { 1 };
         let mut any_acc = false;
         let mut net_delta = 0i64;
         let mut any_best = false;
@@ -3526,7 +3724,8 @@ fn run_alns_wave(
                 4 => op_28d_block_slide(state, prob, temp, rng),
                 5 => op_cross_contract_block_handoff(state, prob, temp, rng),
                 6 => op_targeted_violation_repair(state, prob, temp, rng),
-                _ => op_horizon_rcsp_ruin_recreate(state, prob, scratch, temp, rng),
+                7 => op_horizon_rcsp_ruin_recreate(state, prob, scratch, temp, rng),
+                _ => op_drop_surplus_block(state, prob, temp, rng),
             };
             if accepted {
                 any_acc = true;
@@ -3564,7 +3763,7 @@ pub fn polish_horizon_alns_with_snapshots(
     let mut rng = StdRng::seed_from_u64(seed.wrapping_add(0x9E37_79B9_7F4A_7C15));
     let mut alns = HorizonAlns::new();
     let mut scratch = RcspScratchHorizon::new(prob.total_days, prob.num_shifts);
-    let mut snapshots = Vec::with_capacity(7);
+    let mut snapshots = Vec::with_capacity(8);
 
     let budget_ms = stage2_budget_ms.max(500);
     run_alns_wave(

@@ -192,11 +192,11 @@ fn run_single_instance(
         seed: Some(seed),
     };
 
-    // Wall-clock budget: default fast (8s @ N=30 .. 32s @ N=120) or official INRC-II (40s/wk .. 310s/wk)
+    // Wall-clock budget: default fast (8s @ N=30 .. 32s @ N=120) or official INRC-II (40s .. 310s)
     let weeks_scale = ((entry.num_weeks as u64).max(4)) / 4;
     let total_horizon_ms = if official_budget {
-        let per_week_sec = 10 + (30 * scenario.nurses.len().saturating_sub(20)) / 10;
-        (per_week_sec as u64) * 1_000 * (entry.num_weeks as u64).max(1)
+        let base_sec = 10 + (30 * scenario.nurses.len().saturating_sub(20)) / 10;
+        (base_sec as u64) * 1_000 * weeks_scale
     } else {
         (((8_000u64 * scenario.nurses.len() as u64) / 30).max(8_000)) * weeks_scale
     };
@@ -272,7 +272,11 @@ fn run_single_instance(
         }
         let s1_cost = state28.total_cost();
 
-        let mip_budget_ms = ((stage2_ms * 10) / 100).min(1_200).max(600);
+        let mip_budget_ms = if official_budget {
+            ((stage2_ms * 10) / 100).clamp(1_000, 15_000)
+        } else {
+            ((stage2_ms * 10) / 100).clamp(600, 1_200)
+        };
         let alns_budget_ms = stage2_ms.saturating_sub(mip_budget_ms).max(1_500);
 
         let elites = polish_horizon_alns_with_snapshots(&prob, &mut state28, alns_budget_ms, seed);
