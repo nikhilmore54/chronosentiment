@@ -18,7 +18,7 @@
 | ID | Criterion | How |
 | --- | --- | --- |
 | L1 | Persistence | Kill capture mid-session; confirm journal byte length stable; restart new session — prior file intact |
-| L2 | Recovery | Force WS disconnect; health shows `disconnect_or_error` + `connected`; `fabricated_continuity=false` |
+| L2 | Recovery | Force WS disconnect in-process (SIGUSR1 or FORCE_RECONNECT file); health shows `forced_reconnect_requested` and/or `disconnect_or_error`, then `connected` with new `connection_epoch`; `fabricated_continuity=false`; process PID unchanged |
 | L3 | Clocks | DQ report: `mono_nondecreasing` · `recv_utc_backward_steps=0` |
 | L4 | Event integrity | Dup/reorder counters; gap counts labeled diagnostic-only |
 | L5 | Sanity | Invalid BBO retained with `dq_flags`; crossed flagged |

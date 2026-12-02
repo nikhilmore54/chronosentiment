@@ -45,17 +45,68 @@ def report_capture_dir(out_dir: Path) -> Dict[str, Any]:
     crossed = sum(1 for r in rows if "CROSSED_BOOK" in (r.get("dq_flags") or []))
     fabricated = sum(1 for r in rows if r.get("exchange_event_ts") not in (None, "", 0))
     event_types = {}
-    for r in rows:
+    epochs = set()
+    epoch_transitions: List[Dict[str, Any]] = []
+    for i, r in enumerate(rows):
         et = r.get("event_type") or "MISSING"
         event_types[et] = event_types.get(et, 0) + 1
+        if r.get("connection_epoch") is not None:
+            epochs.add(r.get("connection_epoch"))
+        if i > 0:
+            prev = rows[i - 1]
+            pe, ce = prev.get("connection_epoch"), r.get("connection_epoch")
+            if pe is not None and ce is not None and pe != ce:
+                recv_gap = None
+                if isinstance(r.get("receive_utc_ms"), int) and isinstance(prev.get("receive_utc_ms"), int):
+                    recv_gap = r["receive_utc_ms"] - prev["receive_utc_ms"]
+                epoch_transitions.append(
+                    {
+                        "at_row_index": i,
+                        "from_epoch": pe,
+                        "to_epoch": ce,
+                        "recv_utc_gap_ms": recv_gap,
+                        "prev_update_id": prev.get("update_id"),
+                        "next_update_id": r.get("update_id"),
+                        "fabricated_continuity": False,
+                        "note": "interruption_boundary_not_market_data_continuity",
+                    }
+                )
     replay = assert_replay_deterministic(bt)
     health = latest_matching(out_dir, "*_capture_health_*.jsonl")
-    health_events = [r.get("event") for r in iter_jsonl(health)] if health else []
+    health_rows = list(iter_jsonl(health)) if health else []
+    health_events = [r.get("event") for r in health_rows]
+    reconnect_health = [
+        {
+            "event": r.get("event"),
+            "connection_epoch": r.get("connection_epoch"),
+            "receive_utc_ms": r.get("receive_utc_ms"),
+            "reason": r.get("reason"),
+            "error": r.get("error"),
+            "fabricated_continuity": r.get("fabricated_continuity"),
+            "n_bookTicker": r.get("n_bookTicker"),
+            "n_reconnect": r.get("n_reconnect"),
+        }
+        for r in health_rows
+        if r.get("event")
+        in (
+            "forced_reconnect_requested",
+            "disconnect_or_error",
+            "connected",
+        )
+    ]
     agg = latest_matching(out_dir, "*_aggTrade_*.jsonl")
     return {
         "bookTicker_file": str(bt),
         "n_bookTicker": n,
         "event_type_counts": event_types,
+        "connection_epochs_in_bookTicker": sorted(epochs),
+        "n_connection_epochs": len(epochs),
+        "epoch_transitions": epoch_transitions,
+        "reconnect_interruption_explicit": bool(epoch_transitions)
+        or any(
+            e in health_events
+            for e in ("forced_reconnect_requested", "disconnect_or_error")
+        ),
         "dup_u": dups,
         "reorder_u": reorder,
         "u_numerical_gaps": len(gaps),
@@ -69,12 +120,18 @@ def report_capture_dir(out_dir: Path) -> Dict[str, Any]:
         "fabricated_exchange_event_ts_count": fabricated,
         "n_aggTrade": sum(1 for _ in iter_jsonl(agg)) if agg else 0,
         "health_events": health_events,
+        "reconnect_health": reconnect_health,
         "replay": replay,
         "criteria_hints": {
             "clock_integrity": mono_ok and recv_back == 0,
             "no_fabricated_exchange_ts": fabricated == 0,
             "replay_deterministic": bool(replay.get("deterministic")),
             "event_type_stamped": event_types.get("BOOKTICKER_BBO_UPDATE", 0) == n,
+            "reconnect_boundary_recorded": bool(epoch_transitions)
+            or any(
+                e in health_events
+                for e in ("forced_reconnect_requested", "disconnect_or_error")
+            ),
         },
     }
 

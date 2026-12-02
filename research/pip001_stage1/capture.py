@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import signal
 import time
 import traceback
 import uuid
@@ -30,6 +31,9 @@ class Pip001Stage1Capture:
     Durable Spot bookTicker (+ optional aggTrade) capture.
 
     Boundaries: no forecasting, no opportunity engine, no trading, no labels.
+
+    SIGUSR1 (or touch of force_reconnect_path) forces an in-process WebSocket
+    close for reconnect drills — process stays up; connection_epoch increments.
     """
 
     def __init__(
@@ -52,8 +56,12 @@ class Pip001Stage1Capture:
         self.n_bt = 0
         self.n_agg = 0
         self.n_reconnect = 0
+        self.connection_epoch = 0
         self._mono0 = time.monotonic_ns()
         self._stop = False
+        self._force_reconnect = False
+        self._ws = None
+        self.force_reconnect_path = self.out_dir / f"{self.symbol}_FORCE_RECONNECT_{self.session_id}"
 
     def _paths(self) -> Dict[str, Path]:
         sid = self.session_id
@@ -77,6 +85,7 @@ class Pip001Stage1Capture:
             {
                 "event": event,
                 "session_id": self.session_id,
+                "connection_epoch": self.connection_epoch,
                 "receive_utc_ms": utc_ms(),
                 "mono_ns": time.monotonic_ns(),
                 "n_bookTicker": self.n_bt,
@@ -90,24 +99,78 @@ class Pip001Stage1Capture:
             }
         )
 
+    def _arm_force_reconnect_signal(self) -> None:
+        def _handler(signum: int, frame: Any) -> None:
+            self._force_reconnect = True
+
+        try:
+            signal.signal(signal.SIGUSR1, _handler)
+        except (ValueError, OSError):
+            # Not available on all platforms / non-main threads
+            pass
+
+    def _poll_force_reconnect_file(self) -> None:
+        if self.force_reconnect_path.exists():
+            self._force_reconnect = True
+            try:
+                self.force_reconnect_path.unlink()
+            except OSError:
+                pass
+
     async def run_forever(self) -> None:
         import websockets
 
         paths = self._paths()
         self.out_dir.mkdir(parents=True, exist_ok=True)
         url = self._url()
+        self._arm_force_reconnect_signal()
         with DurableJsonlJournal(paths["health"], fsync_every=1) as health_j, DurableJsonlJournal(
             paths["bookTicker"], fsync_every=self.fsync_every
         ) as bt_j, DurableJsonlJournal(
             paths["aggTrade"], fsync_every=self.fsync_every
         ) as agg_j:
-            self.health("session_start", health_j, url=url, include_aggTrade=self.include_aggtrade)
+            self.health(
+                "session_start",
+                health_j,
+                url=url,
+                include_aggTrade=self.include_aggtrade,
+                force_reconnect_path=str(self.force_reconnect_path),
+                force_reconnect_signal="SIGUSR1",
+            )
             while not self._stop:
                 try:
                     async with websockets.connect(url, open_timeout=30, max_size=2**22) as ws:
-                        self.health("connected", health_j)
+                        self._ws = ws
+                        self.connection_epoch += 1
+                        self.health(
+                            "connected",
+                            health_j,
+                            fabricated_continuity=False,
+                        )
                         while not self._stop:
-                            raw = await ws.recv()
+                            self._poll_force_reconnect_file()
+                            if self._force_reconnect:
+                                self._force_reconnect = False
+                                self.health(
+                                    "forced_reconnect_requested",
+                                    health_j,
+                                    reason="SIGUSR1_or_force_reconnect_file",
+                                    fabricated_continuity=False,
+                                )
+                                await ws.close(code=4000, reason="pip001_forced_reconnect_drill")
+                                self.n_reconnect += 1
+                                self.health(
+                                    "disconnect_or_error",
+                                    health_j,
+                                    reason="pip001_forced_reconnect_drill",
+                                    close_code=4000,
+                                    fabricated_continuity=False,
+                                )
+                                break
+                            try:
+                                raw = await asyncio.wait_for(ws.recv(), timeout=1.0)
+                            except asyncio.TimeoutError:
+                                continue
                             recv_utc = utc_ms()
                             mono = time.monotonic_ns()
                             raw_s = raw if isinstance(raw, str) else raw.decode("utf-8", "replace")
@@ -127,6 +190,7 @@ class Pip001Stage1Capture:
                             if bt is not None:
                                 u_note = self.u_diag.observe(bt.get("update_id"))
                                 bt["u_diag"] = u_note
+                                bt["connection_epoch"] = self.connection_epoch
                                 bt_j.append(bt)
                                 self.n_bt += 1
                                 if self.n_bt % 5000 == 0:
@@ -141,10 +205,12 @@ class Pip001Stage1Capture:
                                     parsed=parsed,
                                 )
                                 if ag is not None:
+                                    ag["connection_epoch"] = self.connection_epoch
                                     agg_j.append(ag)
                                     self.n_agg += 1
                                     continue
                             self.health("unknown_message", health_j, raw_prefix=raw_s[:300])
+                        self._ws = None
                 except Exception as e:
                     self.n_reconnect += 1
                     self.health(
