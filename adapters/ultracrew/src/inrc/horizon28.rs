@@ -3194,7 +3194,8 @@ pub fn polish_horizon_deterministic(state: &mut HorizonState, prob: &HorizonProb
     let _ = polish_streak_transfers_and_trims(state, prob);
 }
 
-/// Runs one ALNS/SA cooling wave on `state` until `deadline` is reached, returning best found state.
+/// Runs one ALNS/SA cooling wave on `state` until `deadline` is reached, optionally capturing
+/// trajectory elite snapshots at `45%`, `75%`, and major global-best milestones.
 fn run_alns_wave(
     prob: &HorizonProblem,
     state: &mut HorizonState,
@@ -3204,9 +3205,13 @@ fn run_alns_wave(
     t_init: f64,
     t_min: f64,
     wave_budget_ms: u64,
+    mut snapshots: Option<&mut Vec<HorizonState>>,
 ) {
     let mut best_state = state.clone();
     let mut best_cost = state.total_cost();
+    let mut last_snap_cost = best_cost;
+    let mut snap45 = false;
+    let mut snap75 = false;
     let start = std::time::Instant::now();
     let log_ratio = (t_min / t_init).ln();
     let mut iter: u64 = 0;
@@ -3217,6 +3222,15 @@ fn run_alns_wave(
         }
         let progress =
             ((start.elapsed().as_secs_f64() * 1000.0) / wave_budget_ms.max(1) as f64).clamp(0.0, 1.0);
+        if let Some(ref mut snaps) = snapshots {
+            if progress >= 0.45 && !snap45 {
+                snap45 = true;
+                snaps.push(best_state.clone());
+            } else if progress >= 0.75 && !snap75 {
+                snap75 = true;
+                snaps.push(best_state.clone());
+            }
+        }
         let temp = t_init * (log_ratio * progress).exp();
 
         let op = alns.select(rng);
@@ -3241,6 +3255,12 @@ fn run_alns_wave(
                     best_cost = cur_cost;
                     best_state = state.clone();
                     any_best = true;
+                    if let Some(ref mut snaps) = snapshots {
+                        if cur_cost + 40 <= last_snap_cost && snaps.len() < 6 {
+                            last_snap_cost = cur_cost;
+                            snaps.push(best_state.clone());
+                        }
+                    }
                 }
             }
         }
@@ -3252,20 +3272,47 @@ fn run_alns_wave(
 }
 
 /// Runs Stage-2 whole-horizon ALNS/SA polishing for `stage2_budget_ms` wall-clock milliseconds,
-/// using a primary exploration wave -> deterministic basin compaction -> low-T intensification wave.
+/// returning `elites` with `elites[0]` equal to the final polished best state followed by
+/// trajectory milestone snapshots.
+pub fn polish_horizon_alns_with_snapshots(
+    prob: &HorizonProblem,
+    state: &mut HorizonState,
+    stage2_budget_ms: u64,
+    seed: u64,
+) -> Vec<HorizonState> {
+    let mut rng = StdRng::seed_from_u64(seed.wrapping_add(0x9E37_79B9_7F4A_7C15));
+    let mut alns = HorizonAlns::new();
+    let mut scratch = RcspScratchHorizon::new(prob.total_days, prob.num_shifts);
+    let mut snapshots = Vec::with_capacity(7);
+
+    let budget_ms = stage2_budget_ms.max(500);
+    run_alns_wave(
+        prob,
+        state,
+        &mut alns,
+        &mut scratch,
+        &mut rng,
+        20.0,
+        0.12,
+        budget_ms,
+        Some(&mut snapshots),
+    );
+    polish_horizon_deterministic(state, prob);
+
+    let mut elites = Vec::with_capacity(snapshots.len() + 1);
+    elites.push(state.clone());
+    elites.extend(snapshots);
+    elites
+}
+
+/// Runs Stage-2 whole-horizon ALNS/SA polishing for `stage2_budget_ms` wall-clock milliseconds.
 pub fn polish_horizon_alns(
     prob: &HorizonProblem,
     state: &mut HorizonState,
     stage2_budget_ms: u64,
     seed: u64,
 ) {
-    let mut rng = StdRng::seed_from_u64(seed.wrapping_add(0x9E37_79B9_7F4A_7C15));
-    let mut alns = HorizonAlns::new();
-    let mut scratch = RcspScratchHorizon::new(prob.total_days, prob.num_shifts);
-
-    let budget_ms = stage2_budget_ms.max(500);
-    run_alns_wave(prob, state, &mut alns, &mut scratch, &mut rng, 20.0, 0.12, budget_ms);
-    polish_horizon_deterministic(state, prob);
+    let _ = polish_horizon_alns_with_snapshots(prob, state, stage2_budget_ms, seed);
 }
 
 #[cfg(test)]

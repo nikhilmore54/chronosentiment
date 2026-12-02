@@ -13,8 +13,9 @@ use highs::{ColProblem, HighsModelStatus, Model, Row, Sense};
 use rayon::prelude::*;
 
 use crate::inrc::horizon28::{
-    eval_nurse_horizon, polish_horizon_deterministic, solve_nurse_horizon_rcsp_for_duals,
-    HorizonProblem, HorizonState, RcspScratchHorizon, SlotAssign,
+    eval_nurse_horizon, polish_horizon_deterministic, solve_nurse_horizon_rcsp,
+    solve_nurse_horizon_rcsp_for_duals, HorizonProblem, HorizonState, RcspScratchHorizon,
+    SlotAssign,
 };
 
 const DUAL_SCALE: i64 = 1000;
@@ -652,11 +653,59 @@ fn price_unfixed_nurses(
     added
 }
 
+/// Runs 2 parallel leave-one-out RCSP sweeps over `0..num_nurses` against `coverage - best_state[n]`
+/// with `S1` assignment penalty scaled to `0.75x` and `1.35x`, harvesting diverse residual-aligned columns.
+pub fn harvest_leave_one_out_columns(
+    prob: &HorizonProblem,
+    best_state: &HorizonState,
+) -> Vec<Vec<Vec<Option<SlotAssign>>>> {
+    let mut prob_lo = prob.clone();
+    prob_lo.weights.assignments = ((prob.weights.assignments as f64) * 0.75).round() as i32;
+    let mut prob_hi = prob.clone();
+    prob_hi.weights.assignments = ((prob.weights.assignments as f64) * 1.35).round() as i32;
+
+    let td = prob.total_days;
+    let ns = prob.num_shifts;
+
+    (0..prob.num_nurses)
+        .into_par_iter()
+        .map(|n| {
+            let mut res_cov = best_state.coverage.clone();
+            for d in 0..td {
+                if let Some(a) = best_state.get(n, d) {
+                    let idx = prob.req_idx(d, a.shift as usize, a.skill as usize);
+                    res_cov[idx] = res_cov[idx].saturating_sub(1);
+                }
+            }
+            let mut scratch = RcspScratchHorizon::new(td, ns);
+            let mut cols = Vec::with_capacity(2);
+            if let Some(r_lo) = solve_nurse_horizon_rcsp(n, &res_cov, &prob_lo, &mut scratch) {
+                cols.push(r_lo);
+            }
+            if let Some(r_hi) = solve_nurse_horizon_rcsp(n, &res_cov, &prob_hi, &mut scratch) {
+                cols.push(r_hi);
+            }
+            cols
+        })
+        .collect()
+}
+
 /// Solves an exact Set-Partitioning MIP over the union of distinct nurse schedules from multiple
 /// ALNS elite trajectories (`elites[0]` must be the best incumbent used for warm-starting).
 pub fn solve_elite_union_mip(
     prob: &HorizonProblem,
     elites: &[HorizonState],
+    time_limit_ms: u64,
+) -> Option<(HorizonState, usize, String)> {
+    solve_elite_union_mip_with_extra(prob, elites, &[], time_limit_ms)
+}
+
+/// Solves an exact Set-Partitioning MIP over `elites` plus per-nurse `extra_cols`
+/// (e.g. from 2-pass perturbed leave-one-out RCSP sweeps).
+pub fn solve_elite_union_mip_with_extra(
+    prob: &HorizonProblem,
+    elites: &[HorizonState],
+    extra_cols: &[Vec<Vec<Option<SlotAssign>>>],
     time_limit_ms: u64,
 ) -> Option<(HorizonState, usize, String)> {
     if elites.is_empty() {
@@ -690,6 +739,21 @@ pub fn solve_elite_union_mip(
             if seen[n].insert(h) {
                 if let Some(cost) = eval_nurse_horizon(n, &row, prob) {
                     pools[n].push(NurseColumn { row, cost });
+                }
+            }
+        }
+    }
+    if extra_cols.len() == num_n {
+        for n in 0..num_n {
+            for row in &extra_cols[n] {
+                let h = hash_row(row);
+                if seen[n].insert(h) {
+                    if let Some(cost) = eval_nurse_horizon(n, row, prob) {
+                        pools[n].push(NurseColumn {
+                            row: row.clone(),
+                            cost,
+                        });
+                    }
                 }
             }
         }

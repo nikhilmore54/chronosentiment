@@ -25,8 +25,8 @@ use ultracrew::inrc::decision_plugin::{
     InrcDecisionPlugin, InrcOptimizationConfig,
 };
 use ultracrew::inrc::history::extract_next_history;
-use ultracrew::inrc::cg_master::solve_elite_union_mip;
-use ultracrew::inrc::horizon28::{HorizonProblem, HorizonState, polish_horizon_alns};
+use ultracrew::inrc::cg_master::{harvest_leave_one_out_columns, solve_elite_union_mip_with_extra};
+use ultracrew::inrc::horizon28::{HorizonProblem, HorizonState, polish_horizon_alns_with_snapshots};
 use ultracrew::inrc::models::ObjectiveWeights;
 use ultracrew::inrc::optimization::{InrcContext, InrcGenome};
 use ultracrew::inrc::parser::{parse_history, parse_scenario, parse_week_data};
@@ -251,31 +251,19 @@ fn run_single_instance(
         HorizonState::from_stage1_genomes(&scenario, &stage1_genomes, &prob)
     {
         let s1_cost = state28.total_cost();
-        let mip_budget_ms = (stage2_ms * 10) / 100;
-        let alns_total_ms = stage2_ms.saturating_sub(mip_budget_ms);
-        let island0_ms = (alns_total_ms * 75) / 100;
-        let island1_ms = alns_total_ms.saturating_sub(island0_ms);
+        let mip_budget_ms = ((stage2_ms * 10) / 100).min(1_500).max(600);
+        let alns_budget_ms = stage2_ms.saturating_sub(mip_budget_ms);
 
-        let mut island1 = state28.clone();
-        polish_horizon_alns(&prob, &mut state28, island0_ms, seed);
-        polish_horizon_alns(&prob, &mut island1, island1_ms, seed ^ 0x9E37_79B9_7F4A_7C15);
-
-        let mut elites = if island1.total_cost() < state28.total_cost() {
-            let prev = state28.clone();
-            state28 = island1;
-            vec![state28.clone(), prev]
-        } else {
-            vec![state28.clone(), island1]
-        };
+        let elites = polish_horizon_alns_with_snapshots(&prob, &mut state28, alns_budget_ms, seed);
         let best_island_cost = state28.total_cost();
+        let loo_cols = harvest_leave_one_out_columns(&prob, &state28);
         let mut union_info = String::from("none");
         if let Some((merged, cols, status)) =
-            solve_elite_union_mip(&prob, &elites, mip_budget_ms.min(1_500).max(600))
+            solve_elite_union_mip_with_extra(&prob, &elites, &loo_cols, mip_budget_ms)
         {
             state28 = merged;
             union_info = format!("cols={},mip={}", cols, status);
         }
-        elites.clear();
         let s2_reported = state28.total_cost();
         if let Err(e) = state28.recompute_totals(&prob) {
             eprintln!("  [STAGE-2-AUDIT-ERR] [{}] {}", entry.instance_code, e);
