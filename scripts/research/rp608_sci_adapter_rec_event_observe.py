@@ -19,6 +19,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from scripts.rp608_net_contract_v1 import is_measurement_failure, unqualified_closed_outcomes
+
 WORKSPACE = Path(__file__).resolve().parents[2]
 CRYPTO_ROOT = WORKSPACE / "live_capture/shadow_validation/crypto"
 
@@ -92,7 +94,10 @@ def classify(o: Dict[str, Any]) -> Tuple[str, List[str]]:
         # Soft selection flag — ENTER band itself is often <0.40; use as co-evidence only.
         tags.append("SELECTION_WEAK_ENTER")
 
-    if str(o.get("data_quality_status") or "VALID") not in ("VALID", ""):
+    if is_measurement_failure(o) or str(o.get("data_quality_status") or "VALID") not in (
+        "VALID",
+        "",
+    ):
         tags.append("DATA_MEASUREMENT")
 
     if not tags:
@@ -115,14 +120,17 @@ def classify(o: Dict[str, Any]) -> Tuple[str, List[str]]:
 def observe(book: str) -> Dict[str, Any]:
     rel = BOOKS[book]
     root = CRYPTO_ROOT / rel
-    outs = _load_jsonl(root / "trade_plan_outcomes.jsonl")
+    outs_all = _load_jsonl(root / "trade_plan_outcomes.jsonl")
+    # D5: measurement failures excluded from unqualified W/L / expectancy.
+    outs = unqualified_closed_outcomes(outs_all)
+    measurement_n = len(outs_all) - len(outs)
     primary_c: Counter[str] = Counter()
     all_c: Counter[str] = Counter()
     exit_c: Counter[str] = Counter()
     side_c: Counter[str] = Counter()
     rows: List[Dict[str, Any]] = []
     wins = 0
-    for o in outs:
+    for o in outs_all:
         primary, tags = classify(o)
         primary_c[primary] += 1
         for t in tags:
@@ -130,8 +138,6 @@ def observe(book: str) -> Dict[str, Any]:
         exit_c[str(o.get("exit_reason") or "NONE")] += 1
         side_c[str(o.get("direction") or "NONE")] += 1
         net = _f(o, "net_pnl_usdt")
-        if net >= 0:
-            wins += 1
         sci = o.get("sci_adapter_rec") if isinstance(o.get("sci_adapter_rec"), dict) else {}
         rows.append(
             {
@@ -146,8 +152,12 @@ def observe(book: str) -> Dict[str, Any]:
                 "band": sci.get("band") if sci else None,
                 "primary": primary,
                 "tags": tags,
+                "measurement_excluded": is_measurement_failure(o),
             }
         )
+    for o in outs:
+        if _f(o, "net_pnl_usdt") >= 0:
+            wins += 1
 
     n = len(outs)
     losses = n - wins
@@ -164,6 +174,8 @@ def observe(book: str) -> Dict[str, Any]:
         "generated_utc": datetime.now(timezone.utc).isoformat(),
         "book": book,
         "overlay_dir": str(root),
+        "n_closed_all": len(outs_all),
+        "n_measurement_excluded": measurement_n,
         "n_closed": n,
         "wins": wins,
         "losses": losses,

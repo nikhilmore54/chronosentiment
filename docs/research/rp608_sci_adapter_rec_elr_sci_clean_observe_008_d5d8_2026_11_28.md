@@ -9,24 +9,25 @@
 
 ## D5 — Cost contract (design memo; not armed)
 
-### Authoritative economics identity
+### Authoritative economics identity (D5 GO 2026-12-02 — SELECT 5+1)
 
 ```
-Fees_usdt     = (N_entry + N_exit) × (6 / 10_000)     # 6 bps per leg
-Slippage_usdt = 0                                      # until a sealed slippage model exists
+Fees_usdt     = (N_entry + N_exit) × (5 / 10_000)     # 5 bps fee per leg
+Slippage_usdt = (N_entry + N_exit) × (1 / 10_000)     # 1 bp assumed slip per leg
 Other_usdt    = 0                                      # no unlabeled residual allowed
 Net_usdt      = Gross_usdt − Fees_usdt − Slippage_usdt − Other_usdt
 ```
 
-Equivalent RT statement: **12 bps round-trip on average notional** is *(5 fee + 1 slip) × 2 legs* in CONFIG comments, but the **executable contract for Net** is the **6 bps/leg × (Ne+Nx)** form used by the Python GIVEBACK path today — because that is what `friction_usdt` already stamps.
+Contract id: `RP-608-COST-CONTRACT-V1`. Total all-in remains 6 bps/leg; attribution is 5+1.
+`round_trip_friction_bps=12` remains the Gate2X MFE arm / cost-clear floor on **entry notional only** — not the close-PnL multiplier (that misread was the D1 bug).
 
 ### Single Net formula (both authorities)
 
-| Closer | Today | Contract (design) |
+| Closer | Pre-D5 | Contract (D5 GO — implemented) |
 | --- | --- | --- |
-| Python GIVEBACK | `net = gross − (Ne+Nx)×6/10000` + same stamp | **keep** (already compliant) |
-| Rust lifecycle (SL/TRAIL/TP/HORIZON) | `friction = (Ne+Nx) × round_trip_friction_bps/10000` with `round_trip_friction_bps=12` → **~2× stamped fee** | change to **`(Ne+Nx)×(fee_bps_per_leg/10000)` with `fee_bps_per_leg=6`**, then `net = gross − friction`; stamp identical `friction_usdt` / `fees_usdt` / `slippage_usdt=0` |
-| Python merge when Rust returns `net_pnl` | keeps Rust net, **re-stamps** 6bps friction → residual | either recompute net from stamped fees **or** trust Rust only after Rust matches contract; **forbid** mismatched stamp |
+| Python GIVEBACK / SL / TRAIL / HORIZON | composite `(Ne+Nx)×6/10000` as friction | **5+1 stamp** via `stamp_close_accounting` · fees/slip/other/net |
+| Rust lifecycle (SL/TRAIL/TP/HORIZON/GIVEBACK) | `(Ne+Nx)×12/10000` or `Ne×12/10000` | **identical** `compute_net_contract_v1` · net = G−F−S−O |
+| Python merge when Rust returns `net_pnl` | kept Rust net, **re-stamped** 6bps friction → residual | contract is stamp authority; Rust mismatch ≥0.02 → `DATA_MEASUREMENT` |
 
 ### Invariant (must hold on every closed outcome)
 
@@ -109,7 +110,7 @@ No package sealed here. No remine / ML-1D / Coralys / Gate5 / pooling.
 | --- | --- |
 | ELR-008 | **preserved** |
 | Twins | **frozen** |
-| D5 | **design memo only** — await Anuj implement |
+| D5 | **GO ISSUED** ~06:31 IST 2026-12-02 — accounting-only 5+1 implemented; journals immutable |
 | D6–D8 | recorded · no arm |
 | Milestone | first DI/regime differential · treat Rust-closed stamped nets as contaminated until D5 |
 

@@ -6,6 +6,10 @@
 //! `cargo test -p chronosentiment_adapter` still exercises the load-bearing path.
 
 use chronosentiment_adapter::product::gate2x_features::{Gate2xParams, ProtectFloorMode};
+use chronosentiment_adapter::product::rp608_net_contract_v1::{
+    compute_net_contract_v1, validate_net_identity, COST_CONTRACT_ID, FEE_BPS_PER_LEG,
+    NET_INVARIANT_TOL_USDT, SLIPPAGE_BPS_PER_LEG,
+};
 use chronosentiment_adapter::product::rp608_plan_lifecycle::{
     PlanLifecycleConfig, PLAN_LIFECYCLE_PROTOCOL, TRAILING_SL_PROTOCOL,
 };
@@ -36,4 +40,31 @@ fn default_gate2x_protect_floor_is_cost_clear() {
     let p = Gate2xParams::default();
     assert!(matches!(p.protect_floor, ProtectFloorMode::CostClear));
     assert!((p.ratchet_peak_frac - 0.30).abs() < 1e-12);
+}
+
+#[test]
+fn d5_cost_contract_v1_five_plus_one_locked() {
+    assert_eq!(COST_CONTRACT_ID, "RP-608-COST-CONTRACT-V1");
+    assert!((FEE_BPS_PER_LEG - 5.0).abs() < 1e-12);
+    assert!((SLIPPAGE_BPS_PER_LEG - 1.0).abs() < 1e-12);
+    assert!((NET_INVARIANT_TOL_USDT - 0.02).abs() < 1e-12);
+    // Arm-floor knob stays 12bps on entry notional; close PnL uses 5+1 on (Ne+Nx).
+    let cfg = PlanLifecycleConfig::default();
+    assert!((cfg.round_trip_friction_bps - 12.0).abs() < 1e-12);
+}
+
+#[test]
+fn d5_python_rust_parity_vector() {
+    let c = compute_net_contract_v1(2.40, 1000.0, 1000.0);
+    assert!((c.fees_usdt - 1.0).abs() < 1e-12);
+    assert!((c.slippage_usdt - 0.2).abs() < 1e-12);
+    assert!((c.net_pnl_usdt - 1.2).abs() < 1e-12);
+    let (ok, _) = validate_net_identity(
+        c.gross_pnl_usdt,
+        c.fees_usdt,
+        c.slippage_usdt,
+        c.other_usdt,
+        c.net_pnl_usdt,
+    );
+    assert!(ok);
 }

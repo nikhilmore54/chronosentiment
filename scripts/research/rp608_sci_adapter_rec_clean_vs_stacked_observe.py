@@ -23,6 +23,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from scripts.rp608_net_contract_v1 import unqualified_closed_outcomes
+
 WORKSPACE = Path(__file__).resolve().parents[2]
 CRYPTO = WORKSPACE / "live_capture/shadow_validation/crypto"
 SCI_DIR = CRYPTO / "trade_plan_overlay_sci_adapter_rec_v1"
@@ -87,10 +89,14 @@ def _created_ids(rows: List[Dict[str, Any]]) -> List[str]:
     return [str(e.get("plan_id")) for e in rows if _etype(e) == "PLAN_CREATED" and e.get("plan_id")]
 
 
-def _outcome_stats(outs: List[Dict[str, Any]]) -> Dict[str, Any]:
+def _outcome_stats(outs_all: List[Dict[str, Any]]) -> Dict[str, Any]:
+    # D5: exclude DATA_MEASUREMENT from unqualified W/L / expectancy.
+    outs = unqualified_closed_outcomes(outs_all)
     if not outs:
         return {
             "n": 0,
+            "n_all": len(outs_all),
+            "n_measurement_excluded": len(outs_all),
             "wins": 0,
             "losses": 0,
             "wl": None,
@@ -138,6 +144,8 @@ def _outcome_stats(outs: List[Dict[str, Any]]) -> Dict[str, Any]:
             primary["OTHER_LOSS"] += 1
     return {
         "n": n,
+        "n_all": len(outs_all),
+        "n_measurement_excluded": len(outs_all) - n,
         "wins": len(wins),
         "losses": len(losses),
         "wl": f"{len(wins)}/{len(losses)}",

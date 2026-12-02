@@ -28,6 +28,13 @@ import time
 import urllib.request
 from typing import Any, Dict, List, Optional, Tuple
 
+from scripts.rp608_net_contract_v1 import (
+    COST_CONTRACT_ID,
+    FEE_BPS_PER_LEG,
+    SLIPPAGE_BPS_PER_LEG,
+    compute_net_contract_v1,
+    stamp_close_accounting,
+)
 from scripts.rp608_order_flow_mark import (
     ORDER_FLOW_EXIT_LABEL,
     ORDER_FLOW_LABEL,
@@ -591,7 +598,13 @@ CONFIG: Dict[str, Any] = {
     "price_tick_size": 0.01,
     "taker_fee_bps": 5.0,
     "slippage_bps": 1.0,
-    "round_trip_friction_bps": 12.0,  # 2 * (5.0 + 1.0) bps
+    # D5 GO (2026-12-02): close PnL uses fee_bps_per_leg + slippage_bps_per_leg
+    # via RP-608-COST-CONTRACT-V1. round_trip_friction_bps remains the Gate2X MFE
+    # arm / cost-clear floor on entry notional only — not the close-PnL multiplier.
+    "fee_bps_per_leg": FEE_BPS_PER_LEG,
+    "slippage_bps_per_leg": SLIPPAGE_BPS_PER_LEG,
+    "cost_contract_id": COST_CONTRACT_ID,
+    "round_trip_friction_bps": 12.0,  # 2 * (5.0 + 1.0) bps — arm floor only
     "max_quote_age_ms": 500,
     "order_authority_pct": 0.0,
     # OF paper anti-churn (PAPER only; does not raise live authority)
@@ -1430,30 +1443,27 @@ class TradePlanOverlayManager:
             merged["gate2x_ratchet_peak_frac"] = float(
                 self._cfg("gate2x_ratchet_peak_frac") or 0.30
             )
-        net_pnl = result.get("net_pnl")
-        if net_pnl is None:
-            if direction == "LONG":
-                gross_pnl = (merged["exit_price"] - entry_price) * qty
-            else:
-                gross_pnl = (entry_price - merged["exit_price"]) * qty
-            friction = (merged["simulated_notional_usdt"] + (merged["exit_price"] * qty)) * (
-                6.0 / 10000.0
-            )
-            net_pnl = round(gross_pnl - friction, 2)
-            merged["gross_pnl_usdt"] = round(gross_pnl, 2)
-            merged["friction_usdt"] = round(friction, 4)
+        # D5 GO: contract is stamp authority. Do not keep a mismatched Rust net
+        # while restamping 6bps friction (ELR-008 D1 residual). Journals immutable
+        # for historical rows; this only affects forward closes.
+        if direction == "LONG":
+            gross_pnl = (merged["exit_price"] - entry_price) * qty
         else:
-            net_pnl = round(float(net_pnl), 2)
-            if direction == "LONG":
-                gross_pnl = (merged["exit_price"] - entry_price) * qty
-            else:
-                gross_pnl = (entry_price - merged["exit_price"]) * qty
-            merged["gross_pnl_usdt"] = round(gross_pnl, 2)
-            friction = (merged["simulated_notional_usdt"] + (merged["exit_price"] * qty)) * (
-                6.0 / 10000.0
-            )
-            merged["friction_usdt"] = round(friction, 4)
-        merged["net_pnl_usdt"] = net_pnl
+            gross_pnl = (entry_price - merged["exit_price"]) * qty
+        acct = stamp_close_accounting(merged, gross_pnl)
+        net_pnl = float(acct["net_pnl_usdt"])
+        # If Rust returned a net that breaks identity vs contract, keep DATA_MEASUREMENT.
+        rust_net = result.get("net_pnl")
+        if rust_net is not None:
+            try:
+                if abs(float(rust_net) - net_pnl) >= 0.02:
+                    merged["data_quality_status"] = "DATA_MEASUREMENT"
+                    merged["net_identity_residual_usdt"] = round(
+                        abs(float(rust_net) - net_pnl), 6
+                    )
+                    merged["rust_net_pnl_usdt"] = round(float(rust_net), 2)
+            except (TypeError, ValueError):
+                pass
         merged["exit_reason"] = exit_reason
 
         self.state["closed_plans_count"] += 1
@@ -4709,13 +4719,8 @@ class TradePlanOverlayManager:
                 gross_pnl = (plan["exit_price"] - entry_price) * qty
             else:
                 gross_pnl = (entry_price - plan["exit_price"]) * qty
-            friction = (plan["simulated_notional_usdt"] + (plan["exit_price"] * qty)) * (
-                6.0 / 10000.0
-            )
-            net_pnl = round(gross_pnl - friction, 2)
-            plan["gross_pnl_usdt"] = round(gross_pnl, 2)
-            plan["friction_usdt"] = round(friction, 4)
-            plan["net_pnl_usdt"] = net_pnl
+            acct = stamp_close_accounting(plan, gross_pnl)
+            net_pnl = float(acct["net_pnl_usdt"])
             plan["exit_reason"] = exit_reason
             self.state["closed_plans_count"] += 1
             summ = self.state.setdefault("outcomes_summary", {})
@@ -4772,13 +4777,8 @@ class TradePlanOverlayManager:
                     gross_pnl = (plan["exit_price"] - entry_price) * qty
                 else:
                     gross_pnl = (entry_price - plan["exit_price"]) * qty
-                friction = (plan["simulated_notional_usdt"] + (plan["exit_price"] * qty)) * (
-                    6.0 / 10000.0
-                )
-                net_pnl = round(gross_pnl - friction, 2)
-                plan["gross_pnl_usdt"] = round(gross_pnl, 2)
-                plan["friction_usdt"] = round(friction, 4)
-                plan["net_pnl_usdt"] = net_pnl
+                acct = stamp_close_accounting(plan, gross_pnl)
+                net_pnl = float(acct["net_pnl_usdt"])
                 plan["exit_reason"] = exit_reason
                 self.state["closed_plans_count"] += 1
                 self.state["outcomes_summary"]["cumulative_net_pnl_usdt"] += net_pnl
@@ -4939,12 +4939,8 @@ class TradePlanOverlayManager:
             else:
                 gross_pnl = (entry_price - plan["exit_price"]) * qty
 
-            friction = (plan["simulated_notional_usdt"] + (plan["exit_price"] * qty)) * (6.0 / 10000.0)
-            net_pnl = round(gross_pnl - friction, 2)
-
-            plan["gross_pnl_usdt"] = round(gross_pnl, 2)
-            plan["friction_usdt"] = round(friction, 4)
-            plan["net_pnl_usdt"] = net_pnl
+            acct = stamp_close_accounting(plan, gross_pnl)
+            net_pnl = float(acct["net_pnl_usdt"])
             plan["exit_reason"] = exit_reason
 
             self.state["closed_plans_count"] += 1
@@ -5012,15 +5008,14 @@ class TradePlanOverlayManager:
                 "is_expired": True
             }
 
-        # Open position mark-to-market
+        # Open position mark-to-market under D5 5+1 contract (display only).
         if direction == "LONG":
             gross_pnl = (exec_exit_p - entry_p) * qty
         else:
             gross_pnl = (entry_p - exec_exit_p) * qty
 
-        # Round-trip 12 bps friction on notional
-        friction = (notional + (exec_exit_p * qty)) * (6.0 / 10000.0)
-        net_pnl = gross_pnl - friction
+        acct = compute_net_contract_v1(gross_pnl, notional, exec_exit_p * qty)
+        net_pnl = float(acct["net_pnl_usdt"])
         net_ret_bps = (net_pnl / notional) * 10000.0 if notional > 0 else 0.0
 
         time_remaining = max(0, int((plan.get("expiry_time_ms", now_ms) - now_ms) / 1000))
@@ -5030,8 +5025,11 @@ class TradePlanOverlayManager:
             "current_bid": bid_p,
             "current_ask": ask_p,
             "executable_exit_price": exec_exit_p,
-            "unrealized_gross_pnl_usdt": round(gross_pnl, 2),
-            "unrealized_net_pnl_usdt": round(net_pnl, 2),
+            "unrealized_gross_pnl_usdt": acct["gross_pnl_usdt"],
+            "unrealized_net_pnl_usdt": acct["net_pnl_usdt"],
+            "unrealized_fees_usdt": acct["fees_usdt"],
+            "unrealized_slippage_usdt": acct["slippage_usdt"],
+            "unrealized_friction_usdt": acct["friction_usdt"],
             "unrealized_net_return_bps": round(net_ret_bps, 2),
             "time_remaining_seconds": time_remaining,
             "is_expired": (time_remaining == 0)

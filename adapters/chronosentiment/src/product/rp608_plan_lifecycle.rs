@@ -13,6 +13,7 @@ use super::gate2x_features::{
     Gate2xFeatureSnapshot, Gate2xParams, ProtectFloorMode, VolSurgeBucket,
 };
 use super::gate2x_position_manage::{Gate2xBookKind, Gate2xPositionManager};
+use super::rp608_net_contract_v1::{compute_net_contract_v1, NetContractV1};
 
 pub const PLAN_LIFECYCLE_PROTOCOL: &str = "RP-608-PLAN-LIFECYCLE-MANAGE-001";
 pub const ADAPTIVE_TP_CRYPTO: &str = "RP-608-GATE5-CRYPTO-ADAPTIVE-TP-001";
@@ -21,6 +22,18 @@ pub const TRAILING_SL_PROTOCOL: &str = "RP-608-TRAILING-SL-001";
 
 fn round_tick(px: f64) -> f64 {
     (px * 100.0).round() / 100.0
+}
+
+/// Close PnL under RP-608-COST-CONTRACT-V1 (5 fee + 1 assumed slip bps/leg).
+/// Does **not** change Gate2X arm / MFE floor geometry (`round_trip_friction_bps`).
+fn close_net_contract(plan: &OpenPlanState, exit_px: f64, gross: f64) -> NetContractV1 {
+    let entry_n = if plan.simulated_notional_usdt > 0.0 {
+        plan.simulated_notional_usdt
+    } else {
+        plan.entry_price * plan.simulated_quantity
+    };
+    let exit_n = exit_px * plan.simulated_quantity;
+    compute_net_contract_v1(gross, entry_n, exit_n)
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -297,13 +310,13 @@ impl PlanLifecycleManager {
             g2x.action,
             CoralysPositionAction::Protect | CoralysPositionAction::Exit
         ) {
-            let friction = plan.simulated_notional_usdt
-                * (self.cfg.round_trip_friction_bps / 10000.0);
+            let exit_px = round_tick(exec);
             let gross = if direction == "LONG" {
-                (exec - plan.entry_price) * plan.simulated_quantity
+                (exit_px - plan.entry_price) * plan.simulated_quantity
             } else {
-                (plan.entry_price - exec) * plan.simulated_quantity
+                (plan.entry_price - exit_px) * plan.simulated_quantity
             };
+            let acct = close_net_contract(&plan, exit_px, gross);
             if self.cfg.adaptive_tp_enabled {
                 plan.adaptive_tp_armed = g2x.soft_breach.armed;
             }
@@ -322,8 +335,8 @@ impl PlanLifecycleManager {
                 plan,
                 exit_reason: Some(LifecycleCloseReason::Gate2xMfeGivebackProtect),
                 exit_reason_detail: Some(detail),
-                exit_price: Some(round_tick(exec)),
-                net_pnl: Some(((gross - friction) * 100.0).round() / 100.0),
+                exit_price: Some(exit_px),
+                net_pnl: Some(acct.net_pnl_usdt),
                 gate2x_action: Some(format!("{:?}", g2x.action)),
                 ambiguous_resolved_as: None,
             };
@@ -391,9 +404,9 @@ impl PlanLifecycleManager {
                 && hold_s < self.cfg.early_sl_path_scratch_max_hold_s
                 && path_ok
             {
-                let friction = plan.simulated_notional_usdt
-                    * (self.cfg.round_trip_friction_bps / 10000.0);
                 let scratch_px = round_tick(plan.entry_price);
+                // Scratch @ entry → gross 0; fees+slip still apply under 5+1.
+                let acct = close_net_contract(&plan, scratch_px, 0.0);
                 self.gate2x.reset_position_latch();
                 return LifecycleTickResult {
                     protocol: PLAN_LIFECYCLE_PROTOCOL.into(),
@@ -402,19 +415,18 @@ impl PlanLifecycleManager {
                     exit_reason: Some(LifecycleCloseReason::EarlySlPathScratch),
                     exit_reason_detail: Some("EARLY_SL_PATH_SCRATCH_GATE5_H120".into()),
                     exit_price: Some(scratch_px),
-                    net_pnl: Some((-friction * 100.0).round() / 100.0),
+                    net_pnl: Some(acct.net_pnl_usdt),
                     gate2x_action: Some(format!("{:?}", g2x.action)),
                     ambiguous_resolved_as: ambiguous_as,
                 };
             }
-            let exit_px = sl;
-            let friction = (plan.simulated_notional_usdt + exit_px * plan.simulated_quantity)
-                * (self.cfg.round_trip_friction_bps / 10000.0);
+            let exit_px = round_tick(sl);
             let gross = if direction == "LONG" {
                 (exit_px - plan.entry_price) * plan.simulated_quantity
             } else {
                 (plan.entry_price - exit_px) * plan.simulated_quantity
             };
+            let acct = close_net_contract(&plan, exit_px, gross);
             let orig_sl = plan
                 .original_stop_loss_price
                 .unwrap_or(plan.stop_loss_price);
@@ -438,22 +450,21 @@ impl PlanLifecycleManager {
                 plan,
                 exit_reason: Some(reason),
                 exit_reason_detail: detail,
-                exit_price: Some(round_tick(exit_px)),
-                net_pnl: Some(((gross - friction) * 100.0).round() / 100.0),
+                exit_price: Some(exit_px),
+                net_pnl: Some(acct.net_pnl_usdt),
                 gate2x_action: Some(format!("{:?}", g2x.action)),
                 ambiguous_resolved_as: ambiguous_as,
             };
         }
 
         if hit_tp {
-            let exit_px = tp;
-            let friction = (plan.simulated_notional_usdt + exit_px * plan.simulated_quantity)
-                * (self.cfg.round_trip_friction_bps / 10000.0);
+            let exit_px = round_tick(tp);
             let gross = if direction == "LONG" {
                 (exit_px - plan.entry_price) * plan.simulated_quantity
             } else {
                 (plan.entry_price - exit_px) * plan.simulated_quantity
             };
+            let acct = close_net_contract(&plan, exit_px, gross);
             self.gate2x.reset_position_latch();
             return LifecycleTickResult {
                 protocol: PLAN_LIFECYCLE_PROTOCOL.into(),
@@ -461,21 +472,21 @@ impl PlanLifecycleManager {
                 plan,
                 exit_reason: Some(LifecycleCloseReason::ProfitTargetHit),
                 exit_reason_detail: None,
-                exit_price: Some(round_tick(exit_px)),
-                net_pnl: Some(((gross - friction) * 100.0).round() / 100.0),
+                exit_price: Some(exit_px),
+                net_pnl: Some(acct.net_pnl_usdt),
                 gate2x_action: Some(format!("{:?}", g2x.action)),
                 ambiguous_resolved_as: ambiguous_as,
             };
         }
 
         if now_ms >= plan.expiry_time_ms {
-            let friction = (plan.simulated_notional_usdt + exec * plan.simulated_quantity)
-                * (self.cfg.round_trip_friction_bps / 10000.0);
+            let exit_px = round_tick(exec);
             let gross = if direction == "LONG" {
-                (exec - plan.entry_price) * plan.simulated_quantity
+                (exit_px - plan.entry_price) * plan.simulated_quantity
             } else {
-                (plan.entry_price - exec) * plan.simulated_quantity
+                (plan.entry_price - exit_px) * plan.simulated_quantity
             };
+            let acct = close_net_contract(&plan, exit_px, gross);
             self.gate2x.reset_position_latch();
             return LifecycleTickResult {
                 protocol: PLAN_LIFECYCLE_PROTOCOL.into(),
@@ -483,8 +494,8 @@ impl PlanLifecycleManager {
                 plan,
                 exit_reason: Some(LifecycleCloseReason::MaxHorizonExpired),
                 exit_reason_detail: Some("MAX_HORIZON_60M_EXPIRED".into()),
-                exit_price: Some(round_tick(exec)),
-                net_pnl: Some(((gross - friction) * 100.0).round() / 100.0),
+                exit_price: Some(exit_px),
+                net_pnl: Some(acct.net_pnl_usdt),
                 gate2x_action: Some(format!("{:?}", g2x.action)),
                 ambiguous_resolved_as: None,
             };

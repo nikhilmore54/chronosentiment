@@ -58,6 +58,7 @@ pub mod gate2x_decide;
 pub mod gate2x_features;
 pub mod gate2x_position_manage;
 pub mod ohlcv_trend_agreement;
+pub mod rp608_net_contract_v1;
 pub mod rp608_plan_lifecycle;
 pub mod deferred_live;
 pub mod deferred_live_asof_ic;
@@ -104,6 +105,10 @@ pub use gate2x_position_manage::{Gate2xBookKind, Gate2xPositionManager};
 pub use ohlcv_trend_agreement::{
     agreement as ohlcv_trend_agreement, label_lookbacks as ohlcv_label_lookbacks,
     TrendAgreementStamp, PROTOCOL_ID as OHLCV_TREND_AGREE_PROTOCOL_ID,
+};
+pub use rp608_net_contract_v1::{
+    compute_net_contract_v1, validate_net_identity, NetContractV1, COST_CONTRACT_ID,
+    FEE_BPS_PER_LEG, NET_INVARIANT_TOL_USDT, SLIPPAGE_BPS_PER_LEG,
 };
 pub use rp608_plan_lifecycle::{
     OpenPlanState, PlanLifecycleConfig, PlanLifecycleManager, PlanQuote, PLAN_LIFECYCLE_PROTOCOL,

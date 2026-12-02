@@ -83,7 +83,7 @@ D5.1 remains **BLOCKED**. Reconfirm: **5+1 vs 6+0** (same 6 bps/leg; 1bp slippag
 
 ## D5.1 DECISION — SELECT 5+1 (~10:02 IST 2026-11-30)
 
-**Semantics UNBLOCKED. D5 implementation still AWAITS Anuj GO. NO code. NO journal rewrite.**
+**Semantics UNBLOCKED.** (Historical: impl awaited GO — see D5 GO append below.)
 
 | Component | Decision |
 | --- | --- |
@@ -96,4 +96,26 @@ D5.1 remains **BLOCKED**. Reconfirm: **5+1 vs 6+0** (same 6 bps/leg; 1bp slippag
 | Journals | **immutable**; restatement only in separate research column if later authorized |
 | Provisional net promotion | **NOT authorized** |
 
-**Sequence now:** D5.1 ✅ SELECT 5+1 → **D5 impl (await GO)** → D7 → D6 → sealed hypothesis. Twins frozen. DO_NOT_ADVANCE / HOLD. ML-1D / Coralys / Gate5 untouched.
+**Sequence now:** D5.1 ✅ SELECT 5+1 → **D5 GO ✅ ISSUED** → D5 accounting impl → D7 (awaits separate auth) → D6 → sealed hypothesis. Twins frozen. ML-1D / Coralys / Gate5 untouched.
+
+---
+
+## D5 GO ISSUED (~06:31 IST Wed Asia/Calcutta 2026-12-02)
+
+**Anuj explicit GO.** D5 **accounting-only** Fees **5** + Slip **1**.
+
+| Bound | Status |
+| --- | --- |
+| Semantics | D5.1 **SELECTED 5+1** (unchanged) |
+| D5 GO | **ISSUED** |
+| Scope | Accounting-only · **no journal rewrite** · no silent restatement |
+| Implementation | `RP-608-COST-CONTRACT-V1` — Python `scripts/rp608_net_contract_v1.py` + Rust `adapters/.../rp608_net_contract_v1.rs`; overlay + lifecycle close paths wired |
+| Journals | **Immutable** (offline `recompute_from_outcome` only) |
+| Invariant | `|Net−(G−F−S−O)| < 0.02` → else `DATA_MEASUREMENT`; excluded from unqualified W/L / expectancy |
+| D7 | **Not authorized** |
+| Stage B / C | **Not authorized** |
+| Entry / GIVEBACK arm | **Not authorized** |
+| Twin unfreeze | **Not authorized** — twins **HOLD** |
+| Coralys / Gate5 | **Untouched** |
+
+Cross-stamp: store `RP608_D5_H4_GATE_DISPOSITION_2026-12-01.md`. Rules: `.cursor/rules/chronosentiment-core.mdc` §3b/§3c · **BTC ≠ ETH**.

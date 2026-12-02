@@ -334,9 +334,23 @@ Detail: `rp608_sci_adapter_rec_elr_sci_clean_observe_012_2026_11_30.md` · store
 | Three problems | DI / common-path / accounting — independent |
 | DI wording | `320133` negative; `321175` approx scratch subject to contract — **never “two losses”** |
 | D5.1 | **SELECT 5+1** — Fee 5bps/leg + Slip assumed 1bp/leg; invariant \|Net−(G−F−S−O)\|<0.02; journals immutable |
-| Priority | D5.1 ✅ → **D5 impl (await GO)** → D7 → D6 → sealed hypothesis |
+| Priority | D5.1 ✅ → **D5 GO ✅ ISSUED** → D5 accounting impl → D7 (awaits auth) → D6 → sealed hypothesis |
 | Untouched | ML-1D / Coralys / Gate5 · no provisional net promotion |
 | Decision | **HOLD** |
+
+### D5 GO ISSUED (~06:31 IST Wed Asia/Calcutta 2026-12-02)
+
+| Field | Value |
+| --- | --- |
+| Auth | Anuj explicit GO — accounting-only 5+1 |
+| Contract | `RP-608-COST-CONTRACT-V1` · Fees 5 + Slip 1 (assumed) + Other 0 · Net=G−F−S−O |
+| Code | `scripts/rp608_net_contract_v1.py` · `adapters/.../rp608_net_contract_v1.rs` · overlay/lifecycle wired |
+| Journals | **Immutable** · no rewrite/backfill/silent restatement |
+| Failures | `DATA_MEASUREMENT` · excluded from unqualified W/L / expectancy |
+| Tests | parity · rounding · measurement failures |
+| Still HOLD | D7 · Stage B/C · GIVEBACK arm · twin unfreeze · Coralys · Gate5 · entry/exit/stop/DI |
+
+Detail: `rp608_sci_adapter_rec_elr_008_d5_disposition_anuj_2026_11_28.md`
 
 ---
 
