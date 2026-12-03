@@ -508,11 +508,15 @@ def load_health(
         utc_minus_mono = calendar_wall_utc_ms - observation_mono_ms
         if ratio < 0.95 or ratio > 1.05:
             clock_divergence = {
-                "label": "CLOCK_DIVERGENCE",
+                "label": "STEPWISE_CLOCK_DIVERGENCE",
+                "temporal_relationship": "COLOCATED_WITH_ZERO_BBO_INTERVALS",
+                "clock_cause": "UNRESOLVED",
                 "host_suspend_hypothesis": "HOST_SUSPEND_SUSPECTED",
                 "host_suspend_established": False,
-                # retained for back-compat readers; not an established explanation
-                "status": "CLOCK_DIVERGENCE",
+                "market_inactivity": "NOT_ESTABLISHED",
+                "observability": "UNRESOLVED",
+                # back-compat alias — not a causal claim
+                "status": "STEPWISE_CLOCK_DIVERGENCE",
                 "utc_elapsed_ms": calendar_wall_utc_ms,
                 "monotonic_elapsed_ms": observation_mono_ms,
                 "utc_minus_monotonic_ms": utc_minus_mono,
@@ -533,14 +537,16 @@ def load_health(
                     "WebSocket disconnect/reconnect timestamps around the interval",
                 ],
                 "note": (
-                    "CLOCK_DIVERGENCE is retained when UTC and mono disagree. "
+                    "Prefer STEPWISE_CLOCK_DIVERGENCE when UTC/mono discontinuities are discrete "
+                    "and temporally co-located with zero-BBO intervals. Association ≠ causation; "
+                    "clock cause remains UNRESOLVED. "
                     "HOST_SUSPEND_SUSPECTED is a hypothesis only — not established from "
                     "UTC−mono alone. Near-zero CLOCK_BOOTTIME−MONOTONIC on the same boot "
                     "is difficult to reconcile with multi-hour Linux suspend. "
                     "UTC elapsed remains the calendar observation-window denominator. "
                     "Monotonic elapsed is a runtime diagnostic only — not connected time. "
                     "Do not count the full UTC window as confirmed WebSocket-connected. "
-                    "Preserve divergent calendar spans as uncertain/unobserved coverage."
+                    "No market-inactivity conclusion from zero-BBO receipt alone."
                 ),
             }
 

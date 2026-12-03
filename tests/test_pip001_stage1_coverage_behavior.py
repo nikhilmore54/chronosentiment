@@ -130,6 +130,13 @@ class TestPgrepPattern(unittest.TestCase):
         probe = host_clock_probe()
         self.assertIn("analyzer_monotonic_ns", probe)
         self.assertIn("clock_boottime_supported", probe)
+        self.assertIn("clock_realtime_ns", probe)
+        self.assertIn("time_sync", probe)
+        self.assertEqual(
+            probe.get("classification", {}).get("clock_behaviour"),
+            "STEPWISE_CLOCK_DIVERGENCE",
+        )
+        self.assertEqual(probe.get("classification", {}).get("clock_cause"), "UNRESOLVED")
 
 
 class TestBuildReportSynthetic(unittest.TestCase):

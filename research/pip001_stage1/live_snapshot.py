@@ -3,8 +3,11 @@
 Coverage Plan v0.1.1 clocks (revised interpretation):
 - receive_utc_ms → calendar observation-window denominator (session_start → cutoff/stop)
 - capture mono_ns → runtime-duration diagnostic (not actual connected time)
-- UTC − mono → CLOCK_DIVERGENCE (established when material); HOST_SUSPEND_SUSPECTED hypothesis only
-- Diagnostic snapshot records CLOCK_BOOTTIME vs CLOCK_MONOTONIC + boot_id where supported
+- Material UTC ≫ mono with discrete jumps → STEPWISE_CLOCK_DIVERGENCE
+  (temporally COLOCATED_WITH_ZERO_BBO_INTERVALS; clock cause UNRESOLVED)
+- HOST_SUSPEND_SUSPECTED remains hypothesis only
+- Diagnostic / periodic probes record REALTIME + MONOTONIC + BOOTTIME + boot_id
+  + time-synchronisation status when available
 
 Does not interrupt capture. Stage 1 capture code remains frozen.
 Writes a fixed-prefix snapshot (byte offsets) for offline analysis while leaving
@@ -13,6 +16,7 @@ active journals untouched.
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import re
@@ -35,13 +39,56 @@ def _ist(ms: int) -> str:
     )
 
 
+def _time_sync_status() -> Dict[str, Any]:
+    """Best-effort read-only time-synchronisation status (never raises)."""
+    status: Dict[str, Any] = {
+        "timedatectl_available": False,
+        "ntp_synchronized": None,
+        "timezone": None,
+        "raw": None,
+    }
+    try:
+        raw = subprocess.check_output(
+            ["timedatectl", "show", "-p", "NTPSynchronized", "-p", "Timezone", "--value"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+            timeout=2,
+        ).strip()
+        status["timedatectl_available"] = True
+        status["raw"] = raw
+        lines = [ln.strip() for ln in raw.splitlines() if ln.strip()]
+        if len(lines) >= 1:
+            # timedatectl show --value prints one value per -p in order
+            status["ntp_synchronized"] = lines[0].lower() in ("yes", "true", "1")
+        if len(lines) >= 2:
+            status["timezone"] = lines[1]
+    except (subprocess.CalledProcessError, FileNotFoundError, subprocess.TimeoutExpired, OSError):
+        pass
+    try:
+        virt = subprocess.check_output(
+            ["systemd-detect-virt"], text=True, stderr=subprocess.DEVNULL, timeout=2
+        ).strip()
+        status["virt"] = virt or None
+    except (subprocess.CalledProcessError, FileNotFoundError, subprocess.TimeoutExpired, OSError):
+        status["virt"] = None
+    try:
+        status["clocksource"] = Path(
+            "/sys/devices/system/clocksource/clocksource0/current_clocksource"
+        ).read_text().strip()
+    except OSError:
+        status["clocksource"] = None
+    return status
+
+
 def host_clock_probe() -> Dict[str, Any]:
-    """Capture CLOCK_BOOTTIME vs CLOCK_MONOTONIC at diagnostic snapshot time.
+    """Capture REALTIME / MONOTONIC / BOOTTIME + boot_id + sync status.
 
     BOOTTIME−MONOTONIC is accumulated suspend time since boot on Linux, not a
     flag for whether the machine is suspended at the instant of the probe.
     A near-zero difference on the same boot constrains (does not support)
     multi-hour Linux host-suspend as the explanation for historical UTC≫mono.
+    Classification: STEPWISE_CLOCK_DIVERGENCE cause UNRESOLVED; host suspend
+    remains HOST_SUSPEND_SUSPECTED hypothesis only.
     """
     mono_ns = time.monotonic_ns()
     boot_id = None
@@ -54,23 +101,41 @@ def host_clock_probe() -> Dict[str, Any]:
         uptime_s = float(Path("/proc/uptime").read_text().split()[0])
     except (OSError, ValueError, IndexError):
         uptime_s = None
+    now = datetime.now(tz=IST)
     out: Dict[str, Any] = {
+        "probe_kind": "host_clock_probe",
+        "as_of_ist": now.isoformat(),
         "analyzer_monotonic_ns": mono_ns,
         "boot_id": boot_id,
         "uptime_s": uptime_s,
         "clock_boottime_supported": hasattr(time, "CLOCK_BOOTTIME"),
+        "clock_realtime_ns": None,
         "clock_boottime_ns": None,
         "clock_monotonic_ns": None,
         "boottime_minus_monotonic_ms": None,
+        "time_sync": _time_sync_status(),
+        "classification": {
+            "clock_behaviour": "STEPWISE_CLOCK_DIVERGENCE",
+            "temporal_relationship": "COLOCATED_WITH_ZERO_BBO_INTERVALS",
+            "clock_cause": "UNRESOLVED",
+            "host_suspension": "HOST_SUSPEND_SUSPECTED_hypothesis_only",
+            "market_inactivity": "NOT_ESTABLISHED",
+            "observability": "UNRESOLVED",
+        },
         "note": (
             "Linux CLOCK_BOOTTIME includes accumulated suspend; CLOCK_MONOTONIC does not. "
             "Their difference is accumulated suspended time since boot — not whether the "
             "host is suspended at probe instant. A near-zero difference on the same boot is "
             "difficult to reconcile with multi-hour historical Linux suspend. "
             "UTC≫mono may instead reflect wall-clock/REALTIME step or other clock-domain "
-            "effects; do not infer host suspend from UTC−mono alone."
+            "effects; do not infer host suspend from UTC−mono alone. "
+            "Prefer STEPWISE_CLOCK_DIVERGENCE with cause UNRESOLVED."
         ),
     }
+    try:
+        out["clock_realtime_ns"] = time.clock_gettime_ns(time.CLOCK_REALTIME)
+    except (OSError, AttributeError) as exc:
+        out["realtime_probe_error"] = str(exc)
     if hasattr(time, "CLOCK_BOOTTIME"):
         try:
             bt = time.clock_gettime_ns(time.CLOCK_BOOTTIME)
@@ -81,6 +146,20 @@ def host_clock_probe() -> Dict[str, Any]:
         except (OSError, AttributeError) as exc:
             out["probe_error"] = str(exc)
     return out
+
+
+def append_clock_probe(out_dir: Path) -> Path:
+    """Append one read-only probe to out_dir/clock_probes/probes.jsonl."""
+    out_dir = Path(out_dir)
+    probe_dir = out_dir / "clock_probes"
+    probe_dir.mkdir(parents=True, exist_ok=True)
+    probe = host_clock_probe()
+    path = probe_dir / "probes.jsonl"
+    with path.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(probe, sort_keys=True) + "\n")
+    # also drop a latest singleton for quick inspection
+    (probe_dir / "latest.json").write_text(json.dumps(probe, indent=2) + "\n", encoding="utf-8")
+    return path
 
 
 def find_capture_processes() -> List[Dict[str, Any]]:
@@ -339,7 +418,7 @@ def take_atomic_snapshot(
             "host_clock_probe": host_clocks,
             "interpretation": {
                 "label": (
-                    "CLOCK_DIVERGENCE"
+                    "STEPWISE_CLOCK_DIVERGENCE"
                     if (
                         wall_utc_ms
                         and wall_mono_ms
@@ -348,8 +427,12 @@ def take_atomic_snapshot(
                     )
                     else "CLOCKS_ALIGNED"
                 ),
+                "temporal_relationship": "COLOCATED_WITH_ZERO_BBO_INTERVALS",
+                "clock_cause": "UNRESOLVED",
                 "host_suspend_hypothesis": "HOST_SUSPEND_SUSPECTED",
                 "host_suspend_established": False,
+                "market_inactivity": "NOT_ESTABLISHED",
+                "observability": "UNRESOLVED",
                 "boottime_constraint": (
                     "near_zero_boottime_minus_monotonic_constrains_linux_suspend_on_same_boot"
                     if (
@@ -371,10 +454,10 @@ def take_atomic_snapshot(
                 "auto_classified_as_outage": False,
                 "auto_classified_as_dq": False,
                 "note": (
-                    "Retain CLOCK_DIVERGENCE when UTC and mono disagree. "
-                    "HOST_SUSPEND_SUSPECTED is a hypothesis only — not established. "
-                    "Near-zero CLOCK_BOOTTIME−CLOCK_MONOTONIC on the same boot is "
-                    "inconsistent with multi-hour Linux suspend accumulation. "
+                    "Prefer STEPWISE_CLOCK_DIVERGENCE when UTC/mono discontinuities are discrete "
+                    "and temporally co-located with zero-BBO intervals. Association ≠ causation. "
+                    "Clock cause remains UNRESOLVED. HOST_SUSPEND_SUSPECTED is hypothesis only. "
+                    "No market-inactivity conclusion. "
                     "Do not equate monotonic elapsed with connected time."
                 ),
             },
@@ -396,14 +479,57 @@ def take_atomic_snapshot(
 
 
 def run_cli(argv: Optional[List[str]] = None) -> int:
-    import argparse
-
-    p = argparse.ArgumentParser(description="PIP-001 corrected live T2 snapshot (non-interruptive)")
+    p = argparse.ArgumentParser(
+        description="PIP-001 corrected live T2 snapshot / read-only clock probe (non-interruptive)"
+    )
+    p.add_argument(
+        "--mode",
+        choices=("snapshot", "clock-probe", "clock-probe-loop"),
+        default="snapshot",
+        help="snapshot=atomic journal prefix; clock-probe=one probe; clock-probe-loop=periodic",
+    )
     p.add_argument("--out-dir", type=Path, required=True)
-    p.add_argument("--session-id", required=True)
+    p.add_argument("--session-id", default=None, help="Required for snapshot mode")
     p.add_argument("--symbol", default="btcusdt")
     p.add_argument("--snapshot-root", type=Path, default=None)
+    p.add_argument(
+        "--probe-dir",
+        type=Path,
+        default=None,
+        help="Directory for clock_probes/ (default: --out-dir)",
+    )
+    p.add_argument(
+        "--interval-sec",
+        type=float,
+        default=900.0,
+        help="Probe interval for clock-probe-loop (default 900s)",
+    )
     args = p.parse_args(argv)
+
+    if args.mode in ("clock-probe", "clock-probe-loop"):
+        probe_root = Path(args.probe_dir or args.out_dir)
+        if args.mode == "clock-probe":
+            path = append_clock_probe(probe_root)
+            print(json.dumps({"wrote": str(path), "probe": host_clock_probe()}, indent=2))
+            return 0
+        # loop — never touches capture journals
+        interval = max(30.0, float(args.interval_sec))
+        while True:
+            path = append_clock_probe(probe_root)
+            print(
+                json.dumps(
+                    {
+                        "wrote": str(path),
+                        "as_of_ist": datetime.now(tz=IST).isoformat(),
+                        "boot_id": host_clock_probe().get("boot_id"),
+                    }
+                ),
+                flush=True,
+            )
+            time.sleep(interval)
+
+    if not args.session_id:
+        p.error("--session-id is required for snapshot mode")
     snap = take_atomic_snapshot(
         out_dir=args.out_dir,
         session_id=args.session_id,
