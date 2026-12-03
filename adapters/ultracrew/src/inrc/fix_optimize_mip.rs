@@ -29,6 +29,8 @@ pub struct FixOptResult {
 }
 
 /// Runs Fix-and-Optimize Sub-MILP polishing over a certified `0 HC` `HorizonState`.
+/// Alternates 28-day targeted mixed-cohort waves (`K <= 30`, full fleet when `N <= 30`)
+/// with 7-day full-fleet seam windows (`all N nurses x [w0 .. w0 + 7]`).
 pub fn polish_horizon_fix_optimize(
     prob: &HorizonProblem,
     state: &mut HorizonState,
@@ -41,63 +43,53 @@ pub fn polish_horizon_fix_optimize(
     let mut subproblems_solved = 0usize;
     let mut subproblems_improved = 0usize;
 
-    let cohort_size = 6usize.min(prob.num_nurses);
+    let k_sub = 8usize.min(prob.num_nurses);
+    let k_win7 = 12usize.min(prob.num_nurses);
+    let wave28_cap_ms: u64 = 1_500u64.min((time_budget_ms * 60) / 100).max(250);
+    let wave7_cap_ms: u64 = 800u64.min((time_budget_ms * 40) / 100).max(250);
+
+    let w7_candidates = [0usize, 7, 14, 21, 4, 11, 18];
     let mut round = 0usize;
 
-    while (start.elapsed().as_millis() as u64) + 120 < time_budget_ms {
-        // 1. 7-day sliding window over 12 mixed-contract/penalized nurses
-        let win7 = 7usize.min(prob.total_days);
-        let max_s7 = prob.total_days.saturating_sub(win7);
-        let w7_candidates = [21usize, 14, 7, 0, 18, 11, 4];
-        let w7_start = if max_s7 == 0 {
-            0
-        } else {
-            w7_candidates[round % w7_candidates.len()].min(max_s7)
-        };
-        let win_nurses = select_window_nurses(prob, state, 12.min(prob.num_nurses), &mut rng);
+    while (start.elapsed().as_millis() as u64) + 150 < time_budget_ms {
+        // 1. 28-day targeted mixed-cohort wave (`K = 8` nurses across all 28 days)
         let rem1 = time_budget_ms.saturating_sub(start.elapsed().as_millis() as u64);
+        if rem1 < 150 {
+            break;
+        }
+        let subset = select_mixed_cohort(prob, state, k_sub, round, &mut rng);
         subproblems_solved += 1;
-        if solve_nurse_subset_mip(
-            prob,
-            state,
-            &win_nurses,
-            w7_start,
-            w7_start + win7,
-            rem1.min(250),
-        ) {
+        let cap1 = rem1.min(wave28_cap_ms);
+        if solve_nurse_subset_mip(prob, state, &subset, 0, prob.total_days, cap1) {
             subproblems_improved += 1;
+            polish_horizon_deterministic(state, prob);
+            let _ = state.recompute_totals(prob);
         }
 
-        // 2. 14-day mixed-contract cohort (S1_over vs FullTime slack)
-        if (start.elapsed().as_millis() as u64) + 160 < time_budget_ms {
-            let win14 = 14usize.min(prob.total_days);
-            let max_s14 = prob.total_days.saturating_sub(win14);
-            let w14_candidates = [14usize, 7, 0];
-            let w14_start = if max_s14 == 0 {
-                0
-            } else {
-                w14_candidates[round % w14_candidates.len()].min(max_s14)
-            };
-            let subset = select_mixed_cohort(prob, state, cohort_size, round, &mut rng);
-            let rem2 = time_budget_ms.saturating_sub(start.elapsed().as_millis() as u64);
+        // 2. 7-day seam window (`K = 12` targeted nurses x `[w7_start .. w7_start + 7]`)
+        let rem2 = time_budget_ms.saturating_sub(start.elapsed().as_millis() as u64);
+        if rem2 >= 200 && prob.total_days > 7 {
+            let win7 = 7usize.min(prob.total_days);
+            let max_s7 = prob.total_days.saturating_sub(win7);
+            let w7_start = w7_candidates[round % w7_candidates.len()].min(max_s7);
+            let subset7 = select_mixed_cohort(prob, state, k_win7, round + 1, &mut rng);
             subproblems_solved += 1;
+            let cap2 = rem2.min(wave7_cap_ms);
             if solve_nurse_subset_mip(
                 prob,
                 state,
-                &subset,
-                w14_start,
-                w14_start + win14,
-                rem2.min(350),
+                &subset7,
+                w7_start,
+                w7_start + win7,
+                cap2,
             ) {
                 subproblems_improved += 1;
+                polish_horizon_deterministic(state, prob);
+                let _ = state.recompute_totals(prob);
             }
         }
-        round += 1;
-    }
 
-    if state.total_cost() < initial_cost {
-        polish_horizon_deterministic(state, prob);
-        let _ = state.recompute_totals(prob);
+        round += 1;
     }
 
     FixOptResult {
@@ -125,37 +117,91 @@ fn select_mixed_cohort(
     round: usize,
     rng: &mut StdRng,
 ) -> Vec<usize> {
-    let mut over_nurses: Vec<(usize, u32)> = Vec::new();
-    let mut slack_nurses: Vec<(usize, u32)> = Vec::new();
-    let mut other_nurses: Vec<usize> = Vec::new();
+    let mut group1_over: Vec<(usize, u32)> = Vec::new();
+    let mut group2_slack: Vec<(usize, u32)> = Vec::new();
+    let mut group3_bridge: Vec<(usize, u32)> = Vec::new();
+    let mut other_nurses: Vec<(usize, u32)> = Vec::new();
+
+    // Identify days with active S8(opt_cov) deficits and their skill masks
+    let mut deficit_day_skills = vec![0u32; prob.total_days];
+    for d in 0..prob.total_days {
+        let mut mask = 0u32;
+        for s in 0..prob.num_shifts {
+            for sk in 0..prob.num_skills {
+                let idx = prob.req_idx(d, s, sk);
+                if state.coverage[idx] < prob.opt_req[idx] {
+                    mask |= 1u32 << sk;
+                }
+            }
+        }
+        deficit_day_skills[d] = mask;
+    }
+
+    let max_cap = prob
+        .contracts
+        .iter()
+        .map(|c| c.max_assignments)
+        .max()
+        .unwrap_or(20);
 
     for n in 0..prob.num_nurses {
         let c = &prob.contracts[prob.nurse_contract[n]];
         let worked = nurse_worked_total(prob, state, n);
-        if worked > c.max_assignments {
-            let over = (worked - c.max_assignments) as u32 * 20 + state.nurse_penalties[n];
-            over_nurses.push((n, over + rng.gen_range(0..15)));
+        let skills = prob.nurse_skills_mask[n];
+        let mut wends = prob.nurse_history[n].init_working_weekends;
+        for w in 0..prob.num_weeks {
+            let sat = 7 * w + 5;
+            let sun = 7 * w + 6;
+            if state.get(n, sat).is_some() || (sun < prob.total_days && state.get(n, sun).is_some())
+            {
+                wends += 1;
+            }
+        }
+        let wend_slack = c.max_working_weekends.saturating_sub(wends) as u32;
+
+        if worked > c.max_assignments || (c.max_assignments < max_cap && state.nurse_penalties[n] > 0)
+        {
+            let over = worked.saturating_sub(c.max_assignments) as u32 * 20;
+            let score = over + state.nurse_penalties[n] + rng.gen_range(0..15);
+            group1_over.push((n, score));
         } else if worked < c.max_assignments {
             let slack = (c.max_assignments - worked) as u32;
-            slack_nurses.push((n, slack * 10 + rng.gen_range(0..8)));
+            let c0_bonus = if c.max_assignments == max_cap { 50 } else { 0 };
+            let score = c0_bonus + slack * 12 + wend_slack * 15 + rng.gen_range(0..10);
+            group2_slack.push((n, score));
         } else {
-            other_nurses.push(n);
+            other_nurses.push((n, state.nurse_penalties[n] + rng.gen_range(0..10)));
+        }
+
+        if skills.count_ones() >= 2 {
+            let mut def_hits = 0u32;
+            for d in 0..prob.total_days {
+                if (deficit_day_skills[d] & skills) != 0 {
+                    def_hits += 1;
+                }
+            }
+            if def_hits > 0 {
+                group3_bridge.push((n, def_hits * 4 + skills.count_ones() * 10 + rng.gen_range(0..12)));
+            }
         }
     }
 
-    over_nurses.sort_by(|a, b| b.1.cmp(&a.1));
-    slack_nurses.sort_by(|a, b| b.1.cmp(&a.1));
+    group1_over.sort_by(|a, b| b.1.cmp(&a.1));
+    group2_slack.sort_by(|a, b| b.1.cmp(&a.1));
+    group3_bridge.sort_by(|a, b| b.1.cmp(&a.1));
+    other_nurses.sort_by(|a, b| b.1.cmp(&a.1));
 
     let mut chosen = Vec::with_capacity(k);
     let mut used = vec![false; prob.num_nurses];
 
-    let over_take = (k / 2).min(over_nurses.len());
-    let offset_o = if over_nurses.len() > over_take && round > 0 {
-        rng.gen_range(0..(over_nurses.len() - over_take + 1).min(6))
+    // Group 1: 10-12 highest S1_over + S6 + S2 nurses
+    let g1_target = ((k * 4) / 10).clamp(1, 12).min(group1_over.len());
+    let g1_off = if group1_over.len() > g1_target && round > 0 {
+        rng.gen_range(0..(group1_over.len() - g1_target + 1).min(5))
     } else {
         0
     };
-    for &(n, _) in over_nurses.iter().skip(offset_o).take(over_take) {
+    for &(n, _) in group1_over.iter().skip(g1_off).take(g1_target) {
         if !used[n] {
             used[n] = true;
             chosen.push(n);
@@ -170,8 +216,10 @@ fn select_mixed_cohort(
         combined_mask = u32::MAX;
     }
 
-    for &(n, _) in &slack_nurses {
-        if chosen.len() >= k {
+    // Group 2: 10-12 C0 / slack nurses sharing overlapping skills with Group 1
+    let g2_target = (chosen.len() + ((k * 4) / 10).clamp(1, 12)).min(k);
+    for &(n, _) in &group2_slack {
+        if chosen.len() >= g2_target {
             break;
         }
         if !used[n] && (prob.nurse_skills_mask[n] & combined_mask) != 0 {
@@ -179,8 +227,8 @@ fn select_mixed_cohort(
             chosen.push(n);
         }
     }
-    for &(n, _) in &slack_nurses {
-        if chosen.len() >= k {
+    for &(n, _) in &group2_slack {
+        if chosen.len() >= g2_target {
             break;
         }
         if !used[n] {
@@ -188,8 +236,11 @@ fn select_mixed_cohort(
             chosen.push(n);
         }
     }
-    for &(n, _) in &over_nurses {
-        if chosen.len() >= k {
+
+    // Group 3: 4-6 multi-skilled bridge nurses covering S8 deficit days
+    let g3_target = (chosen.len() + 6).min(k);
+    for &(n, _) in &group3_bridge {
+        if chosen.len() >= g3_target {
             break;
         }
         if !used[n] {
@@ -197,7 +248,9 @@ fn select_mixed_cohort(
             chosen.push(n);
         }
     }
-    for &n in &other_nurses {
+
+    // Fill remaining capacity up to k
+    for &(n, _) in group1_over.iter().chain(group2_slack.iter()).chain(other_nurses.iter()) {
         if chosen.len() >= k {
             break;
         }
@@ -210,28 +263,9 @@ fn select_mixed_cohort(
     chosen
 }
 
-fn select_window_nurses(
-    prob: &HorizonProblem,
-    state: &HorizonState,
-    k: usize,
-    rng: &mut StdRng,
-) -> Vec<usize> {
-    let mut scored: Vec<(usize, u32)> = (0..prob.num_nurses)
-        .map(|n| {
-            let c = &prob.contracts[prob.nurse_contract[n]];
-            let worked = nurse_worked_total(prob, state, n);
-            let slack = c.max_assignments.saturating_sub(worked) as u32;
-            let score = state.nurse_penalties[n] + slack * 5 + rng.gen_range(0..25);
-            (n, score)
-        })
-        .collect();
-    scored.sort_by(|a, b| b.1.cmp(&a.1));
-    scored.into_iter().take(k).map(|(n, _)| n).collect()
-}
-
 /// Solves an exact compact INRC-II MILP over `subset` nurses and days `[d_start .. d_end)`.
 /// Days outside `[d_start .. d_end)` and nurses outside `subset` remain fixed.
-fn solve_nurse_subset_mip(
+pub fn solve_nurse_subset_mip(
     prob: &HorizonProblem,
     state: &mut HorizonState,
     subset: &[usize],
@@ -790,7 +824,7 @@ fn solve_nurse_subset_mip(
     model.make_quiet();
     model.set_option("threads", 1);
     model.set_option("time_limit", (time_limit_ms as f64) / 1000.0);
-    model.set_option("mip_rel_gap", 0.005);
+    model.set_option("mip_rel_gap", 0.0);
     model.set_sense(Sense::Minimise);
     let _ = model.try_set_solution(Some(&warm_vals), None, None, None);
     let solved = model.solve();

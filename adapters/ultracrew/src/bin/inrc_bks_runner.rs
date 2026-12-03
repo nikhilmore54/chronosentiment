@@ -25,7 +25,10 @@ use ultracrew::inrc::decision_plugin::{
     InrcDecisionPlugin, InrcOptimizationConfig,
 };
 use ultracrew::inrc::history::extract_next_history;
-use ultracrew::inrc::cg_master::{harvest_leave_one_out_columns, solve_elite_union_mip_with_extra};
+use ultracrew::inrc::cg_master::{
+    harvest_leave_one_out_columns, polish_step2_from_base_roster, solve_elite_union_mip_with_extra,
+    SizeScaledBudget,
+};
 use ultracrew::inrc::horizon28::{
     construct_fulltime_first_horizon, polish_horizon_alns_with_snapshots, HorizonProblem,
     HorizonState,
@@ -84,9 +87,45 @@ struct Cli {
     #[arg(long)]
     official_budget: bool,
 
+    /// Optional total wall-clock budget override in milliseconds (defaults to SizeScaledBudget)
+    #[arg(long)]
+    budget_ms: Option<u64>,
+
+    /// Step 1: Export certified 0-HC base rosters (`<dir>/<instance>.json`)
+    #[arg(long)]
+    step1_export: Option<PathBuf>,
+
+    /// Step 1: Only overwrite an existing 0-HC base roster if the new official cost is strictly lower
+    #[arg(long)]
+    step1_keep_best: bool,
+
+    /// Step 2: Load Step-1 base rosters from `<dir>/<instance>.json` and run post-optimization
+    #[arg(long)]
+    step2_input: Option<PathBuf>,
+
+    /// Step 2: Export improved 0-HC rosters (`<dir>/<instance>.json`), keeping best if file exists
+    #[arg(long)]
+    step2_export: Option<PathBuf>,
+
+    /// Number of concurrent instance workers when `--parallel` is set (default: 2 under `--official-budget`, 4 otherwise)
+    #[arg(long)]
+    threads: Option<usize>,
+
     /// Verbose output showing violation details
     #[arg(short, long)]
     verbose: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Step1RosterArtifact {
+    pub instance_code: String,
+    pub scenario: String,
+    pub num_nurses: usize,
+    pub total_days: usize,
+    pub official_cost: i32,
+    pub hc_violations: usize,
+    pub breakdown: std::collections::HashMap<String, i32>,
+    pub assignments: Vec<Vec<Option<(u8, u8)>>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -172,6 +211,11 @@ fn run_single_instance(
     gen: usize,
     seed: u64,
     official_budget: bool,
+    budget_ms: Option<u64>,
+    step1_export: Option<&Path>,
+    step1_keep_best: bool,
+    step2_input: Option<&Path>,
+    step2_export: Option<&Path>,
     verbose: bool,
 ) -> Result<InstanceBenchmarkTelemetry, String> {
     let scenario_dir = data_dir.join(entry.scenario);
@@ -192,14 +236,13 @@ fn run_single_instance(
         seed: Some(seed),
     };
 
-    // Wall-clock budget: default fast (8s @ N=30 .. 32s @ N=120) or official INRC-II (40s .. 310s)
-    let weeks_scale = ((entry.num_weeks as u64).max(4)) / 4;
-    let total_horizon_ms = if official_budget {
-        let base_sec = 10 + (30 * scenario.nurses.len().saturating_sub(20)) / 10;
-        (base_sec as u64) * 1_000 * weeks_scale
-    } else {
-        (((8_000u64 * scenario.nurses.len() as u64) / 30).max(8_000)) * weeks_scale
-    };
+    // Problem-size-driven wall-clock budget: B_total(N, W) = (W/4) * [10 + 3 * max(0, N - 20)] s (unless --budget-ms)
+    let scaled_budget = SizeScaledBudget::from_problem(
+        scenario.nurses.len(),
+        entry.num_weeks * 7,
+        budget_ms,
+    );
+    let total_horizon_ms = scaled_budget.total_budget_ms;
     let stage1_wk_sa_ms = ((total_horizon_ms * 15 / 100) / entry.num_weeks.max(1) as u64).max(150);
     let stage2_ms = (total_horizon_ms * 85 / 100).max(2_000);
 
@@ -217,49 +260,114 @@ fn run_single_instance(
     let mut stage1_genomes = Vec::with_capacity(entry.num_weeks);
     let mut stage1_solve_ms = Vec::with_capacity(entry.num_weeks);
 
-    // Stage 1: Fast sequential week-by-week solver to construct a certified 0-HC warm-start seed.
-    for (week_num, &wd_idx) in entry.week_indices.iter().enumerate() {
-        let wd_path = scenario_dir.join(format!("WD-{}-{}.json", entry.scenario, wd_idx));
-        let week_data = parse_week_data(wd_path)
-            .map_err(|e| format!("Failed to parse WD-{} for {}: {:?}", wd_idx, entry.instance_code, e))?;
-
-        let context = Arc::new(InrcContext::new(
-            scenario.clone(),
-            week_data.clone(),
-            current_history.clone(),
-            ecology.clone(),
-        ));
-
-        let mut plugin = InrcDecisionPlugin::from_context(context.clone(), week_num);
-
-        let t0 = Instant::now();
-        let proposals = vnd_engine
-            .solve_with_sa_budget(&mut plugin, &config, Some(stage1_wk_sa_ms))
-            .map_err(|e| format!("Solve error week {}: {}", week_num, e))?;
-        let solve_ms = t0.elapsed().as_secs_f64() * 1000.0;
-
-        if let Some(proposal) = proposals.first() {
-            let next_state = plugin
-                .simulate(&plugin.current_state(), proposal)
-                .map_err(|e| format!("Simulate error week {}: {}", week_num, e))?;
-
-            let genome = InrcGenome {
-                bits: next_state.genome_bits.clone(),
-            };
-            current_history = extract_next_history(&context, &genome);
+    if step2_input.is_some() {
+        for &wd_idx in entry.week_indices {
+            let wd_path = scenario_dir.join(format!("WD-{}-{}.json", entry.scenario, wd_idx));
+            let week_data = parse_week_data(wd_path)
+                .map_err(|e| format!("Failed to parse WD-{} for {}: {:?}", wd_idx, entry.instance_code, e))?;
             week_datas.push(week_data);
-            stage1_genomes.push(genome);
-            stage1_solve_ms.push(solve_ms);
-        } else {
-            return Err(format!("Engine returned no proposal for week {}", week_num));
+            stage1_solve_ms.push(0.0);
+        }
+    } else {
+        // Stage 1: Fast sequential week-by-week solver to construct a certified 0-HC warm-start seed.
+        for (week_num, &wd_idx) in entry.week_indices.iter().enumerate() {
+            let wd_path = scenario_dir.join(format!("WD-{}-{}.json", entry.scenario, wd_idx));
+            let week_data = parse_week_data(wd_path)
+                .map_err(|e| format!("Failed to parse WD-{} for {}: {:?}", wd_idx, entry.instance_code, e))?;
+
+            let context = Arc::new(InrcContext::new(
+                scenario.clone(),
+                week_data.clone(),
+                current_history.clone(),
+                ecology.clone(),
+            ));
+
+            let mut plugin = InrcDecisionPlugin::from_context(context.clone(), week_num);
+
+            let t0 = Instant::now();
+            let proposals = vnd_engine
+                .solve_with_sa_budget(&mut plugin, &config, Some(stage1_wk_sa_ms))
+                .map_err(|e| format!("Solve error week {}: {}", week_num, e))?;
+            let solve_ms = t0.elapsed().as_secs_f64() * 1000.0;
+
+            if let Some(proposal) = proposals.first() {
+                let next_state = plugin
+                    .simulate(&plugin.current_state(), proposal)
+                    .map_err(|e| format!("Simulate error week {}: {}", week_num, e))?;
+
+                let genome = InrcGenome {
+                    bits: next_state.genome_bits.clone(),
+                };
+                current_history = extract_next_history(&context, &genome);
+                week_datas.push(week_data);
+                stage1_genomes.push(genome);
+                stage1_solve_ms.push(solve_ms);
+            } else {
+                return Err(format!("Engine returned no proposal for week {}", week_num));
+            }
         }
     }
 
-    // Stage 2: Whole-horizon (N x 7*W) joint ALNS + compressed RCSP polishing.
+    // Stage 2: Whole-horizon (N x 7*W) optimization (Step 1: 90% ALNS + 10% UnionMIP, or Step 2: 35/35/30 post-opt).
     let weights = ObjectiveWeights::default();
     let prob = HorizonProblem::from_inrc(&scenario, &init_history, &week_datas, &weights);
     let t_s2 = Instant::now();
-    let final_genomes = if let Ok(mut state28) =
+    let mut exported_assignments: Option<Vec<Vec<Option<(u8, u8)>>>> = None;
+    let final_genomes = if let Some(s2_dir) = step2_input {
+        let artifact_path = s2_dir.join(format!("{}.json", entry.instance_code));
+        let json_str = fs::read_to_string(&artifact_path)
+            .map_err(|e| format!("Failed to read Step-1 roster {:?}: {}", artifact_path, e))?;
+        let artifact: Step1RosterArtifact = serde_json::from_str(&json_str)
+            .map_err(|e| format!("Failed to parse Step-1 roster {:?}: {}", artifact_path, e))?;
+        let base_state = HorizonState::from_assignments(&prob, &artifact.assignments)
+            .map_err(|e| format!("Invalid Step-1 assignments for {}: {}", entry.instance_code, e))?;
+        let base_cost = base_state.total_cost();
+        let mut state28 = base_state.clone();
+
+        let cg_res = polish_step2_from_base_roster(
+            &prob,
+            &base_state,
+            &mut state28,
+            scaled_budget.cg_budget_ms,
+            scaled_budget.dive_budget_ms + scaled_budget.mip_budget_ms,
+            scaled_budget.seam_budget_ms,
+            seed,
+        );
+        if let Err(e) = state28.recompute_totals(&prob) {
+            eprintln!("  [STEP-2-AUDIT-ERR] [{}] {}", entry.instance_code, e);
+        }
+        let s2_cost = state28.total_cost();
+        let s2_ms = t_s2.elapsed().as_secs_f64() * 1000.0;
+        let weekly = state28.to_weekly_genomes(&prob);
+        println!(
+            "  [STEP-2-POSTOPT] [{}] {}d Horizon: Base(off={})={} -> Step2={} (lp={:.1},iters={},cols={},mip={}, {:+} pts in {:.0}ms)",
+            entry.instance_code,
+            prob.total_days,
+            artifact.official_cost,
+            base_cost,
+            s2_cost,
+            cg_res.lp_bound,
+            cg_res.cg_iters,
+            cg_res.total_columns,
+            cg_res.mip_status,
+            s2_cost as i64 - base_cost as i64,
+            s2_ms,
+        );
+        if step2_export.is_some() {
+            exported_assignments = Some(
+                (0..prob.num_nurses)
+                    .map(|n| {
+                        state28
+                            .nurse_row(n)
+                            .iter()
+                            .map(|c| c.map(|a| (a.shift, a.skill)))
+                            .collect()
+                    })
+                    .collect(),
+            );
+        }
+        weekly
+    } else if let Ok(mut state28) =
         HorizonState::from_stage1_genomes(&scenario, &stage1_genomes, &prob)
     {
         let weekly_s1_cost = state28.total_cost();
@@ -278,11 +386,10 @@ fn run_single_instance(
             ((stage2_ms * 10) / 100).clamp(600, 1_200)
         };
         let alns_budget_ms = stage2_ms.saturating_sub(mip_budget_ms).max(1_500);
-
-        let elites = polish_horizon_alns_with_snapshots(&prob, &mut state28, alns_budget_ms, seed);
+        let elites =
+            polish_horizon_alns_with_snapshots(&prob, &mut state28, alns_budget_ms, seed);
         let best_island_cost = state28.total_cost();
         let loo_cols = harvest_leave_one_out_columns(&prob, &state28);
-
         let mut union_info = format!("seed={}(wk={})", seed_tag, weekly_s1_cost);
         if let Some((merged, cols, status)) =
             solve_elite_union_mip_with_extra(&prob, &elites, &loo_cols, mip_budget_ms)
@@ -290,12 +397,25 @@ fn run_single_instance(
             state28 = merged;
             union_info.push_str(&format!(",cols={},mip={}", cols, status));
         }
+
         let s2_reported = state28.total_cost();
         if let Err(e) = state28.recompute_totals(&prob) {
             eprintln!("  [STAGE-2-AUDIT-ERR] [{}] {}", entry.instance_code, e);
         }
         let s2_cost = state28.total_cost();
         let s2_ms = t_s2.elapsed().as_secs_f64() * 1000.0;
+        if step1_export.is_some() {
+            let mut rows = Vec::with_capacity(prob.num_nurses);
+            for n in 0..prob.num_nurses {
+                let row: Vec<Option<(u8, u8)>> = state28
+                    .nurse_row(n)
+                    .iter()
+                    .map(|c| c.map(|a| (a.shift, a.skill)))
+                    .collect();
+                rows.push(row);
+            }
+            exported_assignments = Some(rows);
+        }
         let weekly = state28.to_weekly_genomes(&prob);
         let roundtrip_cost = HorizonState::from_stage1_genomes(&scenario, &weekly, &prob)
             .map(|s| s.total_cost())
@@ -394,6 +514,9 @@ fn run_single_instance(
 
     let mut validator_penalty: Option<i32> = None;
     let mut validator_feasible: Option<bool> = None;
+    let mut validator_breakdown: std::collections::HashMap<String, i32> =
+        std::collections::HashMap::new();
+    let mut validator_hc: usize = 0;
 
     if let Some(java_bin) = find_java_binary() {
         let validator_jar = data_dir.join("validator.jar");
@@ -453,6 +576,8 @@ fn run_single_instance(
                 let is_feas = hc_violations == 0 && !stdout.contains("INFEASIBLE");
                 validator_feasible = Some(is_feas);
                 validator_penalty = total_cost;
+                validator_hc = hc_violations;
+                validator_breakdown = cost_map.clone();
 
                 if let Some(cost) = total_cost {
                     println!(
@@ -478,6 +603,47 @@ fn run_single_instance(
 
     let final_penalty = validator_penalty.unwrap_or(total_penalty);
     let final_feasible = validator_feasible.unwrap_or(all_feasible);
+
+    if let Some(assignments) = exported_assignments {
+        if final_feasible && validator_hc == 0 {
+            let export_targets = [
+                step1_export.map(|d| (d, step1_keep_best)),
+                step2_export.map(|d| (d, true)),
+            ];
+            for (export_dir, keep_best) in export_targets.into_iter().flatten() {
+                fs::create_dir_all(export_dir).ok();
+                let out_file = export_dir.join(format!("{}.json", entry.instance_code));
+                let should_write = if keep_best {
+                    match fs::read_to_string(&out_file)
+                        .ok()
+                        .and_then(|s| serde_json::from_str::<Step1RosterArtifact>(&s).ok())
+                    {
+                        Some(existing) if existing.hc_violations == 0 => {
+                            final_penalty < existing.official_cost
+                        }
+                        _ => true,
+                    }
+                } else {
+                    true
+                };
+                if should_write {
+                    let artifact = Step1RosterArtifact {
+                        instance_code: entry.instance_code.to_string(),
+                        scenario: entry.scenario.to_string(),
+                        num_nurses: prob.num_nurses,
+                        total_days: prob.total_days,
+                        official_cost: final_penalty,
+                        hc_violations: validator_hc,
+                        breakdown: validator_breakdown.clone(),
+                        assignments: assignments.clone(),
+                    };
+                    if let Ok(json_bytes) = serde_json::to_string_pretty(&artifact) {
+                        let _ = fs::write(&out_file, json_bytes);
+                    }
+                }
+            }
+        }
+    }
 
     let total_time_ms = start_total.elapsed().as_secs_f64() * 1000.0;
     let gap_pct = if entry.best_known_ub > 0 {
@@ -559,9 +725,10 @@ fn main() {
         instances_to_run.len(), args.pop, args.gen, args.seed);
 
     let results: Vec<InstanceBenchmarkTelemetry> = if args.parallel {
-        let workers = std::thread::available_parallelism()
-            .map(|n| (n.get() / 2).clamp(2, 4))
-            .unwrap_or(4);
+        let workers = args
+            .threads
+            .unwrap_or(if args.official_budget { 2 } else { 4 })
+            .max(1);
         println!(
             "Running {} instances in parallel ({}-thread bounded Rayon pool)...",
             instances_to_run.len(),
@@ -576,7 +743,20 @@ fn main() {
                 .par_iter()
                 .filter_map(|entry| {
                     println!(">> Starting instance: {} (N={}, W={})", entry.instance_code, entry.num_nurses, entry.num_weeks);
-                    match run_single_instance(entry, &data_dir, args.pop, args.gen, args.seed, args.official_budget, args.verbose) {
+                    match run_single_instance(
+                        entry,
+                        &data_dir,
+                        args.pop,
+                        args.gen,
+                        args.seed,
+                        args.official_budget,
+                        args.budget_ms,
+                        args.step1_export.as_deref(),
+                        args.step1_keep_best,
+                        args.step2_input.as_deref(),
+                        args.step2_export.as_deref(),
+                        args.verbose,
+                    ) {
                         Ok(telemetry) => {
                             let status_str = if telemetry.is_feasible {
                                 "FEASIBLE (0 HC)"
@@ -609,7 +789,20 @@ fn main() {
                 idx + 1, instances_to_run.len(), entry.instance_code, entry.num_nurses, entry.num_weeks);
             std::io::stdout().flush().unwrap();
 
-            match run_single_instance(entry, &data_dir, args.pop, args.gen, args.seed, args.official_budget, args.verbose) {
+            match run_single_instance(
+                entry,
+                &data_dir,
+                args.pop,
+                args.gen,
+                args.seed,
+                args.official_budget,
+                args.budget_ms,
+                args.step1_export.as_deref(),
+                args.step1_keep_best,
+                args.step2_input.as_deref(),
+                args.step2_export.as_deref(),
+                args.verbose,
+            ) {
                 Ok(telemetry) => {
                     let status_str = if telemetry.is_feasible {
                         "FEASIBLE (0 HC)"

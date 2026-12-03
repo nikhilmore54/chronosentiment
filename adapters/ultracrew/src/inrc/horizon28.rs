@@ -514,6 +514,45 @@ impl HorizonState {
 
     /// Initializes `HorizonState` from certified Stage-1 weekly genomes using `BipartiteMatchingSolver`
     /// (matching `exporter::export_inrc_solution` so Stage 2 begins at exact `Validator.jar` parity).
+    pub fn from_assignments(
+        prob: &HorizonProblem,
+        assignments: &[Vec<Option<(u8, u8)>>],
+    ) -> Result<Self, String> {
+        if assignments.len() != prob.num_nurses {
+            return Err(format!(
+                "Expected {} nurse rows, got {}",
+                prob.num_nurses,
+                assignments.len()
+            ));
+        }
+        let mut schedules = vec![None; prob.num_nurses * prob.total_days];
+        for (n, row) in assignments.iter().enumerate() {
+            if row.len() != prob.total_days {
+                return Err(format!(
+                    "Nurse {} expected {} days, got {}",
+                    n,
+                    prob.total_days,
+                    row.len()
+                ));
+            }
+            for (d, cell) in row.iter().enumerate() {
+                if let Some((shift, skill)) = *cell {
+                    schedules[n * prob.total_days + d] = Some(SlotAssign { shift, skill });
+                }
+            }
+        }
+        let mut st = Self {
+            schedules,
+            total_days: prob.total_days,
+            coverage: vec![0u16; prob.total_days * prob.num_shifts * prob.num_skills],
+            nurse_penalties: vec![0u32; prob.num_nurses],
+            total_nurse_penalty: 0,
+            total_opt_cov_penalty: 0,
+        };
+        st.recompute_totals(prob)?;
+        Ok(st)
+    }
+
     pub fn from_stage1_genomes(
         scenario: &InrcScenario,
         week_genomes: &[InrcGenome],
@@ -707,10 +746,13 @@ impl HorizonState {
         let num_c = prob.contracts.len();
         let mut under_by_c = vec![0u32; num_c];
         let mut over_by_c = vec![0u32; num_c];
+        let mut slack_by_c = vec![0u32; num_c];
         let mut nurses_over_by_c = vec![0usize; num_c];
         let mut nurses_under_by_c = vec![0usize; num_c];
+        let mut nurses_slack_by_c = vec![0usize; num_c];
         let mut total_under_shifts = 0u32;
         let mut total_over_shifts = 0u32;
+        let mut total_unused_slack = 0u32;
         let mut over_nurse_on_surplus_slot = 0u32;
         let mut under_nurse_count = 0usize;
         let mut over_nurse_count = 0usize;
@@ -724,6 +766,12 @@ impl HorizonState {
                 if self.get(n, d).is_some() {
                     worked += 1;
                 }
+            }
+            if worked < c.max_assignments {
+                let sl = (c.max_assignments - worked) as u32;
+                total_unused_slack += sl;
+                slack_by_c[c_idx] += sl;
+                nurses_slack_by_c[c_idx] += 1;
             }
             if worked < c.min_assignments {
                 let diff = (c.min_assignments - worked) as u32;
@@ -766,19 +814,21 @@ impl HorizonState {
         for c_idx in 0..num_c {
             let c = &prob.contracts[c_idx];
             c_parts.push(format!(
-                "C{}(min={},max={}): under={}({}n)/over={}({}n)",
+                "C{}(min={},max={}): under={}({}n)/over={}({}n)/slack={}({}n)",
                 c_idx,
                 c.min_assignments,
                 c.max_assignments,
                 under_by_c[c_idx],
                 nurses_under_by_c[c_idx],
                 over_by_c[c_idx],
-                nurses_over_by_c[c_idx]
+                nurses_over_by_c[c_idx],
+                slack_by_c[c_idx],
+                nurses_slack_by_c[c_idx]
             ));
         }
 
         format!(
-            "S1_total={} (under={} shifts [{}n, {} pts], over={} shifts [{}n, {} pts]) | cov_vs_opt: surplus_shifts={}, deficit_shifts={} | over_nurse_working_surplus_slot={} | [{}]",
+            "S1_total={} (under={} shifts [{}n, {} pts], over={} shifts [{}n, {} pts], unused_slack={} shifts) | cov_vs_opt: surplus_shifts={}, deficit_shifts={} | over_nurse_working_surplus_slot={} | [{}]",
             (total_under_shifts + total_over_shifts) * w_assign,
             total_under_shifts,
             under_nurse_count,
@@ -786,6 +836,7 @@ impl HorizonState {
             total_over_shifts,
             over_nurse_count,
             total_over_shifts * w_assign,
+            total_unused_slack,
             total_surplus_slots,
             total_deficit_slots,
             over_nurse_on_surplus_slot,
@@ -2223,7 +2274,12 @@ fn solve_nurse_horizon_rcsp_with_bias_and_jitter(
                 best_rew
             };
             let bias = ds_bias.and_then(|b| b.get(ds_idx).copied()).unwrap_or(0);
-            scratch.slot_reward[ds_idx] = adj_rew.saturating_add(bias);
+            if bias >= 25_000 {
+                scratch.chosen_skill[ds_idx] = u8::MAX;
+                scratch.slot_reward[ds_idx] = DP_INF;
+            } else {
+                scratch.slot_reward[ds_idx] = adj_rew.saturating_add(bias);
+            }
         }
     }
 
@@ -2306,14 +2362,151 @@ pub fn solve_nurse_horizon_rcsp_for_duals(
     solve_nurse_horizon_rcsp_dp_inner(nurse_idx, prob, scratch, &layout, total_states, scale)
 }
 
+/// Arc constraint for 28-day RCSP subproblem pricing (supports tabu diversity and Ryan-Foster branching).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ArcMask {
+    Free,
+    Forbidden,
+    Required,
+}
+
+/// Shift-only whole-horizon RCSP DP pricer for decoupled skill-routing Dantzig-Wolfe CG.
+/// `ds_duals[d * ns + s]` gives the exact `(day, shift)` dual price (`-mu_{n,d,s}` for
+/// multi-skilled nurses, or `pi_{d,s,k_only}` for single-skill nurses). When `tabu_days`
+/// marks active days from Pass 1, adds `+18 * scale` penalty to break cohort symmetry.
+pub fn solve_nurse_horizon_rcsp_for_ds_duals(
+    nurse_idx: usize,
+    ds_duals: &[f64],
+    prob: &HorizonProblem,
+    scratch: &mut RcspScratchHorizon,
+    scale: i64,
+    tabu_days: Option<&[bool]>,
+) -> Option<Vec<Option<SlotAssign>>> {
+    let contract = &prob.contracts[prob.nurse_contract[nurse_idx]];
+    let skill_mask = prob.nurse_skills_mask[nurse_idx];
+    if skill_mask == 0 {
+        return None;
+    }
+
+    let layout = DpLayoutHorizon::new(contract, prob);
+    let total_states = (prob.total_days + 1) * layout.stride_day;
+    scratch.ensure_capacity(total_states, prob.total_days, prob.num_shifts);
+
+    let placeholder_k = prob.nurse_primary_skill[nurse_idx];
+    let tabu_pen = 18 * scale;
+
+    for d in 0..prob.total_days {
+        let is_tabu = tabu_days.and_then(|t| t.get(d).copied()).unwrap_or(false);
+        for s in 0..prob.num_shifts {
+            let ds_idx = d * prob.num_shifts + s;
+            scratch.chosen_skill[ds_idx] = placeholder_k;
+            let mut rew = -(ds_duals[ds_idx] * scale as f64).round() as i64;
+            if is_tabu {
+                rew = rew.saturating_add(tabu_pen);
+            }
+            scratch.slot_reward[ds_idx] = rew;
+        }
+    }
+
+    scratch.dp[..total_states].fill(DP_INF);
+    solve_nurse_horizon_rcsp_dp_inner(nurse_idx, prob, scratch, &layout, total_states, scale)
+}
+
+/// Context-aware Pareto-bucket 28-day RCSP pricer.
+/// Enforces `arc_masks[d][s]` (`Free`/`Forbidden`/`Required`), applies `ds_duals` + `residual_bias`
+/// on work transitions and `off_bonus[d]` on Day-Off transitions, and returns up to `max_pareto`
+/// non-dominated `(total_work, total_wend)` schedules in a single DP sweep.
+pub fn solve_nurse_rcsp_with_context(
+    nurse_idx: usize,
+    ds_duals: &[f64],
+    residual_bias: &[[f64; 4]],
+    off_bonus: &[f64],
+    arc_masks: &[[ArcMask; 4]],
+    prob: &HorizonProblem,
+    scratch: &mut RcspScratchHorizon,
+    scale: i64,
+    max_pareto: usize,
+) -> Vec<Vec<Option<SlotAssign>>> {
+    let contract = &prob.contracts[prob.nurse_contract[nurse_idx]];
+    let skill_mask = prob.nurse_skills_mask[nurse_idx];
+    if skill_mask == 0 || max_pareto == 0 {
+        return Vec::new();
+    }
+
+    let layout = DpLayoutHorizon::new(contract, prob);
+    let total_states = (prob.total_days + 1) * layout.stride_day;
+    scratch.ensure_capacity(total_states, prob.total_days, prob.num_shifts);
+
+    let placeholder_k = prob.nurse_primary_skill[nurse_idx];
+    let mut req_shift_per_day: Vec<Option<u8>> = vec![None; prob.total_days];
+    let mut off_reward: Vec<i64> = vec![0; prob.total_days];
+
+    for d in 0..prob.total_days {
+        off_reward[d] = (off_bonus[d] * scale as f64).round() as i64;
+        for s in 0..prob.num_shifts {
+            let ds_idx = d * prob.num_shifts + s;
+            let mask = arc_masks[d][s];
+            if mask == ArcMask::Forbidden {
+                scratch.chosen_skill[ds_idx] = u8::MAX;
+            } else {
+                scratch.chosen_skill[ds_idx] = placeholder_k;
+                if mask == ArcMask::Required {
+                    req_shift_per_day[d] = Some(s as u8);
+                }
+            }
+            let total_price = ds_duals[ds_idx] - residual_bias[d][s];
+            scratch.slot_reward[ds_idx] = -(total_price * scale as f64).round() as i64;
+        }
+    }
+
+    scratch.dp[..total_states].fill(DP_INF);
+    solve_nurse_horizon_rcsp_dp_inner_multi(
+        nurse_idx,
+        prob,
+        scratch,
+        &layout,
+        total_states,
+        scale,
+        Some(&req_shift_per_day),
+        Some(&off_reward),
+        max_pareto,
+    )
+}
+
 fn solve_nurse_horizon_rcsp_dp_inner(
+    nurse_idx: usize,
+    prob: &HorizonProblem,
+    scratch: &mut RcspScratchHorizon,
+    layout: &DpLayoutHorizon,
+    total_states: usize,
+    scale: i64,
+) -> Option<Vec<Option<SlotAssign>>> {
+    solve_nurse_horizon_rcsp_dp_inner_multi(
+        nurse_idx,
+        prob,
+        scratch,
+        layout,
+        total_states,
+        scale,
+        None,
+        None,
+        1,
+    )
+    .into_iter()
+    .next()
+}
+
+fn solve_nurse_horizon_rcsp_dp_inner_multi(
     nurse_idx: usize,
     prob: &HorizonProblem,
     scratch: &mut RcspScratchHorizon,
     layout: &DpLayoutHorizon,
     _total_states: usize,
     scale: i64,
-) -> Option<Vec<Option<SlotAssign>>> {
+    req_shift_per_day: Option<&[Option<u8>]>,
+    off_reward: Option<&[i64]>,
+    max_pareto: usize,
+) -> Vec<Vec<Option<SlotAssign>>> {
     let contract = &prob.contracts[prob.nurse_contract[nurse_idx]];
     let hist = prob.nurse_history[nurse_idx];
     let w = &prob.weights;
@@ -2362,8 +2555,9 @@ fn solve_nurse_horizon_rcsp_dp_inner(
                         let (ws, os, prev_shift, ss) = layout.decode_mode(mode);
 
                         // Action 0: Day Off
-                        {
-                            let mut step_cost = cur_cost;
+                        let req_s_today = req_shift_per_day.and_then(|r| r.get(d).copied().flatten());
+                        if req_s_today.is_none() {
+                            let mut step_cost = cur_cost + off_reward.map_or(0, |r| r[d]);
                             if ws > 0 {
                                 if ws < contract.min_work {
                                     step_cost += (contract.min_work - ws) as i64
@@ -2399,6 +2593,9 @@ fn solve_nurse_horizon_rcsp_dp_inner(
                         // Actions 1..=num_shifts: Work Shift `s`
                         if assign < layout.max_assign_cap {
                             for s in 0..prob.num_shifts {
+                                if req_s_today.map_or(false, |rs| rs as usize != s) {
+                                    continue;
+                                }
                                 let ds_idx = d * prob.num_shifts + s;
                                 if scratch.chosen_skill[ds_idx] == u8::MAX {
                                     continue;
@@ -2488,9 +2685,9 @@ fn solve_nurse_horizon_rcsp_dp_inner(
     }
 
     // 4. Evaluate terminal S1 (total assignments) and S7 (max working weekends)
+    // Collect best mode per distinct `(assign, wend)` endpoint for Pareto diversity.
     let final_base = prob.total_days * layout.stride_day;
-    let mut best_final_cost = DP_INF;
-    let mut best_final_idx = usize::MAX;
+    let mut pareto_endpoints: Vec<(i64, usize)> = Vec::new();
 
     for assign in 0..=layout.max_assign_cap {
         let tot_a = hist.init_assignments + assign as u16;
@@ -2516,39 +2713,56 @@ fn solve_nurse_horizon_rcsp_dp_inner(
                 0
             };
 
+            let mut best_aw_cost = DP_INF;
+            let mut best_aw_idx = usize::MAX;
             for mode in 0..layout.num_modes {
                 let s_idx = layout.encode(mode, 0, wend, assign);
                 let path_cost = scratch.dp[final_base + s_idx];
                 if path_cost < DP_INF / 2 {
                     let total = path_cost + s1_pen + s7_pen;
-                    if total < best_final_cost {
-                        best_final_cost = total;
-                        best_final_idx = s_idx;
+                    if total < best_aw_cost {
+                        best_aw_cost = total;
+                        best_aw_idx = s_idx;
                     }
                 }
+            }
+            if best_aw_idx != usize::MAX {
+                pareto_endpoints.push((best_aw_cost, best_aw_idx));
             }
         }
     }
 
-    if best_final_idx == usize::MAX {
-        return None;
+    if pareto_endpoints.is_empty() {
+        return Vec::new();
     }
 
-    let mut out = vec![None; prob.total_days];
-    let mut cur_idx = best_final_idx;
-    for d in (0..prob.total_days).rev() {
-        let packed = scratch.parent[(d + 1) * layout.stride_day + cur_idx];
-        let prev_idx = (packed >> 8) as usize;
-        let action = (packed & 0xFF) as u8;
-        if action > 0 {
-            let s = action - 1;
-            let k = scratch.chosen_skill[d * prob.num_shifts + s as usize];
-            out[d] = Some(SlotAssign { shift: s, skill: k });
+    pareto_endpoints.sort_by_key(|&(cost, _)| cost);
+    let best_cost = pareto_endpoints[0].0;
+    let cutoff_slack = ((prob.total_days as i64 * 85) / 28).max(85);
+    let cost_cutoff = best_cost.saturating_add(cutoff_slack * scale);
+
+    let mut results = Vec::with_capacity(max_pareto.min(pareto_endpoints.len()));
+    for (idx, &(cost, final_idx)) in pareto_endpoints.iter().enumerate() {
+        if idx >= max_pareto || (idx > 0 && cost > cost_cutoff) {
+            break;
         }
-        cur_idx = prev_idx;
+        let mut out = vec![None; prob.total_days];
+        let mut cur_idx = final_idx;
+        for d in (0..prob.total_days).rev() {
+            let packed = scratch.parent[(d + 1) * layout.stride_day + cur_idx];
+            let prev_idx = (packed >> 8) as usize;
+            let action = (packed & 0xFF) as u8;
+            if action > 0 {
+                let s = action - 1;
+                let k = scratch.chosen_skill[d * prob.num_shifts + s as usize];
+                out[d] = Some(SlotAssign { shift: s, skill: k });
+            }
+            cur_idx = prev_idx;
+        }
+        results.push(out);
     }
 
-    Some(out)
+    results
 }
 
 /// Runs exact RCSP ruin-and-recreate on the given subset `ruined` (1 or 2 nurses), solving in `order`.
@@ -3751,13 +3965,15 @@ fn run_alns_wave(
     *state = best_state;
 }
 
-/// Runs Stage-2 whole-horizon ALNS/SA polishing for `stage2_budget_ms` wall-clock milliseconds,
-/// returning `elites` with `elites[0]` equal to the final polished best state followed by
-/// trajectory milestone snapshots.
-pub fn polish_horizon_alns_with_snapshots(
+/// Runs Stage-2 whole-horizon ALNS/SA polishing for `stage2_budget_ms` wall-clock milliseconds
+/// with explicit `(t_init, t_min)` cooling bounds, returning `elites` with `elites[0]` equal to
+/// the final polished best state followed by trajectory milestone snapshots.
+pub fn polish_horizon_alns_with_temps(
     prob: &HorizonProblem,
     state: &mut HorizonState,
     stage2_budget_ms: u64,
+    t_init: f64,
+    t_min: f64,
     seed: u64,
 ) -> Vec<HorizonState> {
     let mut rng = StdRng::seed_from_u64(seed.wrapping_add(0x9E37_79B9_7F4A_7C15));
@@ -3772,9 +3988,95 @@ pub fn polish_horizon_alns_with_snapshots(
         &mut alns,
         &mut scratch,
         &mut rng,
-        20.0,
-        0.12,
+        t_init,
+        t_min,
         budget_ms,
+        Some(&mut snapshots),
+    );
+    polish_horizon_deterministic(state, prob);
+
+    let mut elites = Vec::with_capacity(snapshots.len() + 1);
+    elites.push(state.clone());
+    elites.extend(snapshots);
+    elites
+}
+
+/// Runs Stage-2 whole-horizon ALNS/SA polishing (`20.0 -> 0.12`) for `stage2_budget_ms`
+/// wall-clock milliseconds.
+pub fn polish_horizon_alns_with_snapshots(
+    prob: &HorizonProblem,
+    state: &mut HorizonState,
+    stage2_budget_ms: u64,
+    seed: u64,
+) -> Vec<HorizonState> {
+    polish_horizon_alns_with_temps(prob, state, stage2_budget_ms, 20.0, 0.12, seed)
+}
+
+/// Phase-4 Low-Temperature Post-MIP ALNS Polish (`T = 3.5 -> 0.05`).
+/// Biases operator weights toward `op_targeted_violation_repair`, `op_drop_surplus_block`,
+/// `op_cross_contract_block_handoff`, and `op_horizon_rcsp_ruin_recreate` to repair
+/// discrete column seams (`S2`/`S4`/`1`-day `S8`).
+pub fn polish_horizon_alns_focused(
+    prob: &HorizonProblem,
+    state: &mut HorizonState,
+    budget_ms: u64,
+    seed: u64,
+) -> Vec<HorizonState> {
+    let mut rng = StdRng::seed_from_u64(seed.wrapping_add(0xD1B5_4A32_D192_ED03));
+    let mut alns = HorizonAlns {
+        weights: [900, 900, 1000, 1100, 1000, 2400, 2600, 1600, 2600],
+        scores: [0; 9],
+        attempts: [0; 9],
+        window_iters: 0,
+    };
+    let mut scratch = RcspScratchHorizon::new(prob.total_days, prob.num_shifts);
+    let mut snapshots = Vec::with_capacity(8);
+
+    run_alns_wave(
+        prob,
+        state,
+        &mut alns,
+        &mut scratch,
+        &mut rng,
+        3.5,
+        0.05,
+        budget_ms.max(500),
+        Some(&mut snapshots),
+    );
+    polish_horizon_deterministic(state, prob);
+
+    let mut elites = Vec::with_capacity(snapshots.len() + 1);
+    elites.push(state.clone());
+    elites.extend(snapshots);
+    elites
+}
+
+/// Step-2 Cold Seam Polish (`T = 3.0 -> 0.05`) for post-MIP boundary refinement.
+pub fn polish_horizon_cold_seam(
+    prob: &HorizonProblem,
+    state: &mut HorizonState,
+    budget_ms: u64,
+    seed: u64,
+) -> Vec<HorizonState> {
+    let mut rng = StdRng::seed_from_u64(seed.wrapping_add(0xA24B_AED4_963E_E407));
+    let mut alns = HorizonAlns {
+        weights: [900, 900, 1000, 1100, 1000, 2400, 2600, 1600, 2600],
+        scores: [0; 9],
+        attempts: [0; 9],
+        window_iters: 0,
+    };
+    let mut scratch = RcspScratchHorizon::new(prob.total_days, prob.num_shifts);
+    let mut snapshots = Vec::with_capacity(8);
+
+    run_alns_wave(
+        prob,
+        state,
+        &mut alns,
+        &mut scratch,
+        &mut rng,
+        3.0,
+        0.05,
+        budget_ms.max(500),
         Some(&mut snapshots),
     );
     polish_horizon_deterministic(state, prob);
@@ -3894,6 +4196,615 @@ pub fn polish_horizon_alns(
     seed: u64,
 ) {
     let _ = polish_horizon_alns_with_snapshots(prob, state, stage2_budget_ms, seed);
+}
+
+/// Reusable scratch buffers for zero-allocation exact 2-phase bipartite skill matching on `(d, s)`.
+pub struct BipartiteSkillScratch {
+    workers: Vec<usize>,
+    slot_skills: Vec<u8>,
+    match_worker: Vec<Option<usize>>,
+    match_slot: Vec<Option<usize>>,
+    visited: Vec<bool>,
+}
+
+impl BipartiteSkillScratch {
+    pub fn new(num_nurses: usize) -> Self {
+        Self {
+            workers: Vec::with_capacity(num_nurses),
+            slot_skills: Vec::with_capacity(num_nurses),
+            match_worker: Vec::with_capacity(num_nurses),
+            match_slot: Vec::with_capacity(num_nurses),
+            visited: Vec::with_capacity(num_nurses),
+        }
+    }
+}
+
+fn bip_dfs_aug(
+    u: usize,
+    workers: &[usize],
+    slot_skills: &[u8],
+    slot_limit: usize,
+    skills_mask: &[u32],
+    match_worker: &mut [Option<usize>],
+    match_slot: &mut [Option<usize>],
+    visited: &mut [bool],
+) -> bool {
+    let mask = skills_mask[workers[u]];
+    for v in 0..slot_limit {
+        if visited[v] || (mask & (1u32 << slot_skills[v])) == 0 {
+            continue;
+        }
+        visited[v] = true;
+        if match_slot[v].is_none()
+            || bip_dfs_aug(
+                match_slot[v].unwrap(),
+                workers,
+                slot_skills,
+                slot_limit,
+                skills_mask,
+                match_worker,
+                match_slot,
+                visited,
+            )
+        {
+            match_slot[v] = Some(u);
+            match_worker[u] = Some(v);
+            return true;
+        }
+    }
+    false
+}
+
+/// Zero-allocation exact 2-phase augmenting-path bipartite skill matching for `(d, s)`.
+/// Maximizes `min_req` cardinality first (`None` if `HC2` infeasible), then augments unmatched
+/// workers into `opt_req` slots. Updates `state.schedules`, `state.coverage`, and
+/// `state.total_opt_cov_penalty`, logging changed skills to `undo_skills` if provided.
+pub fn reassign_day_shift_skills_exact(
+    state: &mut HorizonState,
+    prob: &HorizonProblem,
+    d: usize,
+    s: usize,
+    scratch: &mut BipartiteSkillScratch,
+    mut undo_skills: Option<&mut Vec<(usize, u8)>>,
+) -> Option<i32> {
+    let td = state.total_days;
+    let ns = prob.num_shifts;
+    let nk = prob.num_skills;
+    let base = (d * ns + s) * nk;
+
+    scratch.workers.clear();
+    for n in 0..prob.num_nurses {
+        if let Some(a) = state.schedules[n * td + d] {
+            if a.shift as usize == s {
+                scratch.workers.push(n);
+            }
+        }
+    }
+
+    scratch.slot_skills.clear();
+    for k in 0..nk {
+        let m_req = prob.min_req[base + k] as usize;
+        for _ in 0..m_req {
+            scratch.slot_skills.push(k as u8);
+        }
+    }
+    let min_count = scratch.slot_skills.len();
+    if scratch.workers.len() < min_count {
+        return None;
+    }
+    for k in 0..nk {
+        let extra_opt = prob.opt_req[base + k].saturating_sub(prob.min_req[base + k]) as usize;
+        for _ in 0..extra_opt {
+            scratch.slot_skills.push(k as u8);
+        }
+    }
+
+    let nw = scratch.workers.len();
+    let total_slots = scratch.slot_skills.len();
+    scratch.match_worker.clear();
+    scratch.match_worker.resize(nw, None);
+    scratch.match_slot.clear();
+    scratch.match_slot.resize(total_slots, None);
+    scratch.visited.clear();
+    scratch.visited.resize(total_slots, false);
+
+    // Phase 1: Maximize minimum coverage strictly first
+    for i in 0..nw {
+        scratch.visited[..min_count].fill(false);
+        let _ = bip_dfs_aug(
+            i,
+            &scratch.workers,
+            &scratch.slot_skills,
+            min_count,
+            &prob.nurse_skills_mask,
+            &mut scratch.match_worker,
+            &mut scratch.match_slot,
+            &mut scratch.visited,
+        );
+    }
+    for j in 0..min_count {
+        if scratch.match_slot[j].is_none() {
+            return None;
+        }
+    }
+
+    // Phase 2: Augment unmatched workers through [min_slots ++ opt_slots]
+    if total_slots > min_count {
+        for i in 0..nw {
+            if scratch.match_worker[i].is_none() {
+                scratch.visited.fill(false);
+                let _ = bip_dfs_aug(
+                    i,
+                    &scratch.workers,
+                    &scratch.slot_skills,
+                    total_slots,
+                    &prob.nurse_skills_mask,
+                    &mut scratch.match_worker,
+                    &mut scratch.match_slot,
+                    &mut scratch.visited,
+                );
+            }
+        }
+    }
+
+    let mut old_opt = 0i32;
+    for k in 0..nk {
+        old_opt += state.opt_cov_slot(prob, d, s, k);
+        state.coverage[base + k] = 0;
+    }
+
+    for (i, &n) in scratch.workers.iter().enumerate() {
+        let row_idx = n * td + d;
+        let cur = state.schedules[row_idx].unwrap();
+        let new_skill = if let Some(slot_idx) = scratch.match_worker[i] {
+            scratch.slot_skills[slot_idx]
+        } else if (prob.nurse_skills_mask[n] & (1u32 << cur.skill)) != 0 {
+            cur.skill
+        } else {
+            prob.nurse_primary_skill[n]
+        };
+        if new_skill != cur.skill {
+            if let Some(log) = undo_skills.as_deref_mut() {
+                log.push((row_idx, cur.skill));
+            }
+            state.schedules[row_idx] = Some(SlotAssign {
+                shift: cur.shift,
+                skill: new_skill,
+            });
+        }
+        state.coverage[base + new_skill as usize] += 1;
+    }
+
+    let mut new_opt = 0i32;
+    for k in 0..nk {
+        new_opt += state.opt_cov_slot(prob, d, s, k);
+    }
+    let delta = new_opt - old_opt;
+    state.total_opt_cov_penalty = (state.total_opt_cov_penalty as i32 + delta) as u32;
+    Some(delta)
+}
+
+/// Public convenience wrapper for exact `(d, s)` bipartite skill reassignment.
+pub fn reassign_day_shift_skills_exact_pub(
+    state: &mut HorizonState,
+    prob: &HorizonProblem,
+    d: usize,
+    s: usize,
+) -> bool {
+    let mut scratch = BipartiteSkillScratch::new(prob.num_nurses);
+    reassign_day_shift_skills_exact(state, prob, d, s, &mut scratch, None).is_some()
+}
+
+fn rollback_ds_coverage(
+    state: &mut HorizonState,
+    prob: &HorizonProblem,
+    d: usize,
+    s: usize,
+) {
+    let td = state.total_days;
+    let ns = prob.num_shifts;
+    let nk = prob.num_skills;
+    let base = (d * ns + s) * nk;
+    let mut old_opt = 0i32;
+    for k in 0..nk {
+        old_opt += state.opt_cov_slot(prob, d, s, k);
+        state.coverage[base + k] = 0;
+    }
+    for n in 0..prob.num_nurses {
+        if let Some(a) = state.schedules[n * td + d] {
+            if a.shift as usize == s {
+                state.coverage[base + a.skill as usize] += 1;
+            }
+        }
+    }
+    let mut new_opt = 0i32;
+    for k in 0..nk {
+        new_opt += state.opt_cov_slot(prob, d, s, k);
+    }
+    state.total_opt_cov_penalty = (state.total_opt_cov_penalty as i32 + (new_opt - old_opt)) as u32;
+}
+
+/// CG-Guided Multi-Nurse Block-Transfer, Multi-Skill Ripple-Swap, and 2-Nurse Coupled RCSP LNS.
+/// Uses Phase-1 CG's LP workload delta `delta_n` and `ds_duals` to target `S1_over -> C0` transfers
+/// and skill-chain ripples with exact bipartite matching (`0 HC` invariant throughout).
+pub fn run_cg_guided_block_lns(
+    prob: &HorizonProblem,
+    state: &mut HorizonState,
+    delta_n: &[f64],
+    ds_duals: &[Vec<f64>],
+    budget_ms: u64,
+    seed: u64,
+) -> usize {
+    if budget_ms < 50 || prob.num_nurses < 2 {
+        return 0;
+    }
+    let num_n = prob.num_nurses;
+    let td = prob.total_days;
+    let ns = prob.num_shifts;
+    let nk = prob.num_skills;
+
+    let mut rng = StdRng::seed_from_u64(seed.wrapping_add(0xC6A4_A793_5BD1_E995));
+    let mut bip_scratch = BipartiteSkillScratch::new(num_n);
+    let mut rcsp_scratch = RcspScratchHorizon::new(td, ns);
+
+    let mut best_state = state.clone();
+    let mut best_cost = state.total_cost();
+    let mut improvements = 0usize;
+
+    let mut donors: Vec<usize> = Vec::with_capacity(num_n);
+    let mut receivers: Vec<usize> = Vec::with_capacity(num_n);
+    let mut multi_nurses: Vec<usize> = Vec::with_capacity(num_n);
+    let mut penalized: Vec<usize> = Vec::with_capacity(num_n);
+    for n in 0..num_n {
+        let c = &prob.contracts[prob.nurse_contract[n]];
+        let worked = prob.nurse_history[n].init_assignments as usize
+            + state.nurse_row(n).iter().filter(|a| a.is_some()).count();
+        if delta_n.get(n).copied().unwrap_or(0.0) > 0.05 || worked > c.max_assignments as usize {
+            donors.push(n);
+        }
+        if delta_n.get(n).copied().unwrap_or(0.0) < -0.05 || worked < c.max_assignments as usize {
+            receivers.push(n);
+        }
+        if prob.nurse_skills_mask[n].count_ones() > 1 {
+            multi_nurses.push(n);
+        }
+        if state.nurse_penalties[n] > 0 {
+            penalized.push(n);
+        }
+    }
+
+    let t_init = 15.0f64;
+    let t_min = 0.1f64;
+    let log_ratio = (t_min / t_init).ln();
+    let start = std::time::Instant::now();
+
+    let mut old_u: Vec<Option<SlotAssign>> = vec![None; td];
+    let mut old_v: Vec<Option<SlotAssign>> = vec![None; td];
+    let mut undo_skills: Vec<(usize, u8)> = Vec::with_capacity(num_n * 7);
+    let mut mod_ds: Vec<(usize, usize)> = Vec::with_capacity(14);
+    let mut iter: u64 = 0;
+
+    loop {
+        if (iter & 31) == 0 && start.elapsed().as_millis() as u64 >= budget_ms {
+            break;
+        }
+        let progress = ((start.elapsed().as_secs_f64() * 1000.0) / budget_ms.max(1) as f64)
+            .clamp(0.0, 1.0);
+        let temp = t_init * (log_ratio * progress).exp();
+
+        let do_rcsp = (iter % 400) == 399;
+        let do_transfer = !do_rcsp && rng.gen_bool(0.5);
+
+        if do_rcsp {
+            // Move 3: 2-Nurse Coupled RCSP Ruin & Recreate
+            let u = if !donors.is_empty() && rng.gen_bool(0.6) {
+                donors[rng.gen_range(0..donors.len())]
+            } else if !penalized.is_empty() && rng.gen_bool(0.5) {
+                penalized[rng.gen_range(0..penalized.len())]
+            } else {
+                rng.gen_range(0..num_n)
+            };
+            let v = if !receivers.is_empty() && rng.gen_bool(0.6) {
+                receivers[rng.gen_range(0..receivers.len())]
+            } else {
+                rng.gen_range(0..num_n)
+            };
+            if u != v {
+                old_u.copy_from_slice(state.nurse_row(u));
+                old_v.copy_from_slice(state.nurse_row(v));
+                let saved_cov = state.coverage.clone();
+                let saved_opt = state.total_opt_cov_penalty;
+                let saved_pu = state.nurse_penalties[u];
+                let saved_pv = state.nurse_penalties[v];
+                let saved_tot_n = state.total_nurse_penalty;
+
+                for d in 0..td {
+                    if let Some(a) = old_u[d] {
+                        let idx = prob.req_idx(d, a.shift as usize, a.skill as usize);
+                        state.coverage[idx] = state.coverage[idx].saturating_sub(1);
+                    }
+                    if let Some(a) = old_v[d] {
+                        let idx = prob.req_idx(d, a.shift as usize, a.skill as usize);
+                        state.coverage[idx] = state.coverage[idx].saturating_sub(1);
+                    }
+                }
+
+                let mut accepted = false;
+                let use_duals = rng.gen_bool(0.35) && u < ds_duals.len() && v < ds_duals.len();
+                let new_u_opt = if use_duals {
+                    solve_nurse_horizon_rcsp_for_ds_duals(
+                        u,
+                        &ds_duals[u],
+                        prob,
+                        &mut rcsp_scratch,
+                        1000,
+                        None,
+                    )
+                } else {
+                    solve_nurse_horizon_rcsp(u, &state.coverage, prob, &mut rcsp_scratch)
+                };
+                if let Some(new_u) = new_u_opt {
+                    for d in 0..td {
+                        state.schedules[u * td + d] = new_u[d];
+                        if let Some(a) = new_u[d] {
+                            let idx = prob.req_idx(d, a.shift as usize, a.skill as usize);
+                            state.coverage[idx] += 1;
+                        }
+                    }
+                    if let Some(new_v) =
+                        solve_nurse_horizon_rcsp(v, &state.coverage, prob, &mut rcsp_scratch)
+                    {
+                        for d in 0..td {
+                            state.schedules[v * td + d] = new_v[d];
+                            if let Some(a) = new_v[d] {
+                                let idx = prob.req_idx(d, a.shift as usize, a.skill as usize);
+                                state.coverage[idx] += 1;
+                            }
+                        }
+                        // Exact bipartite skill matching on all days where u or v changed
+                        undo_skills.clear();
+                        let mut hc2_ok = true;
+                        for d in 0..td {
+                            if old_u[d].map(|a| a.shift) != new_u[d].map(|a| a.shift)
+                                || old_v[d].map(|a| a.shift) != new_v[d].map(|a| a.shift)
+                            {
+                                for s in 0..ns {
+                                    if reassign_day_shift_skills_exact(
+                                        state,
+                                        prob,
+                                        d,
+                                        s,
+                                        &mut bip_scratch,
+                                        Some(&mut undo_skills),
+                                    )
+                                    .is_none()
+                                    {
+                                        hc2_ok = false;
+                                        break;
+                                    }
+                                }
+                                if !hc2_ok {
+                                    break;
+                                }
+                            }
+                        }
+                        if hc2_ok {
+                            // Verify global HC2 (in case u or v dropped a shift without replacement)
+                            let min_ok = (0..state.coverage.len())
+                                .all(|idx| state.coverage[idx] >= prob.min_req[idx]);
+                            if min_ok {
+                                if let (Some(pu), Some(pv)) = (
+                                    eval_nurse_horizon(u, state.nurse_row(u), prob),
+                                    eval_nurse_horizon(v, state.nurse_row(v), prob),
+                                ) {
+                                    let new_opt: u32 = (0..td)
+                                        .flat_map(|d| (0..ns).map(move |s| (d, s)))
+                                        .flat_map(|(d, s)| (0..nk).map(move |k| (d, s, k)))
+                                        .map(|(d, s, k)| state.opt_cov_slot(prob, d, s, k) as u32)
+                                        .sum();
+                                    let nurse_delta = (pu as i64 + pv as i64)
+                                        - (saved_pu as i64 + saved_pv as i64);
+                                    let opt_delta = new_opt as i64 - saved_opt as i64;
+                                    let total_delta = nurse_delta + opt_delta;
+                                    if sa_accept(total_delta, temp, &mut rng) {
+                                        state.nurse_penalties[u] = pu;
+                                        state.nurse_penalties[v] = pv;
+                                        state.total_nurse_penalty =
+                                            (saved_tot_n as i64 + nurse_delta) as u32;
+                                        state.total_opt_cov_penalty = new_opt;
+                                        accepted = true;
+                                        if state.total_cost() < best_cost {
+                                            best_cost = state.total_cost();
+                                            best_state = state.clone();
+                                            improvements += 1;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if !accepted {
+                    for &(row_idx, sk) in undo_skills.iter().rev() {
+                        if let Some(ref mut a) = state.schedules[row_idx] {
+                            a.skill = sk;
+                        }
+                    }
+                    state.schedules[u * td..(u + 1) * td].copy_from_slice(&old_u);
+                    state.schedules[v * td..(v + 1) * td].copy_from_slice(&old_v);
+                    state.coverage = saved_cov;
+                    state.total_opt_cov_penalty = saved_opt;
+                    state.nurse_penalties[u] = saved_pu;
+                    state.nurse_penalties[v] = saved_pv;
+                    state.total_nurse_penalty = saved_tot_n;
+                }
+            }
+            iter += 1;
+            continue;
+        }
+
+        // Select (u, v) and contiguous block [d1..=d2] of length 1..=7
+        let u = if do_transfer && !donors.is_empty() && rng.gen_bool(0.7) {
+            donors[rng.gen_range(0..donors.len())]
+        } else if !do_transfer && !multi_nurses.is_empty() && rng.gen_bool(0.65) {
+            multi_nurses[rng.gen_range(0..multi_nurses.len())]
+        } else if !penalized.is_empty() && rng.gen_bool(0.5) {
+            penalized[rng.gen_range(0..penalized.len())]
+        } else {
+            rng.gen_range(0..num_n)
+        };
+        let v = if do_transfer && !receivers.is_empty() && rng.gen_bool(0.7) {
+            receivers[rng.gen_range(0..receivers.len())]
+        } else {
+            rng.gen_range(0..num_n)
+        };
+        if u == v {
+            iter += 1;
+            continue;
+        }
+        let len = rng.gen_range(1..=7.min(td));
+        let d1 = rng.gen_range(0..=(td - len));
+        let d2 = d1 + len - 1;
+
+        old_u[d1..=d2].copy_from_slice(&state.schedules[u * td + d1..=u * td + d2]);
+        old_v[d1..=d2].copy_from_slice(&state.schedules[v * td + d1..=v * td + d2]);
+
+        mod_ds.clear();
+        let mut any_change = false;
+        let v_default_sk = prob.nurse_primary_skill[v];
+        let u_default_sk = prob.nurse_primary_skill[u];
+        let u_mask = prob.nurse_skills_mask[u];
+        let v_mask = prob.nurse_skills_mask[v];
+
+        if do_transfer {
+            // Move 1: Transfer u's working days in [d1..=d2] where v is OFF to v
+            for d in d1..=d2 {
+                if let (Some(au), None) = (old_u[d], old_v[d]) {
+                    if v_mask == 0 {
+                        continue;
+                    }
+                    let sk = if (v_mask & (1u32 << au.skill)) != 0 {
+                        au.skill
+                    } else {
+                        v_default_sk
+                    };
+                    state.schedules[u * td + d] = None;
+                    state.schedules[v * td + d] = Some(SlotAssign {
+                        shift: au.shift,
+                        skill: sk,
+                    });
+                    mod_ds.push((d, au.shift as usize));
+                    any_change = true;
+                }
+            }
+        } else {
+            // Move 2: Multi-Skill Ripple Block Swap over [d1..=d2]
+            for d in d1..=d2 {
+                if old_u[d] == old_v[d] {
+                    continue;
+                }
+                any_change = true;
+                state.schedules[u * td + d] = old_v[d].map(|av| {
+                    let sk = if (u_mask & (1u32 << av.skill)) != 0 {
+                        av.skill
+                    } else {
+                        u_default_sk
+                    };
+                    SlotAssign {
+                        shift: av.shift,
+                        skill: sk,
+                    }
+                });
+                state.schedules[v * td + d] = old_u[d].map(|au| {
+                    let sk = if (v_mask & (1u32 << au.skill)) != 0 {
+                        au.skill
+                    } else {
+                        v_default_sk
+                    };
+                    SlotAssign {
+                        shift: au.shift,
+                        skill: sk,
+                    }
+                });
+                if let Some(au) = old_u[d] {
+                    mod_ds.push((d, au.shift as usize));
+                }
+                if let Some(av) = old_v[d] {
+                    if old_u[d].map(|x| x.shift) != Some(av.shift) {
+                        mod_ds.push((d, av.shift as usize));
+                    }
+                }
+            }
+        }
+
+        if !any_change {
+            iter += 1;
+            continue;
+        }
+
+        undo_skills.clear();
+        let mut opt_delta = 0i32;
+        let mut hc2_ok = true;
+        let mut done_ds = 0usize;
+        for &(d, s) in &mod_ds {
+            if let Some(dlt) = reassign_day_shift_skills_exact(
+                state,
+                prob,
+                d,
+                s,
+                &mut bip_scratch,
+                Some(&mut undo_skills),
+            ) {
+                opt_delta += dlt;
+                done_ds += 1;
+            } else {
+                hc2_ok = false;
+                break;
+            }
+        }
+
+        let mut accepted = false;
+        if hc2_ok {
+            if let (Some(pu), Some(pv)) = (
+                eval_nurse_horizon(u, state.nurse_row(u), prob),
+                eval_nurse_horizon(v, state.nurse_row(v), prob),
+            ) {
+                let nurse_delta = (pu as i64 + pv as i64)
+                    - (state.nurse_penalties[u] as i64 + state.nurse_penalties[v] as i64);
+                let total_delta = nurse_delta + opt_delta as i64;
+                if sa_accept(total_delta, temp, &mut rng) {
+                    state.nurse_penalties[u] = pu;
+                    state.nurse_penalties[v] = pv;
+                    state.total_nurse_penalty =
+                        (state.total_nurse_penalty as i64 + nurse_delta) as u32;
+                    accepted = true;
+                    if state.total_cost() < best_cost {
+                        best_cost = state.total_cost();
+                        best_state = state.clone();
+                        improvements += 1;
+                    }
+                }
+            }
+        }
+
+        if !accepted {
+            for &(row_idx, sk) in undo_skills.iter().rev() {
+                if let Some(ref mut a) = state.schedules[row_idx] {
+                    a.skill = sk;
+                }
+            }
+            state.schedules[u * td + d1..=u * td + d2].copy_from_slice(&old_u[d1..=d2]);
+            state.schedules[v * td + d1..=v * td + d2].copy_from_slice(&old_v[d1..=d2]);
+            for &(d, s) in &mod_ds[..done_ds] {
+                rollback_ds_coverage(state, prob, d, s);
+            }
+        }
+
+        iter += 1;
+    }
+
+    *state = best_state;
+    improvements
 }
 
 #[cfg(test)]
