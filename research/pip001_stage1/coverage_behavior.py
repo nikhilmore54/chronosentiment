@@ -395,15 +395,33 @@ def load_health(
     clock_divergence = None
     if observation_mono_ms is not None and calendar_wall_utc_ms > 0:
         ratio = observation_mono_ms / calendar_wall_utc_ms
+        utc_minus_mono = calendar_wall_utc_ms - observation_mono_ms
         if ratio < 0.95 or ratio > 1.05:
             clock_divergence = {
-                "observation_mono_ms": observation_mono_ms,
-                "calendar_wall_utc_ms": calendar_wall_utc_ms,
+                "label": "CLOCK_DIVERGENCE",
+                "status": "HOST_SUSPEND_SUSPECTED",
+                "utc_elapsed_ms": calendar_wall_utc_ms,
+                "monotonic_elapsed_ms": observation_mono_ms,
+                "utc_minus_monotonic_ms": utc_minus_mono,
                 "mono_over_calendar": ratio,
+                "auto_classified_as_host_suspend": False,
+                "auto_classified_as_outage": False,
+                "auto_classified_as_dq": False,
+                "alternate_explanations": [
+                    "Host suspension (Linux CLOCK_MONOTONIC excludes suspend)",
+                    "Wall-clock adjustment / step",
+                ],
+                "corroboration_needed": [
+                    "Paired UTC and mono stamps across journals (present)",
+                    "CLOCK_BOOTTIME vs CLOCK_MONOTONIC at next diagnostic snapshot",
+                    "Host suspend/resume records where available",
+                    "WebSocket disconnect/reconnect timestamps around the interval",
+                ],
                 "note": (
-                    "Material mono vs UTC divergence — possible host suspend/pause. "
-                    "Coverage denominator uses calendar UTC so trailing/suspend gaps "
-                    "remain visible; mono remains authoritative for short transport gaps."
+                    "UTC elapsed is the calendar observation-window denominator. "
+                    "Monotonic elapsed is a runtime diagnostic only — not actual connected time. "
+                    "Do not count the full UTC window as confirmed WebSocket-connected merely "
+                    "because no disconnect was recorded. Preserve as uncertain/unobserved coverage."
                 ),
             }
 
@@ -1749,14 +1767,35 @@ def research_outcome_triad(report: Dict[str, Any]) -> Dict[str, Any]:
 def coverage_findings(report: Dict[str, Any]) -> List[str]:
     findings: List[str] = []
     health = report["capture_health"]
+    v = report["volume"]
     findings.append(
-        f"Captured {report['volume']['n_bookTicker']:,} bookTicker and "
-        f"{report['volume']['n_aggTrade']:,} aggTrade over wall "
-        f"{report['volume']['wall_ms']/60000:.1f} min "
-        f"(connected {report['volume']['connected_ms']/60000:.1f} min)."
+        f"Captured {v['n_bookTicker']:,} bookTicker and "
+        f"{v['n_aggTrade']:,} aggTrade over UTC observation window "
+        f"{v['wall_ms']/60000:.1f} min (session_start → endpoint)."
+    )
+    if v.get("monotonic_elapsed_ms") is not None:
+        findings.append(
+            f"Clocks: UTC elapsed {v.get('utc_elapsed_ms')} ms · "
+            f"monotonic elapsed {v.get('monotonic_elapsed_ms')} ms · "
+            f"UTC−mono {v.get('utc_minus_monotonic_ms')} ms "
+            f"(runtime diagnostic only — not connected time)."
+        )
+    cd = v.get("clock_divergence")
+    if cd:
+        findings.append(
+            f"Clock interpretation: {cd.get('status')} / {cd.get('label')} — "
+            f"not auto host-suspend, not auto-outage, not auto-DQ; "
+            f"suspected interval remains uncertain/unobserved coverage."
+        )
+    cte = v.get("connected_time_estimate") or {}
+    findings.append(
+        f"Connected-time estimate status={cte.get('status')}: "
+        f"health UTC segments {cte.get('health_journal_utc_segment_ms')} ms "
+        f"are not confirmed continuous WebSocket connectivity under clock divergence."
     )
     findings.append(
-        f"Transport: {health['n_disconnect']} disconnect(s), epochs {health['epochs']}; "
+        f"Transport: {health.get('n_disconnect_or_error', health.get('n_disconnect'))} "
+        f"disconnect_or_error; epochs {health['epochs']}; "
         f"gaps remain visible and do not fabricate continuity."
     )
     sparse = report.get("sparse_and_uncertain") or {}
@@ -1890,17 +1929,35 @@ def build_report(
     start_ms = health["session_start_utc_ms"]
     minutes = _fill_planned_minutes(minutes_map, start_ms, end_ms, health)
 
-    # Coverage denominator: calendar UTC (retains suspend/trailing sparse).
-    # Mono: transport-gap durations + process-uptime connected time.
+    # Coverage denominator: calendar UTC session_start → explicit endpoint.
+    # Mono: runtime diagnostic + short transport-gap durations — NOT connected time.
     calendar_wall_ms = int(health.get("wall_calendar_utc_ms") or (end_ms - start_ms))
     wall_ms = calendar_wall_ms
-    connected_ms = int(round(health.get("connected_utc_ms") or 0.0))
-    connected_mono_ms = int(round(health.get("connected_mono_ms") or 0.0))
-    observation_mono_ms = (
+    health_segment_utc_ms = int(round(health.get("connected_utc_ms") or 0.0))
+    monotonic_runtime_ms = (
         int(round(health["observation_mono_ms"]))
         if health.get("observation_mono_ms") is not None
         else None
     )
+    monotonic_segment_ms = int(round(health.get("connected_mono_ms") or 0.0))
+    # Do not publish health-segment UTC as confirmed connected when clock divergence exists
+    cd0 = health.get("clock_divergence")
+    connected_estimate = {
+        "health_journal_utc_segment_ms": health_segment_utc_ms,
+        "monotonic_runtime_ms": monotonic_runtime_ms,
+        "monotonic_health_segment_ms": monotonic_segment_ms,
+        "confirmed_connected_ms": None,
+        "status": "uncertain_under_clock_divergence" if cd0 else "health_segments_only",
+        "note": (
+            "Health-journal segments without disconnects are NOT proof of continuous "
+            "WebSocket connectivity across a HOST_SUSPEND_SUSPECTED interval. "
+            "Monotonic elapsed is not actual connected time."
+        ),
+    }
+    # For sparse % denominator keep calendar wall; avoid calling it connected
+    connected_ms = health_segment_utc_ms
+    connected_mono_ms = monotonic_segment_ms
+    observation_mono_ms = monotonic_runtime_ms
     n_bt = sum(m.n_bbo for m in minutes)
     n_tr = sum(m.n_trades for m in minutes)
 
@@ -1965,18 +2022,27 @@ def build_report(
             "n_bookTicker": n_bt,
             "n_aggTrade": n_tr,
             "wall_ms": wall_ms,
-            "wall_ms_basis": "calendar_utc_observation_window",
+            "wall_ms_basis": "calendar_utc_session_start_to_endpoint",
+            "utc_elapsed_ms": calendar_wall_ms,
+            "monotonic_elapsed_ms": observation_mono_ms,
+            "utc_minus_monotonic_ms": (
+                (calendar_wall_ms - observation_mono_ms)
+                if observation_mono_ms is not None
+                else None
+            ),
+            # retained aliases
             "calendar_wall_utc_ms": calendar_wall_ms,
             "observation_mono_ms": observation_mono_ms,
             "connected_ms": connected_ms,
-            "connected_ms_basis": "connected_utc_segments",
+            "connected_ms_basis": "health_journal_utc_segments_NOT_confirmed_connected",
             "connected_mono_ms": connected_mono_ms,
             "connected_over_wall": (connected_ms / wall_ms) if wall_ms else None,
+            "connected_time_estimate": connected_estimate,
             "clock_divergence": health.get("clock_divergence"),
             "note": (
-                "Event volume ≠ coverage sufficiency. Coverage denominator = calendar UTC "
-                "so zero/sparse buckets (incl. host-pause gaps) remain visible. "
-                "mono_ns remains authoritative for short transport-gap durations. "
+                "Event volume ≠ coverage sufficiency. Coverage denominator = UTC "
+                "session_start → snapshot/session_stop. Monotonic elapsed is diagnostic only. "
+                "UTC−mono = CLOCK_DIVERGENCE / HOST_SUSPEND_SUSPECTED (not auto-classified). "
                 "Session-wide average rate is not diversity."
             ),
         },
@@ -2127,19 +2193,27 @@ def render_markdown(report: Dict[str, Any]) -> str:
     )
     lines.append(f"| bookTicker / aggTrade | {v['n_bookTicker']:,} / {v['n_aggTrade']:,} |")
     lines.append(
-        f"| Observation window (calendar UTC) / connected (UTC segments) | "
-        f"{v['wall_ms']:,} ms / {v['connected_ms']:,} ms "
-        f"({v['connected_over_wall']:.6f}) |"
+        f"| UTC elapsed (coverage denominator) | {v.get('utc_elapsed_ms', v['wall_ms']):,} ms |"
     )
     lines.append(
-        f"| Process observation (mono) / connected (mono) | "
-        f"{v.get('observation_mono_ms')} ms / {v.get('connected_mono_ms')} ms |"
+        f"| Monotonic elapsed (runtime diagnostic) | {v.get('monotonic_elapsed_ms')} ms |"
+    )
+    lines.append(
+        f"| UTC − monotonic (divergence) | {v.get('utc_minus_monotonic_ms')} ms |"
+    )
+    cte = v.get("connected_time_estimate") or {}
+    lines.append(
+        f"| Connected-time estimate | status=`{cte.get('status')}` · "
+        f"health UTC segments={cte.get('health_journal_utc_segment_ms')} ms · "
+        f"confirmed_connected_ms={cte.get('confirmed_connected_ms')} — {cte.get('note')} |"
     )
     if v.get("clock_divergence"):
         cd = v["clock_divergence"]
         lines.append(
-            f"| Clock divergence | mono/calendar={cd.get('mono_over_calendar'):.3f} — "
-            f"{cd.get('note')} |"
+            f"| Clock interpretation | **{cd.get('status')}** / `{cd.get('label')}` · "
+            f"auto_suspend={cd.get('auto_classified_as_host_suspend')} · "
+            f"auto_outage={cd.get('auto_classified_as_outage')} · "
+            f"auto_dq={cd.get('auto_classified_as_dq')} — {cd.get('note')} |"
         )
     lines.append(
         f"| Epochs / connected / disconnect_or_error / forced_reconnect | "

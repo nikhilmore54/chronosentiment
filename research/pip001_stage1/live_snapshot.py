@@ -1,11 +1,14 @@
 """PIP-001 Stage 2 — corrected live T2 monitoring / atomic journal snapshot.
 
-Coverage Plan v0.1.1 clocks:
-- mono_ns → durations (connected, interruption gaps)
-- receive_utc_ms → calendar alignment (Asia/Calcutta)
+Coverage Plan v0.1.1 clocks (revised interpretation):
+- receive_utc_ms → calendar observation-window denominator (session_start → cutoff/stop)
+- capture mono_ns → runtime-duration diagnostic (not actual connected time)
+- UTC − mono → CLOCK_DIVERGENCE / HOST_SUSPEND_SUSPECTED (not auto-classified)
+- Diagnostic snapshot also records CLOCK_BOOTTIME vs CLOCK_MONOTONIC where supported
 
-Does not interrupt capture. Writes a fixed-prefix snapshot (byte offsets) for
-offline analysis while leaving active journals untouched.
+Does not interrupt capture. Stage 1 capture code remains frozen.
+Writes a fixed-prefix snapshot (byte offsets) for offline analysis while leaving
+active journals untouched.
 """
 
 from __future__ import annotations
@@ -30,6 +33,34 @@ def _ist(ms: int) -> str:
     return datetime.fromtimestamp(ms / 1000.0, tz=timezone.utc).astimezone(IST).strftime(
         "%Y-%m-%d %H:%M:%S"
     )
+
+
+def host_clock_probe() -> Dict[str, Any]:
+    """Capture CLOCK_BOOTTIME vs CLOCK_MONOTONIC at diagnostic snapshot time."""
+    mono_ns = time.monotonic_ns()
+    out: Dict[str, Any] = {
+        "analyzer_monotonic_ns": mono_ns,
+        "clock_boottime_supported": hasattr(time, "CLOCK_BOOTTIME"),
+        "clock_boottime_ns": None,
+        "clock_monotonic_ns": None,
+        "boottime_minus_monotonic_ms": None,
+        "note": (
+            "Linux CLOCK_MONOTONIC excludes suspend; CLOCK_BOOTTIME includes it. "
+            "A material boottime−monotonic gap at snapshot time supports host-suspend "
+            "hypothesis for contemporaneous divergence. Historical journal divergence "
+            "is corroborated separately via paired UTC/mono stamps."
+        ),
+    }
+    if hasattr(time, "CLOCK_BOOTTIME"):
+        try:
+            bt = time.clock_gettime_ns(time.CLOCK_BOOTTIME)
+            mt = time.clock_gettime_ns(time.CLOCK_MONOTONIC)
+            out["clock_boottime_ns"] = bt
+            out["clock_monotonic_ns"] = mt
+            out["boottime_minus_monotonic_ms"] = (bt - mt) / 1_000_000.0
+        except (OSError, AttributeError) as exc:
+            out["probe_error"] = str(exc)
+    return out
 
 
 def find_capture_processes() -> List[Dict[str, Any]]:
@@ -96,9 +127,10 @@ def take_atomic_snapshot(
         if not p.exists():
             raise FileNotFoundError(p)
 
-    # Snapshot cutoff (analyzer wall + monotonic) — explicit live endpoint
+    # Snapshot cutoff (analyzer wall + monotonic/boottime) — explicit live endpoint
     cutoff_utc_ms = int(time.time() * 1000)
     cutoff_mono_ns = time.monotonic_ns()
+    host_clocks = host_clock_probe()
 
     procs = find_capture_processes()
     # Stat journals as close together as possible
@@ -273,20 +305,40 @@ def take_atomic_snapshot(
         },
         "clocks": {
             "session_start_ist": _ist(start_utc) if start_utc else None,
-            "wall_calendar_utc_ms_to_cutoff": wall_utc_ms,
-            "observation_mono_ms_to_last_health": wall_mono_ms,
-            "connected_mono_ms": segments_mono_ms,
-            "connected_over_observation_mono": (
-                (segments_mono_ms / wall_mono_ms) if wall_mono_ms else None
+            "utc_elapsed_ms_coverage_denominator": wall_utc_ms,
+            "monotonic_elapsed_ms_runtime_diagnostic": wall_mono_ms,
+            "utc_minus_monotonic_ms": (
+                (wall_utc_ms - wall_mono_ms)
+                if wall_utc_ms is not None and wall_mono_ms is not None
+                else None
             ),
+            "monotonic_health_segment_ms": segments_mono_ms,
             "mono_over_calendar": (
                 (wall_mono_ms / wall_utc_ms) if wall_mono_ms and wall_utc_ms else None
             ),
-            "note": (
-                "Coverage denominator uses calendar UTC so sparse/pause gaps stay visible. "
-                "mono_ns is authoritative for short transport-gap durations. "
-                "Material mono<<UTC may indicate host suspend/pause."
-            ),
+            "host_clock_probe": host_clocks,
+            "interpretation": {
+                "status": (
+                    "HOST_SUSPEND_SUSPECTED"
+                    if (
+                        wall_utc_ms
+                        and wall_mono_ms
+                        and wall_utc_ms > 0
+                        and (wall_mono_ms / wall_utc_ms) < 0.95
+                    )
+                    else "CLOCKS_ALIGNED"
+                ),
+                "label": "CLOCK_DIVERGENCE",
+                "auto_classified_as_host_suspend": False,
+                "auto_classified_as_outage": False,
+                "auto_classified_as_dq": False,
+                "note": (
+                    "Material UTC≫mono is consistent with Linux CLOCK_MONOTONIC excluding "
+                    "suspend, but wall-clock adjustment remains possible. Do not equate "
+                    "monotonic elapsed with connected time; do not assume full UTC window "
+                    "was WebSocket-connected absent disconnects."
+                ),
+            },
         },
         "transport_gaps_paired": paired_gaps,
         "descriptive_avg_bbo_per_min": (

@@ -15,7 +15,7 @@ from research.pip001_stage1.coverage_behavior import (
     _fill_planned_minutes,
     load_health,
 )
-from research.pip001_stage1.live_snapshot import find_capture_processes
+from research.pip001_stage1.live_snapshot import find_capture_processes, host_clock_probe
 
 
 def _write_jsonl(path: Path, rows):
@@ -116,6 +116,11 @@ class TestPgrepPattern(unittest.TestCase):
         # Must not raise; may be empty in CI
         procs = find_capture_processes()
         self.assertIsInstance(procs, list)
+
+    def test_host_clock_probe_fields(self):
+        probe = host_clock_probe()
+        self.assertIn("analyzer_monotonic_ns", probe)
+        self.assertIn("clock_boottime_supported", probe)
 
 
 class TestBuildReportSynthetic(unittest.TestCase):
