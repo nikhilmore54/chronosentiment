@@ -1041,29 +1041,20 @@ pub fn solve_elite_union_mip_with_extra(
 
     let mut pools: Vec<Vec<NurseColumn>> = vec![Vec::new(); num_n];
     let mut seen: Vec<HashSet<u64>> = vec![HashSet::new(); num_n];
-    let max_elite_per_nurse = if time_limit_ms >= 5_000 { 8 } else { 6 };
-    for st in elites {
-        for n in 0..num_n {
-            if pools[n].len() >= max_elite_per_nurse {
-                continue;
-            }
-            let row = st.nurse_row(n).to_vec();
-            let h = hash_row(&row);
-            if seen[n].insert(h) {
-                if let Some(cost) = eval_nurse_horizon(n, &row, prob) {
-                    pools[n].push(NurseColumn { row, cost });
-                }
+    // 1. elites[0] first so col[0] is always the warm-start incumbent
+    for n in 0..num_n {
+        let row = elites[0].nurse_row(n).to_vec();
+        let h = hash_row(&row);
+        if seen[n].insert(h) {
+            if let Some(cost) = eval_nurse_horizon(n, &row, prob) {
+                pools[n].push(NurseColumn { row, cost });
             }
         }
     }
-    let extra_cap_per_nurse = if time_limit_ms >= 5_000 { 10 } else { 8 };
+    // 2. Non-evictable extra_cols (Phase-1 LP basis + bridge + LOO columns)
     if extra_cols.len() == num_n {
         for n in 0..num_n {
-            let target_len = pools[n].len() + extra_cap_per_nurse;
             for row in &extra_cols[n] {
-                if pools[n].len() >= target_len {
-                    break;
-                }
                 let h = hash_row(row);
                 if seen[n].insert(h) {
                     if let Some(cost) = eval_nurse_horizon(n, row, prob) {
@@ -1072,6 +1063,22 @@ pub fn solve_elite_union_mip_with_extra(
                             cost,
                         });
                     }
+                }
+            }
+        }
+    }
+    // 3. Fill remaining capacity from elites[1..]
+    let max_per_nurse = if time_limit_ms >= 5_000 { 16 } else { 12 };
+    for st in elites.iter().skip(1) {
+        for n in 0..num_n {
+            if pools[n].len() >= max_per_nurse {
+                continue;
+            }
+            let row = st.nurse_row(n).to_vec();
+            let h = hash_row(&row);
+            if seen[n].insert(h) {
+                if let Some(cost) = eval_nurse_horizon(n, &row, prob) {
+                    pools[n].push(NurseColumn { row, cost });
                 }
             }
         }
@@ -1277,6 +1284,32 @@ pub fn generate_bridge_columns_28d(
         }
     }
 
+    let mut s6_over = vec![false; num_n];
+    let mut s6_slack = vec![false; num_n];
+    let mut s6_over_wend_mask = vec![0u32; prob.num_weeks * ns];
+    for n in 0..num_n {
+        let c = &prob.contracts[prob.nurse_contract[n]];
+        let wends = prob.nurse_history[n].init_working_weekends
+            + (0..prob.num_weeks)
+                .filter(|&w| {
+                    best_state.get(n, w * 7 + 5).is_some()
+                        || best_state.get(n, w * 7 + 6).is_some()
+                })
+                .count() as u16;
+        if wends > c.max_working_weekends {
+            s6_over[n] = true;
+            for w in 0..prob.num_weeks {
+                for d_off in [5usize, 6] {
+                    if let Some(a) = best_state.get(n, w * 7 + d_off) {
+                        s6_over_wend_mask[w * ns + a.shift as usize] |= prob.nurse_skills_mask[n];
+                    }
+                }
+            }
+        } else if wends < c.max_working_weekends {
+            s6_slack[n] = true;
+        }
+    }
+
     (0..num_n)
         .into_par_iter()
         .map(|n| {
@@ -1290,14 +1323,25 @@ pub fn generate_bridge_columns_28d(
             let mut off_bonus = vec![0.0f64; td];
             let mut residual_bias = vec![[0.0f64; 4]; td];
             for d in 0..td {
+                let is_wend = (d % 7) >= 5;
                 if let Some(a) = best_state.get(n, d) {
                     let slot = prob.req_idx(d, a.shift as usize, a.skill as usize);
-                    if is_over || has_pen || best_state.coverage[slot] > prob.min_req[slot] {
+                    if is_wend && s6_over[n] {
+                        off_bonus[d] = -25.0;
+                    } else if is_over || has_pen || best_state.coverage[slot] > prob.min_req[slot] {
                         off_bonus[d] = -12.0;
                     }
                 }
                 for s in 0..ns.min(4) {
-                    if slot_opt_def[d * ns + s] || (is_slack_c0 && best_state.get(n, d).is_none()) {
+                    if is_wend
+                        && s6_slack[n]
+                        && best_state.get(n, d).is_none()
+                        && (s6_over_wend_mask[(d / 7) * ns + s] & prob.nurse_skills_mask[n]) != 0
+                    {
+                        residual_bias[d][s] = -25.0;
+                    } else if slot_opt_def[d * ns + s]
+                        || (is_slack_c0 && best_state.get(n, d).is_none())
+                    {
                         residual_bias[d][s] = -12.0;
                     }
                 }
@@ -2399,7 +2443,7 @@ pub fn polish_horizon_closed_loop_cg_mip(
         let _ = solved;
     }
 
-    // Extract Phase-1 CG LP-active 28-day columns & fractionality scores
+    // Extract ALL non-evictable Phase-1 CG LP-active 28-day basis columns (lambda > 1e-5) & fractionality scores
     let mut lp_active_cols: Vec<Vec<Vec<Option<SlotAssign>>>> = vec![Vec::new(); num_n];
     let mut lp_frac_score: Vec<f64> = vec![0.0; num_n];
     for n in 0..num_n {
@@ -2412,20 +2456,59 @@ pub fn polish_horizon_closed_loop_cg_mip(
         for (p_idx, &ci) in lp_col_indices[n].iter().enumerate() {
             if ci != usize::MAX {
                 let w = last_col_vals.get(ci).copied().unwrap_or(0.0);
-                if w > 1e-4 {
+                if w > 1e-5 {
                     lp_frac_score[n] += w * (1.0 - w);
                     active_pairs.push((w, p_idx));
                 }
             }
         }
         active_pairs.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
-        for (_, p_idx) in active_pairs.into_iter().take(6) {
+        for (_, p_idx) in active_pairs {
             let row: Vec<Option<SlotAssign>> = pools[n][p_idx]
                 .shifts
                 .iter()
                 .map(|c| c.map(|s| SlotAssign { shift: s, skill: pk }))
                 .collect();
             lp_active_cols[n].push(row);
+        }
+    }
+
+    // Direct LP-Basis + Elite z_{M,d,s,k} MIP (full fleet for N<=50, K=24 highest-LP-delta for N>50)
+    {
+        let basis_k = if num_n <= 50 { num_n } else { 24usize.min(num_n) };
+        let mut basis_sub: Vec<usize> = (0..num_n).collect();
+        if num_n > 50 {
+            basis_sub.sort_by(|&a, &b| {
+                let sa = lp_frac_score[a] * 30.0 + (state.nurse_penalties[a] as f64);
+                let sb = lp_frac_score[b] * 30.0 + (state.nurse_penalties[b] as f64);
+                sb.partial_cmp(&sa).unwrap_or(std::cmp::Ordering::Equal)
+            });
+            basis_sub.truncate(basis_k);
+        }
+        let basis_ms = if num_n <= 50 {
+            mip_budget_ms.min(5_000)
+        } else {
+            mip_budget_ms.min(2_500)
+        };
+        let empty_bridge = vec![Vec::new(); num_n];
+        if let Some((b_cand, b_status)) = solve_subfleet_28d_exact_mip(
+            prob,
+            state,
+            &basis_sub,
+            &lp_active_cols,
+            &empty_bridge,
+            &out_rosters,
+            basis_ms,
+        ) {
+            improved = true;
+            mip_cost = mip_cost.min(state.total_cost());
+            out_rosters.insert(0, b_cand);
+            eprintln!(
+                "  [STEP2-LPBASIS] k={} status={} cost={} (improved)",
+                basis_sub.len(),
+                b_status,
+                state.total_cost()
+            );
         }
     }
 
@@ -2533,10 +2616,92 @@ pub fn polish_horizon_closed_loop_cg_mip(
             }
             let w_len = w_end - w_start;
 
+            // Cohort-scoped WIN18 (K = 28 coupled nurses when N > 40 and w_len >= 16)
+            let win_active: Vec<usize> = if num_n > 40 && w_len >= 16 {
+                let target_k = 28usize.min(num_n);
+                let mut pen_ranked: Vec<(usize, f64)> = (0..num_n)
+                    .map(|n| {
+                        let c = &prob.contracts[prob.nurse_contract[n]];
+                        let worked = prob.nurse_history[n].init_assignments as usize
+                            + state.nurse_row(n).iter().filter(|a| a.is_some()).count();
+                        let over = worked.saturating_sub(c.max_assignments as usize) as f64;
+                        let sc = over * 30.0
+                            + (state.nurse_penalties[n] as f64)
+                            + lp_frac_score[n] * 25.0;
+                        (n, sc)
+                    })
+                    .collect();
+                pen_ranked.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+
+                let mut slack_ranked: Vec<(usize, f64)> = (0..num_n)
+                    .map(|n| {
+                        let c = &prob.contracts[prob.nurse_contract[n]];
+                        let worked = prob.nurse_history[n].init_assignments as usize
+                            + state.nurse_row(n).iter().filter(|a| a.is_some()).count();
+                        let slack = if c.max_assignments >= 20 {
+                            c.max_assignments.saturating_sub(worked as u16) as f64
+                        } else {
+                            0.0
+                        };
+                        let sc = slack * 20.0
+                            + if is_multi[n] { 8.0 } else { 0.0 }
+                            + lp_frac_score[n] * 20.0;
+                        (n, sc)
+                    })
+                    .collect();
+                slack_ranked
+                    .sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+
+                let mut in_w = vec![false; num_n];
+                let mut act = Vec::with_capacity(target_k);
+                let off = (cycle * 3) % num_n.max(1);
+                for i in 0..num_n {
+                    if act.len() >= target_k / 2 {
+                        break;
+                    }
+                    let n = pen_ranked[(off + i) % num_n].0;
+                    if !in_w[n] {
+                        in_w[n] = true;
+                        act.push(n);
+                    }
+                }
+                for i in 0..num_n {
+                    if act.len() >= target_k {
+                        break;
+                    }
+                    let n = slack_ranked[(off + i) % num_n].0;
+                    if !in_w[n] {
+                        in_w[n] = true;
+                        act.push(n);
+                    }
+                }
+                act
+            } else {
+                (0..num_n).collect()
+            };
+            let win_k = win_active.len();
+            let mut in_win_active = vec![false; num_n];
+            for &n in &win_active {
+                in_win_active[n] = true;
+            }
+            let mut win_fixed_cov = vec![0u16; w_len * ns * nk];
+            if win_k < num_n {
+                for n in 0..num_n {
+                    if in_win_active[n] {
+                        continue;
+                    }
+                    for i in 0..w_len {
+                        if let Some(a) = state.get(n, w_start + i) {
+                            win_fixed_cov[(i * ns + a.shift as usize) * nk + a.skill as usize] += 1;
+                        }
+                    }
+                }
+            }
+
             // Step A: Initial Pattern Pool (incumbent + CG LP slices + fast local edits)
-            let mut win_pools: Vec<Vec<WinPat>> = Vec::with_capacity(num_n);
-            let mut pat_seens: Vec<HashSet<u64>> = Vec::with_capacity(num_n);
-            for n in 0..num_n {
+            let mut win_pools: Vec<Vec<WinPat>> = Vec::with_capacity(win_k);
+            let mut pat_seens: Vec<HashSet<u64>> = Vec::with_capacity(win_k);
+            for &n in &win_active {
                 let mut pats: Vec<WinPat> = Vec::with_capacity(28);
                 let mut pat_seen: HashSet<u64> = HashSet::with_capacity(32);
                 let mut full_row: Vec<Option<SlotAssign>> = state.nurse_row(n).to_vec();
@@ -2674,7 +2839,7 @@ pub fn polish_horizon_closed_loop_cg_mip(
                 pat_seens.push(pat_seen);
             }
 
-            // Active window min/opt slots
+            // Active window min/opt slots (subtracting frozen nurses when cohort-scoped)
             let mut w_min_slots: Vec<(usize, usize, usize, u16)> = Vec::new();
             let mut w_opt_slots: Vec<(usize, usize, usize, u16)> = Vec::new();
             let mut w_slot_to_min = vec![usize::MAX; w_len * ns * nk];
@@ -2685,13 +2850,16 @@ pub fn polish_horizon_closed_loop_cg_mip(
                     for k in 0..nk {
                         let g_slot = prob.req_idx(d, s, k);
                         let w_slot = (i * ns + s) * nk + k;
-                        if prob.min_req[g_slot] > 0 {
+                        let fixed = win_fixed_cov[w_slot];
+                        let r_min = prob.min_req[g_slot].saturating_sub(fixed);
+                        if r_min > 0 {
                             w_slot_to_min[w_slot] = w_min_slots.len();
-                            w_min_slots.push((i, s, k, prob.min_req[g_slot]));
+                            w_min_slots.push((i, s, k, r_min));
                         }
-                        if prob.opt_req[g_slot] > 0 {
+                        let r_opt = prob.opt_req[g_slot].saturating_sub(fixed);
+                        if r_opt > 0 {
                             w_slot_to_opt[w_slot] = w_opt_slots.len();
-                            w_opt_slots.push((i, s, k, prob.opt_req[g_slot]));
+                            w_opt_slots.push((i, s, k, r_opt));
                         }
                     }
                 }
@@ -2699,7 +2867,7 @@ pub fn polish_horizon_closed_loop_cg_mip(
 
             // Step B: Multi-Round (2-3 Passes) Window LP Relaxation -> Window Duals -> RCSP Pricing
             let mut win_pi = vec![0.0f64; w_len * ns * nk];
-            let mut win_ds_duals = vec![vec![0.0f64; td * ns]; num_n];
+            let mut win_ds_duals = vec![vec![0.0f64; td * ns]; win_k];
             let max_lp_rounds = if w_len >= 18 { 2usize } else { 3usize };
             for lp_round in 0..max_lp_rounds {
                 if lp_round > 0 && win_sweep_ms.saturating_sub(sweep_start.elapsed().as_millis() as u64) < 350 {
@@ -2707,11 +2875,11 @@ pub fn polish_horizon_closed_loop_cg_mip(
                 }
                 win_pi.fill(0.0);
                 let mut lp_pb = ColProblem::default();
-                let mut lp_n_rows: Vec<Row> = Vec::with_capacity(num_n);
-                for _ in 0..num_n {
+                let mut lp_n_rows: Vec<Row> = Vec::with_capacity(win_k);
+                for _ in 0..win_k {
                     lp_n_rows.push(lp_pb.add_row(1.0..=1.0));
                 }
-                let lp_min_base = num_n;
+                let lp_min_base = win_k;
                 let mut lp_min_rows: Vec<Row> = Vec::with_capacity(w_min_slots.len());
                 for &(_, _, _, min_r) in &w_min_slots {
                     lp_min_rows.push(lp_pb.add_row((min_r as f64)..));
@@ -2735,11 +2903,11 @@ pub fn polish_horizon_closed_loop_cg_mip(
                     }
                 }
 
-                for n in 0..num_n {
+                for (ai, &n) in win_active.iter().enumerate() {
                     let m_group = nurse_mask_idx[n];
-                    for pat in &win_pools[n] {
+                    for pat in &win_pools[ai] {
                         let mut factors = Vec::with_capacity(w_len * 2 + 1);
-                        factors.push((lp_n_rows[n], 1.0));
+                        factors.push((lp_n_rows[ai], 1.0));
                         for (i, cell) in pat.shifts.iter().enumerate() {
                             if let Some(s_u8) = *cell {
                                 let s = s_u8 as usize;
@@ -2807,16 +2975,16 @@ pub fn polish_horizon_closed_loop_cg_mip(
                 for (o_idx, &(i, s, k, _)) in w_opt_slots.iter().enumerate() {
                     win_pi[(i * ns + s) * nk + k] += duals[lp_opt_base + o_idx].max(0.0);
                 }
-                for n in 0..num_n {
+                for (ai, &n) in win_active.iter().enumerate() {
                     let m_group = nurse_mask_idx[n];
                     for i in 0..w_len {
                         let d = w_start + i;
                         for s in 0..ns {
                             if m_group != usize::MAX {
                                 let raw = lp_link_idx[(m_group * w_len + i) * ns + s];
-                                win_ds_duals[n][d * ns + s] = (-duals[raw]).max(0.0);
+                                win_ds_duals[ai][d * ns + s] = (-duals[raw]).max(0.0);
                             } else {
-                                win_ds_duals[n][d * ns + s] =
+                                win_ds_duals[ai][d * ns + s] =
                                     win_pi[(i * ns + s) * nk + single_skill[n]];
                             }
                         }
@@ -2830,9 +2998,10 @@ pub fn polish_horizon_closed_loop_cg_mip(
                 } else {
                     4
                 };
-                let rcsp_priced: Vec<Vec<Vec<Option<SlotAssign>>>> = (0..num_n)
+                let rcsp_priced: Vec<Vec<Vec<Option<SlotAssign>>>> = (0..win_k)
                     .into_par_iter()
-                    .map(|n| {
+                    .map(|ai| {
+                        let n = win_active[ai];
                         let mut arc_masks = vec![[ArcMask::Free; 4]; td];
                         for d in 0..td {
                             if d < w_start || d >= w_end {
@@ -2854,7 +3023,7 @@ pub fn polish_horizon_closed_loop_cg_mip(
                         let mut scratch = RcspScratchHorizon::new(td, ns);
                         solve_nurse_rcsp_with_context(
                             n,
-                            &win_ds_duals[n],
+                            &win_ds_duals[ai],
                             &zero_bias,
                             &zero_off,
                             &arc_masks,
@@ -2867,21 +3036,21 @@ pub fn polish_horizon_closed_loop_cg_mip(
                     .collect();
 
                 let mut added_in_round = 0usize;
-                for n in 0..num_n {
+                for (ai, &n) in win_active.iter().enumerate() {
                     let mut full_row: Vec<Option<SlotAssign>> = state.nurse_row(n).to_vec();
                     let pk = if nurse_mask_idx[n] == usize::MAX {
                         single_skill[n] as u8
                     } else {
                         prob.nurse_primary_skill[n]
                     };
-                    for sched in &rcsp_priced[n] {
+                    for sched in &rcsp_priced[ai] {
                         let slice = to_shift_row(&sched[w_start..w_end]);
-                        if pat_seens[n].insert(hash_shift_row(&slice)) {
+                        if pat_seens[ai].insert(hash_shift_row(&slice)) {
                             for (i, d) in (w_start..w_end).enumerate() {
                                 full_row[d] = slice[i].map(|s| SlotAssign { shift: s, skill: pk });
                             }
                             if let Some(cost) = eval_nurse_horizon(n, &full_row, prob) {
-                                win_pools[n].push(WinPat {
+                                win_pools[ai].push(WinPat {
                                     shifts: slice,
                                     skills: None,
                                     full_cost: cost,
@@ -2897,15 +3066,15 @@ pub fn polish_horizon_closed_loop_cg_mip(
             }
 
             // Step C: 2-Skill Variant Materialization for Multi-Skilled Nurses
-            for n in 0..num_n {
+            for (ai, &n) in win_active.iter().enumerate() {
                 if nurse_mask_idx[n] == usize::MAX {
                     continue;
                 }
                 let mask = prob.nurse_skills_mask[n];
-                let num_base = win_pools[n].len().min(3);
+                let num_base = win_pools[ai].len().min(3);
                 let mut mat_pats: Vec<WinPat> = Vec::with_capacity(4);
                 for p_idx in 0..num_base {
-                    let pat = &win_pools[n][p_idx];
+                    let pat = &win_pools[ai][p_idx];
                     if pat.skills.is_some() {
                         continue;
                     }
@@ -2961,7 +3130,7 @@ pub fn polish_horizon_closed_loop_cg_mip(
                         break;
                     }
                 }
-                win_pools[n].extend(mat_pats);
+                win_pools[ai].extend(mat_pats);
             }
 
             let total_win_cols: usize = win_pools.iter().map(|p| p.len()).sum();
@@ -2969,12 +3138,12 @@ pub fn polish_horizon_closed_loop_cg_mip(
 
             // Step D: Build & Solve Zero-Big-M Window Set-Partitioning 0-1 MIP
             let mut cell_used = vec![false; multi_masks.len() * w_len * ns];
-            for n in 0..num_n {
+            for (ai, &n) in win_active.iter().enumerate() {
                 let m_group = nurse_mask_idx[n];
                 if m_group == usize::MAX {
                     continue;
                 }
-                for pat in &win_pools[n] {
+                for pat in &win_pools[ai] {
                     if pat.skills.is_some() {
                         continue;
                     }
@@ -2987,8 +3156,8 @@ pub fn polish_horizon_closed_loop_cg_mip(
             }
 
             let mut mip_pb = ColProblem::default();
-            let mut m_nurse_rows: Vec<Row> = Vec::with_capacity(num_n);
-            for _ in 0..num_n {
+            let mut m_nurse_rows: Vec<Row> = Vec::with_capacity(win_k);
+            for _ in 0..win_k {
                 m_nurse_rows.push(mip_pb.add_row(1.0..=1.0));
             }
             let mut m_min_rows: Vec<Row> = Vec::with_capacity(w_min_slots.len());
@@ -3006,13 +3175,13 @@ pub fn polish_horizon_closed_loop_cg_mip(
                 }
             }
 
-            let mut col_ranges: Vec<(usize, usize)> = Vec::with_capacity(num_n);
-            for n in 0..num_n {
+            let mut col_ranges: Vec<(usize, usize)> = Vec::with_capacity(win_k);
+            for (ai, &n) in win_active.iter().enumerate() {
                 let s_col = mip_pb.num_cols();
                 let m_group = nurse_mask_idx[n];
-                for pat in &win_pools[n] {
+                for pat in &win_pools[ai] {
                     let mut factors = Vec::with_capacity(w_len * 2 + 1);
-                    factors.push((m_nurse_rows[n], 1.0));
+                    factors.push((m_nurse_rows[ai], 1.0));
                     for (i, cell) in pat.shifts.iter().enumerate() {
                         if let Some(s_u8) = *cell {
                             let s = s_u8 as usize;
@@ -3106,8 +3275,8 @@ pub fn polish_horizon_closed_loop_cg_mip(
                 if vals.len() >= col_ranges.last().map(|r| r.1).unwrap_or(0) {
                     let mut cand = state.clone();
                     let mut valid = true;
-                    for n in 0..num_n {
-                        let (s_col, e_col) = col_ranges[n];
+                    for (ai, &n) in win_active.iter().enumerate() {
+                        let (s_col, e_col) = col_ranges[ai];
                         let Some(chosen_p) = (s_col..e_col).position(|c_idx| vals[c_idx] > 0.5)
                         else {
                             valid = false;
@@ -3118,7 +3287,7 @@ pub fn polish_horizon_closed_loop_cg_mip(
                         } else {
                             prob.nurse_primary_skill[n]
                         };
-                        let pat = &win_pools[n][chosen_p];
+                        let pat = &win_pools[ai][chosen_p];
                         for (i, d) in (w_start..w_end).enumerate() {
                             cand.nurse_row_mut(n)[d] = pat.shifts[i].map(|s| {
                                 let sk = pat
