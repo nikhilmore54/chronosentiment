@@ -399,7 +399,10 @@ def load_health(
         if ratio < 0.95 or ratio > 1.05:
             clock_divergence = {
                 "label": "CLOCK_DIVERGENCE",
-                "status": "HOST_SUSPEND_SUSPECTED",
+                "host_suspend_hypothesis": "HOST_SUSPEND_SUSPECTED",
+                "host_suspend_established": False,
+                # retained for back-compat readers; not an established explanation
+                "status": "CLOCK_DIVERGENCE",
                 "utc_elapsed_ms": calendar_wall_utc_ms,
                 "monotonic_elapsed_ms": observation_mono_ms,
                 "utc_minus_monotonic_ms": utc_minus_mono,
@@ -408,20 +411,26 @@ def load_health(
                 "auto_classified_as_outage": False,
                 "auto_classified_as_dq": False,
                 "alternate_explanations": [
-                    "Host suspension (Linux CLOCK_MONOTONIC excludes suspend)",
-                    "Wall-clock adjustment / step",
+                    "Wall-clock / CLOCK_REALTIME step or guest time sync",
+                    "Hypervisor pause that does not accumulate BOOTTIME−MONOTONIC",
+                    "Linux host suspend (hypothesis only; constrained if BOOTTIME≈MONOTONIC on same boot)",
                 ],
                 "corroboration_needed": [
                     "Paired UTC and mono stamps across journals (present)",
-                    "CLOCK_BOOTTIME vs CLOCK_MONOTONIC at next diagnostic snapshot",
-                    "Host suspend/resume records where available",
+                    "CLOCK_BOOTTIME vs CLOCK_MONOTONIC + boot_id (accumulated suspend since boot)",
+                    "Host suspend/resume or hypervisor pause records where available",
+                    "Wall-clock / NTP step evidence where available",
                     "WebSocket disconnect/reconnect timestamps around the interval",
                 ],
                 "note": (
-                    "UTC elapsed is the calendar observation-window denominator. "
-                    "Monotonic elapsed is a runtime diagnostic only — not actual connected time. "
-                    "Do not count the full UTC window as confirmed WebSocket-connected merely "
-                    "because no disconnect was recorded. Preserve as uncertain/unobserved coverage."
+                    "CLOCK_DIVERGENCE is retained when UTC and mono disagree. "
+                    "HOST_SUSPEND_SUSPECTED is a hypothesis only — not established from "
+                    "UTC−mono alone. Near-zero CLOCK_BOOTTIME−MONOTONIC on the same boot "
+                    "is difficult to reconcile with multi-hour Linux suspend. "
+                    "UTC elapsed remains the calendar observation-window denominator. "
+                    "Monotonic elapsed is a runtime diagnostic only — not connected time. "
+                    "Do not count the full UTC window as confirmed WebSocket-connected. "
+                    "Preserve divergent calendar spans as uncertain/unobserved coverage."
                 ),
             }
 
@@ -795,25 +804,54 @@ def _direction_label(ret: Optional[float], deadzone: float) -> str:
     return "up" if ret > 0 else "down"
 
 
-def analyze_diversity(windows: Sequence[WindowView]) -> Dict[str, Any]:
-    """Descriptive intra-session diversity from measured distributions (no regime scores)."""
+def analyze_diversity(
+    windows: Sequence[WindowView],
+    *,
+    shared_edges: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Descriptive intra-session diversity from measured distributions (no regime scores).
+
+    Feature definitions (resolution window W among usable windows):
+    - mean_child_rv: mean of per-1m realized vol inside W, where 1m RV =
+      sqrt(population variance of successive mid log-returns within that minute)
+    - mean_spread_bps: mean of per-1m mean((ask-bid)/mid*1e4) over BBO prints in each minute
+    - n_trades: count of aggTrade events received in W (activity proxy)
+    - mid_return: log(last_mid/first_mid) across W
+    - direction: up/down if |mid_return| > deadzone else stationary;
+      deadzone = session (or shared) p25 of |mid_return| on usable windows
+
+    Tertiles are computed on usable windows only. Session-internal tertiles are NOT
+    cross-session comparable; pass shared_edges for pooled thresholds.
+    Transitions count only calendar-adjacent usable pairs (no jumps across sparse/
+    gap/uncertain windows).
+    """
     usable = [w for w in windows if w.quality in ("valid", "partial_trailing") and w.n_bbo > 0]
     rvs = [w.mean_child_rv for w in usable if w.mean_child_rv is not None]
     spreads = [w.mean_spread_bps for w in usable if w.mean_spread_bps is not None]
     acts = [float(w.n_trades) for w in usable]
     rets = [w.mid_return for w in usable if w.mid_return is not None]
     abs_rets = [abs(r) for r in rets]
-    deadzone = _pct(abs_rets, 25) or 0.0
 
-    rv_e = _tertile_edges(rvs)
-    sp_e = _tertile_edges(spreads)
-    ac_e = _tertile_edges(acts)
+    if shared_edges:
+        deadzone = float(shared_edges.get("deadzone_abs_return") or 0.0)
+        rv_e = shared_edges.get("vol_edges")
+        sp_e = shared_edges.get("spread_edges")
+        ac_e = shared_edges.get("activity_edges")
+        edge_basis = shared_edges.get("basis", "shared")
+    else:
+        deadzone = _pct(abs_rets, 25) or 0.0
+        rv_e = _tertile_edges(rvs)
+        sp_e = _tertile_edges(spreads)
+        ac_e = _tertile_edges(acts)
+        edge_basis = "session_internal"
 
     labels = []
     for w in usable:
         labels.append(
             {
                 "start_ist": _ist(w.start_utc_ms),
+                "start_utc_ms": w.start_utc_ms,
+                "end_utc_ms": w.end_utc_ms,
                 "vol_band": _bucket(w.mean_child_rv or 0.0, rv_e) if w.mean_child_rv is not None else "unscored",
                 "spread_band": _bucket(w.mean_spread_bps or 0.0, sp_e)
                 if w.mean_spread_bps is not None
@@ -822,37 +860,63 @@ def analyze_diversity(windows: Sequence[WindowView]) -> Dict[str, Any]:
                 "direction": _direction_label(w.mid_return, deadzone),
                 "sign_flips": w.child_return_sign_flips,
                 "quality": w.quality,
+                "mean_child_rv": w.mean_child_rv,
+                "mean_spread_bps": w.mean_spread_bps,
+                "n_trades": w.n_trades,
+                "mid_return": w.mid_return,
             }
         )
 
     def transitions(key: str) -> Dict[str, Any]:
-        seq = [x[key] for x in labels]
+        """Count band changes only across calendar-adjacent usable windows."""
         c = Counter()
-        for a, b in zip(seq, seq[1:]):
-            if a != b:
-                c[f"{a}->{b}"] += 1
-        runs = []
-        if seq:
-            cur = seq[0]
+        n_eligible = 0
+        n_excluded_nonadjacent = 0
+        for i in range(len(usable) - 1):
+            a, b = usable[i], usable[i + 1]
+            if b.start_utc_ms != a.end_utc_ms:
+                n_excluded_nonadjacent += 1
+                continue
+            n_eligible += 1
+            la, lb = labels[i][key], labels[i + 1][key]
+            if la != lb:
+                c[f"{la}->{lb}"] += 1
+        # run lengths along calendar-adjacent chains only
+        runs: List[Tuple[str, int]] = []
+        if usable:
+            chain_key = labels[0][key]
             n = 1
-            for v in seq[1:]:
-                if v == cur:
+            for i in range(1, len(usable)):
+                if usable[i].start_utc_ms != usable[i - 1].end_utc_ms:
+                    runs.append((chain_key, n))
+                    chain_key = labels[i][key]
+                    n = 1
+                    continue
+                if labels[i][key] == chain_key:
                     n += 1
                 else:
-                    runs.append((cur, n))
-                    cur = v
+                    runs.append((chain_key, n))
+                    chain_key = labels[i][key]
                     n = 1
-            runs.append((cur, n))
+            runs.append((chain_key, n))
         return {
+            "n_eligible_adjacent_pairs": n_eligible,
+            "n_excluded_nonadjacent_usable_pairs": n_excluded_nonadjacent,
             "n_transitions": sum(c.values()),
+            "transition_rate": (sum(c.values()) / n_eligible) if n_eligible else None,
             "transition_counts": dict(c.most_common(20)),
             "run_length_mean": statistics.fmean([n for _, n in runs]) if runs else None,
             "run_length_max": max((n for _, n in runs), default=None),
             "n_runs": len(runs),
-            "state_counts": dict(Counter(seq)),
+            "state_counts": dict(Counter(x[key] for x in labels)),
+            "note": (
+                "Transitions counted only when consecutive usable windows are "
+                "calendar-adjacent (end_utc_ms of prior == start_utc_ms of next). "
+                "Pairs spanning sparse/gap/uncertain intervals are excluded."
+            ),
         }
 
-    # Cross-dimension co-occurrence (descriptive counts only)
+    # Cross-dimension co-occurrence (full occupancy, not top-N only)
     combo = Counter()
     for x in labels:
         combo[(x["vol_band"], x["spread_band"], x["activity_band"], x["direction"])] += 1
@@ -861,11 +925,40 @@ def analyze_diversity(windows: Sequence[WindowView]) -> Dict[str, Any]:
         "resolution": RESOLUTION_LABEL[windows[0].resolution_sec] if windows else None,
         "n_windows_total": len(windows),
         "n_windows_usable": len(usable),
+        "feature_definitions": {
+            "mean_child_rv": (
+                "Mean of per-1m realized vol in the window; 1m RV = sqrt(population "
+                "variance of successive mid log-returns within that minute)."
+            ),
+            "mean_spread_bps": (
+                "Mean of per-1m mean((ask-bid)/mid*1e4) over received BBO prints."
+            ),
+            "n_trades": "Count of aggTrade receipts in the window (activity proxy).",
+            "mid_return": "log(last_mid/first_mid) across the window.",
+            "direction": (
+                "up/down if |mid_return| > deadzone else stationary; "
+                "deadzone = p25 of |mid_return| on the threshold population."
+            ),
+        },
         "note": (
-            "Bands are session-internal tertiles of measured values — "
-            "not bull/bear/sideways regimes and not a diversity score."
+            "Bands are tertiles of measured values on usable windows — "
+            "not bull/bear/sideways regimes and not a diversity score. "
+            f"Threshold basis={edge_basis}."
         ),
+        "threshold_basis": edge_basis,
         "deadzone_abs_return": deadzone,
+        "tertile_thresholds": {
+            "vol_edges_mean_child_rv": {"p33": None if rv_e is None else rv_e[0], "p67": None if rv_e is None else rv_e[1]},
+            "spread_edges_mean_spread_bps": {
+                "p33": None if sp_e is None else sp_e[0],
+                "p67": None if sp_e is None else sp_e[1],
+            },
+            "activity_edges_n_trades": {
+                "p33": None if ac_e is None else ac_e[0],
+                "p67": None if ac_e is None else ac_e[1],
+            },
+            "direction_deadzone_abs_mid_return": deadzone,
+        },
         "distributions": {
             "mean_child_rv": _dist_summary(rvs),
             "mean_spread_bps": _dist_summary(spreads),
@@ -881,6 +974,16 @@ def analyze_diversity(windows: Sequence[WindowView]) -> Dict[str, Any]:
             "activity_band": transitions("activity_band"),
             "direction": transitions("direction"),
         },
+        "combo_occupancy": [
+            {
+                "vol": a,
+                "spread": b,
+                "activity": c,
+                "direction": d,
+                "n": n,
+            }
+            for (a, b, c, d), n in combo.most_common()
+        ],
         "combo_top": [
             {
                 "vol": a,
@@ -1546,18 +1649,36 @@ def build_sparse_uncertain_section(
                 ),
                 "note": "Neighbour diversity does not invent diversity inside the zero-BBO stretch.",
             },
-            "observed_sparse_activity": {
+            "observed_zero_bbo_receipt": {
                 "status": "present",
                 "establishes": (
-                    f"BBO update stream exhibited extended sparse/zero intensity for "
-                    f"{dur_ms/60000:.1f} min ({100.0 * dur_ms / wall_ms:.1f}% of session wall)."
+                    f"No bookTicker records were received during this interval "
+                    f"({dur_ms/60000:.1f} min; {100.0 * dur_ms / wall_ms:.1f}% of session wall). "
+                    "This is an observation about receipt, not a claim of market inactivity."
+                ),
+            },
+            "observed_sparse_activity": {
+                "status": "present_as_receipt_intensity_only",
+                "establishes": (
+                    f"BBO receipt intensity was zero across the interval "
+                    f"({dur_ms/60000:.1f} min). Do not equate with confirmed quiet market "
+                    "when observability is unresolved or clock divergence co-locates."
+                ),
+            },
+            "market_inactivity": {
+                "status": "not_established",
+                "establishes": (
+                    "Market inactivity requires corroborating evidence beyond zero BBO "
+                    "receipt; not claimed here."
                 ),
             },
             "unresolved_observability": {
                 "status": "open" if cause_status == "cause_unresolved" else "resolved_transport",
                 "establishes": (
-                    "Available evidence cannot reliably distinguish quiet/unchanged BBO "
-                    "market behaviour from a possible stream or measurement problem. "
+                    "Available evidence cannot establish whether missing updates reflect "
+                    "market behaviour or unavailable capture infrastructure "
+                    "(stream stall, wall-clock step creating unobserved calendar span, "
+                    "or host/hypervisor pause). "
                     "aggTrade does not independently prove bookTicker health "
                     "(Coverage Plan corroboration limit)."
                 ),
@@ -1584,17 +1705,21 @@ def build_sparse_uncertain_section(
                 "interval_research_findings": findings,
                 "interpretation": {
                     "observed": (
-                        f"Observed sparse / zero bookTicker activity for {dur_ms/60000:.1f} min "
-                        f"({100.0 * dur_ms / wall_ms:.1f}% of session wall); "
-                        f"planned window remains in the denominator."
+                        f"Observed zero-BBO receipt for {dur_ms/60000:.1f} min "
+                        f"({100.0 * dur_ms / wall_ms:.1f}% of session wall) with unresolved "
+                        f"observability; planned window remains in the denominator. "
+                        f"Not established as quiet-market behaviour."
                     ),
                     "possible_explanations": [
                         "Relatively unchanged BBO (no native bookTicker updates)",
                         "Low market activity / sparse trading",
                         "Stream-observability issue while socket remained connected",
+                        "Wall-clock / REALTIME step creating an unobserved calendar span",
+                        "Host/hypervisor pause (HOST_SUSPEND_SUSPECTED hypothesis only)",
                     ],
                     "unresolved_uncertainty": (
-                        "Cause not established. Connected + no BBO ≠ automatic outage. "
+                        "Cause not established. Zero-BBO receipt ≠ market inactivity. "
+                        "Connected + no BBO ≠ automatic outage. "
                         "Recorded disconnects are confirmed transport interruptions (listed separately). "
                         "No interpolation / no stale-as-current pricing. No bull/bear from update frequency."
                     ),
@@ -1732,34 +1857,54 @@ def research_outcome_triad(report: Dict[str, Any]) -> Dict[str, Any]:
             ),
             "evidence_pointer": "diversity_by_resolution.5m",
         },
-        "observed_sparse_activity": {
+        "observed_zero_bbo_receipt": {
             "status": "present" if top else "absent",
             "summary": (
                 (
-                    f"Market-data stream exhibited prolonged low/zero bookTicker update intensity: "
-                    f"{top['duration_ms']/60000:.1f} min "
+                    f"No bookTicker records received for {top['duration_ms']/60000:.1f} min "
                     f"({100.0 * (top.get('fraction_of_session_wall') or 0):.1f}% of wall) "
-                    f"{top['start_ist']} → {top['end_ist']}."
+                    f"{top['start_ist']} → {top['end_ist']} — receipt observation only; "
+                    f"not established as market inactivity."
                 )
                 if top
                 else "No multi-minute zero-BBO stretch exceeding the reporting threshold."
             ),
             "evidence_pointer": "sparse_and_uncertain.intervals",
         },
+        "observed_sparse_activity": {
+            "status": "present_as_receipt_intensity_only" if top else "absent",
+            "summary": (
+                (
+                    f"Zero BBO receipt intensity over {top['duration_ms']/60000:.1f} min "
+                    f"{top['start_ist']} → {top['end_ist']}. "
+                    f"Do not interpret as confirmed quiet market under unresolved observability."
+                )
+                if top
+                else "No multi-minute zero-BBO stretch exceeding the reporting threshold."
+            ),
+            "evidence_pointer": "sparse_and_uncertain.intervals",
+        },
+        "market_inactivity": {
+            "status": "not_established",
+            "summary": "Zero-BBO receipt alone does not establish market inactivity.",
+            "evidence_pointer": "sparse_and_uncertain.intervals[].interval_research_findings",
+        },
         "unresolved_observability": {
             "status": "open" if top and top.get("interpretation", {}).get("cause_status") == "cause_unresolved" else "n/a",
             "summary": (
-                "Insufficient evidence to distinguish quiet/unchanged BBO market behaviour "
-                "from a possible stream-observability issue. Transport remained largely "
-                "connected; aggTrade is independent corroboration only. Cause unresolved."
+                "Cannot establish whether missing updates reflect market behaviour or "
+                "unavailable capture infrastructure (stream stall, wall-clock step, or "
+                "host/hypervisor pause). Journal 'connected' spans are not confirmed "
+                "connectivity under CLOCK_DIVERGENCE. aggTrade does not prove bookTicker health."
                 if top
                 else "No open sparse-cause investigation."
             ),
             "evidence_pointer": "sparse_and_uncertain.intervals[].interpretation",
         },
         "goal": (
-            "Reveal where evidence is strong, where it is sparse, and where we still do not "
-            "know enough — not to make the coverage report look complete."
+            "Reveal where evidence is strong, where receipt is absent, and where we still do not "
+            "know enough — not to make the coverage report look complete, and not to confuse "
+            "missing observations with observations of a quiet market."
         ),
     }
 
@@ -1783,9 +1928,12 @@ def coverage_findings(report: Dict[str, Any]) -> List[str]:
     cd = v.get("clock_divergence")
     if cd:
         findings.append(
-            f"Clock interpretation: {cd.get('status')} / {cd.get('label')} — "
+            f"Clock interpretation: label={cd.get('label')} · "
+            f"host_suspend_hypothesis={cd.get('host_suspend_hypothesis', 'HOST_SUSPEND_SUSPECTED')} "
+            f"(established={cd.get('host_suspend_established', False)}) — "
             f"not auto host-suspend, not auto-outage, not auto-DQ; "
-            f"suspected interval remains uncertain/unobserved coverage."
+            f"divergent calendar spans remain uncertain/unobserved coverage. "
+            f"Do not infer suspend from UTC−mono alone; check BOOTTIME−MONOTONIC on same boot."
         )
     cte = v.get("connected_time_estimate") or {}
     findings.append(
@@ -1831,7 +1979,9 @@ def coverage_findings(report: Dict[str, Any]) -> List[str]:
         findings.append(
             "Research outcomes kept separate: "
             f"behavioural diversity={triad.get('observed_behavioural_diversity', {}).get('status')}; "
-            f"sparse activity={triad.get('observed_sparse_activity', {}).get('status')}; "
+            f"zero-BBO receipt={triad.get('observed_zero_bbo_receipt', {}).get('status')}; "
+            f"sparse receipt intensity={triad.get('observed_sparse_activity', {}).get('status')}; "
+            f"market inactivity={triad.get('market_inactivity', {}).get('status')}; "
             f"unresolved observability={triad.get('unresolved_observability', {}).get('status')}."
         )
     d5 = report["diversity_by_resolution"].get("5m", {})
@@ -1949,9 +2099,12 @@ def build_report(
         "confirmed_connected_ms": None,
         "status": "uncertain_under_clock_divergence" if cd0 else "health_segments_only",
         "note": (
-            "Health-journal segments without disconnects are NOT proof of continuous "
-            "WebSocket connectivity across a HOST_SUSPEND_SUSPECTED interval. "
-            "Monotonic elapsed is not actual connected time."
+            "Journal-derived connected segments are preserved as a separate measurement "
+            "only — NOT proof of actual network/WebSocket connectivity under "
+            "CLOCK_DIVERGENCE (a process may resume after host pause or wall-clock step "
+            "without having maintained the socket throughout the stamped UTC span). "
+            "Monotonic elapsed is not actual connected time. "
+            "When clock divergence is present, confirmed_connected_ms remains null."
         ),
     }
     # For sparse % denominator keep calendar wall; avoid calling it connected
@@ -1964,6 +2117,7 @@ def build_report(
     by_res = {sec: rollup_nonoverlapping(minutes, sec) for sec in RESOLUTIONS_SEC}
     diversity = {RESOLUTION_LABEL[sec]: analyze_diversity(wins) for sec, wins in by_res.items() if sec >= 300}
 
+    # Overlapping diagnostic counters (legacy; may not sum to planned)
     n_valid = sum(
         1
         for m in minutes
@@ -1972,6 +2126,19 @@ def build_report(
     n_zero = sum(1 for m in minutes if m.n_bbo == 0)
     n_gap = sum(1 for m in minutes if m.overlaps_transport_gap)
     n_low = sum(1 for m in minutes if m.connected_fraction < 0.99)
+
+    # Mutually exclusive 1m partition (sums to planned minutes)
+    exclusive = Counter()
+    for m in minutes:
+        if m.overlaps_transport_gap:
+            exclusive["transport_gap_overlap"] += 1
+        elif m.connected_fraction < 0.99:
+            exclusive["low_connected_no_gap"] += 1
+        elif m.n_bbo == 0:
+            exclusive["zero_bbo_receipt"] += 1
+        else:
+            exclusive["valid_bbo"] += 1
+    exclusive_sum = sum(exclusive.values())
 
     # Market behaviour series at 5m (compact)
     series_5m = [w.as_dict() for w in by_res[300]]
@@ -1982,6 +2149,76 @@ def build_report(
         book_path=book,
         trade_path=trade if trade.exists() else None,
     )
+    # Reconcile zero-BBO minutes inside vs outside named material stretches
+    material = sparse_section.get("material_sparse_stretches") or []
+    material_ranges: List[Tuple[int, int]] = []
+    for stretch in material:
+        for iv in sparse_section.get("intervals") or []:
+            if iv.get("start_ist") == stretch.get("start_ist") and iv.get("end_ist") == stretch.get(
+                "end_ist"
+            ):
+                material_ranges.append((int(iv["start_utc_ms"]), int(iv["end_utc_ms"])))
+                break
+    n_zero_in_material = 0
+    residual_zero: List[Dict[str, Any]] = []
+    for m in minutes:
+        if m.n_bbo != 0:
+            continue
+        in_material = any(a <= m.minute_utc_ms < b for a, b in material_ranges)
+        if in_material:
+            n_zero_in_material += 1
+        else:
+            residual_zero.append(
+                {
+                    "minute_ist": _ist(m.minute_utc_ms),
+                    "minute_utc_ms": m.minute_utc_ms,
+                    "n_trades": m.n_trades,
+                    "connected_fraction": m.connected_fraction,
+                    "overlaps_transport_gap": m.overlaps_transport_gap,
+                }
+            )
+    residual_runs: List[Dict[str, Any]] = []
+    if residual_zero:
+        rs = residual_zero[0]["minute_utc_ms"]
+        prev = rs
+        n = 1
+        trades = residual_zero[0]["n_trades"]
+        for row in residual_zero[1:]:
+            if row["minute_utc_ms"] == prev + 60_000:
+                prev = row["minute_utc_ms"]
+                n += 1
+                trades += row["n_trades"]
+            else:
+                residual_runs.append(
+                    {
+                        "start_ist": _ist(rs),
+                        "end_ist": _ist(prev + 60_000),
+                        "n_zero_bbo_minutes": n,
+                        "n_trades_in_run": trades,
+                    }
+                )
+                rs = prev = row["minute_utc_ms"]
+                n = 1
+                trades = row["n_trades"]
+        residual_runs.append(
+            {
+                "start_ist": _ist(rs),
+                "end_ist": _ist(prev + 60_000),
+                "n_zero_bbo_minutes": n,
+                "n_trades_in_run": trades,
+            }
+        )
+    sparse_section["zero_bbo_reconciliation"] = {
+        "n_zero_bbo_minutes_total": n_zero,
+        "n_zero_bbo_in_material_stretches": n_zero_in_material,
+        "n_zero_bbo_outside_material_stretches": n_zero - n_zero_in_material,
+        "material_stretch_minute_sum": sum(int(s.get("duration_min") or 0) for s in material),
+        "residual_runs": residual_runs,
+        "note": (
+            "Material stretches are named ≥5% wall zero-BBO runs. Residual zero-BBO "
+            "minutes outside those stretches are listed as contiguous residual runs."
+        ),
+    }
     # Back-compat alias for earlier findings pointers
     uncertain = sparse_section.get("intervals") or []
 
@@ -2042,7 +2279,7 @@ def build_report(
             "note": (
                 "Event volume ≠ coverage sufficiency. Coverage denominator = UTC "
                 "session_start → snapshot/session_stop. Monotonic elapsed is diagnostic only. "
-                "UTC−mono = CLOCK_DIVERGENCE / HOST_SUSPEND_SUSPECTED (not auto-classified). "
+                "Material UTC−mono → CLOCK_DIVERGENCE; HOST_SUSPEND_SUSPECTED is hypothesis only. "
                 "Session-wide average rate is not diversity."
             ),
         },
@@ -2052,6 +2289,22 @@ def build_report(
             "n_zero_bbo_minutes": n_zero,
             "n_gap_qualified_minutes": n_gap,
             "n_low_connected_minutes": n_low,
+            "overlapping_counter_note": (
+                "n_valid / n_zero_bbo / n_gap_qualified / n_low_connected are overlapping "
+                "diagnostics and must not be summed to planned minutes."
+            ),
+            "exclusive_1m_partition": {
+                "valid_bbo": exclusive["valid_bbo"],
+                "zero_bbo_receipt": exclusive["zero_bbo_receipt"],
+                "transport_gap_overlap": exclusive["transport_gap_overlap"],
+                "low_connected_no_gap": exclusive["low_connected_no_gap"],
+                "sum": exclusive_sum,
+                "equals_planned": exclusive_sum == len(minutes),
+                "rule": (
+                    "Priority: transport_gap_overlap > low_connected_no_gap > "
+                    "zero_bbo_receipt > valid_bbo. Mutually exclusive; sums to planned."
+                ),
+            },
             "valid_window_counts_nonoverlapping": {
                 RESOLUTION_LABEL[sec]: {
                     "n_windows": len(wins),
@@ -2059,6 +2312,13 @@ def build_report(
                     "n_qualified_gap": sum(1 for w in wins if w.quality == "qualified_gap"),
                     "n_sparse": sum(1 for w in wins if w.quality == "sparse"),
                     "n_partial_trailing": sum(1 for w in wins if w.quality == "partial_trailing"),
+                    "quality_sum_equals_n_windows": len(wins)
+                    == sum(
+                        1
+                        for w in wins
+                        if w.quality
+                        in ("valid", "qualified_gap", "sparse", "partial_trailing", "disconnected")
+                    ),
                 }
                 for sec, wins in by_res.items()
             },
@@ -2243,10 +2503,21 @@ def render_markdown(report: Dict[str, Any]) -> str:
     q = report["evidence_quality"]
     lines.append("")
     lines.append(
-        f"Planned 1m buckets: **{q['n_planned_minutes']}** · valid: **{q['n_valid_minutes']}** · "
+        f"Planned 1m buckets: **{q['n_planned_minutes']}** · "
+        f"overlapping diagnostics — valid: **{q['n_valid_minutes']}** · "
         f"zero-BBO: **{q['n_zero_bbo_minutes']}** · gap-qualified: **{q['n_gap_qualified_minutes']}** · "
-        f"low-connected: **{q['n_low_connected_minutes']}**"
+        f"low-connected: **{q['n_low_connected_minutes']}** "
+        f"(do not sum overlapping counters)."
     )
+    ex = q.get("exclusive_1m_partition") or {}
+    if ex:
+        lines.append("")
+        lines.append(
+            f"Exclusive 1m partition (sums to planned={ex.get('equals_planned')}): "
+            f"valid_bbo={ex.get('valid_bbo')} · zero_bbo_receipt={ex.get('zero_bbo_receipt')} · "
+            f"transport_gap_overlap={ex.get('transport_gap_overlap')} · "
+            f"low_connected_no_gap={ex.get('low_connected_no_gap')} · sum={ex.get('sum')}."
+        )
     lines.append("")
     lines.append(
         "Non-overlapping windows only count as independent analytical units; "
@@ -2310,6 +2581,28 @@ def render_markdown(report: Dict[str, Any]) -> str:
                 f"| {m['start_ist']} | {m['end_ist']} | {m['duration_min']:.1f} | "
                 f"{m['pct_of_session']:.1f}% |"
             )
+        lines.append("")
+    zbr = sparse.get("zero_bbo_reconciliation") or {}
+    if zbr:
+        lines.append("### Zero-BBO bucket reconciliation")
+        lines.append("")
+        lines.append(
+            f"Total zero-BBO minutes: **{zbr.get('n_zero_bbo_minutes_total')}** · "
+            f"in material stretches: **{zbr.get('n_zero_bbo_in_material_stretches')}** · "
+            f"outside material: **{zbr.get('n_zero_bbo_outside_material_stretches')}**."
+        )
+        lines.append("")
+        residual = zbr.get("residual_runs") or []
+        if residual:
+            lines.append("| Residual run start (IST) | End (IST) | Zero-BBO min | Trades in run |")
+            lines.append("| --- | --- | ---: | ---: |")
+            for r in residual:
+                lines.append(
+                    f"| {r['start_ist']} | {r['end_ist']} | {r['n_zero_bbo_minutes']} | "
+                    f"{r['n_trades_in_run']} |"
+                )
+            lines.append("")
+        lines.append(f"_{zbr.get('note')}_")
         lines.append("")
     cti = sparse.get("confirmed_transport_interruptions") or []
     if cti:
@@ -2436,10 +2729,14 @@ def render_markdown(report: Dict[str, Any]) -> str:
         lines.append("| --- | --- | --- |")
         for key, title in (
             ("observed_behavioural_diversity", "Observed behavioural diversity"),
-            ("observed_sparse_activity", "Observed sparse activity"),
+            ("observed_zero_bbo_receipt", "Observed zero-BBO receipt"),
+            ("observed_sparse_activity", "Observed sparse receipt intensity"),
+            ("market_inactivity", "Market inactivity"),
             ("unresolved_observability", "Unresolved observability"),
         ):
             block = irf.get(key) or {}
+            if not block:
+                continue
             lines.append(
                 f"| {title} | **{block.get('status')}** | {block.get('establishes')} |"
             )
@@ -2460,10 +2757,14 @@ def render_markdown(report: Dict[str, Any]) -> str:
         lines.append("| --- | --- | --- |")
         for key, title in (
             ("observed_behavioural_diversity", "Observed behavioural diversity"),
-            ("observed_sparse_activity", "Observed sparse activity"),
+            ("observed_zero_bbo_receipt", "Observed zero-BBO receipt"),
+            ("observed_sparse_activity", "Observed sparse receipt intensity"),
+            ("market_inactivity", "Market inactivity"),
             ("unresolved_observability", "Unresolved observability"),
         ):
             block = triad.get(key) or {}
+            if not block:
+                continue
             lines.append(
                 f"| {title} | **{block.get('status')}** | {block.get('summary')} |"
             )

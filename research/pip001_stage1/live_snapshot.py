@@ -3,8 +3,8 @@
 Coverage Plan v0.1.1 clocks (revised interpretation):
 - receive_utc_ms → calendar observation-window denominator (session_start → cutoff/stop)
 - capture mono_ns → runtime-duration diagnostic (not actual connected time)
-- UTC − mono → CLOCK_DIVERGENCE / HOST_SUSPEND_SUSPECTED (not auto-classified)
-- Diagnostic snapshot also records CLOCK_BOOTTIME vs CLOCK_MONOTONIC where supported
+- UTC − mono → CLOCK_DIVERGENCE (established when material); HOST_SUSPEND_SUSPECTED hypothesis only
+- Diagnostic snapshot records CLOCK_BOOTTIME vs CLOCK_MONOTONIC + boot_id where supported
 
 Does not interrupt capture. Stage 1 capture code remains frozen.
 Writes a fixed-prefix snapshot (byte offsets) for offline analysis while leaving
@@ -36,19 +36,39 @@ def _ist(ms: int) -> str:
 
 
 def host_clock_probe() -> Dict[str, Any]:
-    """Capture CLOCK_BOOTTIME vs CLOCK_MONOTONIC at diagnostic snapshot time."""
+    """Capture CLOCK_BOOTTIME vs CLOCK_MONOTONIC at diagnostic snapshot time.
+
+    BOOTTIME−MONOTONIC is accumulated suspend time since boot on Linux, not a
+    flag for whether the machine is suspended at the instant of the probe.
+    A near-zero difference on the same boot constrains (does not support)
+    multi-hour Linux host-suspend as the explanation for historical UTC≫mono.
+    """
     mono_ns = time.monotonic_ns()
+    boot_id = None
+    try:
+        boot_id = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+    except OSError:
+        boot_id = None
+    uptime_s = None
+    try:
+        uptime_s = float(Path("/proc/uptime").read_text().split()[0])
+    except (OSError, ValueError, IndexError):
+        uptime_s = None
     out: Dict[str, Any] = {
         "analyzer_monotonic_ns": mono_ns,
+        "boot_id": boot_id,
+        "uptime_s": uptime_s,
         "clock_boottime_supported": hasattr(time, "CLOCK_BOOTTIME"),
         "clock_boottime_ns": None,
         "clock_monotonic_ns": None,
         "boottime_minus_monotonic_ms": None,
         "note": (
-            "Linux CLOCK_MONOTONIC excludes suspend; CLOCK_BOOTTIME includes it. "
-            "A material boottime−monotonic gap at snapshot time supports host-suspend "
-            "hypothesis for contemporaneous divergence. Historical journal divergence "
-            "is corroborated separately via paired UTC/mono stamps."
+            "Linux CLOCK_BOOTTIME includes accumulated suspend; CLOCK_MONOTONIC does not. "
+            "Their difference is accumulated suspended time since boot — not whether the "
+            "host is suspended at probe instant. A near-zero difference on the same boot is "
+            "difficult to reconcile with multi-hour historical Linux suspend. "
+            "UTC≫mono may instead reflect wall-clock/REALTIME step or other clock-domain "
+            "effects; do not infer host suspend from UTC−mono alone."
         ),
     }
     if hasattr(time, "CLOCK_BOOTTIME"):
@@ -318,25 +338,44 @@ def take_atomic_snapshot(
             ),
             "host_clock_probe": host_clocks,
             "interpretation": {
-                "status": (
-                    "HOST_SUSPEND_SUSPECTED"
+                "label": (
+                    "CLOCK_DIVERGENCE"
                     if (
                         wall_utc_ms
                         and wall_mono_ms
                         and wall_utc_ms > 0
-                        and (wall_mono_ms / wall_utc_ms) < 0.95
+                        and abs(1.0 - (wall_mono_ms / wall_utc_ms)) > 0.05
                     )
                     else "CLOCKS_ALIGNED"
                 ),
-                "label": "CLOCK_DIVERGENCE",
+                "host_suspend_hypothesis": "HOST_SUSPEND_SUSPECTED",
+                "host_suspend_established": False,
+                "boottime_constraint": (
+                    "near_zero_boottime_minus_monotonic_constrains_linux_suspend_on_same_boot"
+                    if (
+                        host_clocks.get("boottime_minus_monotonic_ms") is not None
+                        and abs(float(host_clocks["boottime_minus_monotonic_ms"])) < 1000.0
+                        and wall_utc_ms
+                        and wall_mono_ms
+                        and wall_utc_ms > 0
+                        and (wall_mono_ms / wall_utc_ms) < 0.95
+                    )
+                    else None
+                ),
+                "alternate_explanations": [
+                    "Wall-clock / CLOCK_REALTIME step or guest time sync",
+                    "Hypervisor pause that does not accumulate BOOTTIME−MONOTONIC",
+                    "Linux host suspend (hypothesis only — constrained if BOOTTIME≈MONOTONIC)",
+                ],
                 "auto_classified_as_host_suspend": False,
                 "auto_classified_as_outage": False,
                 "auto_classified_as_dq": False,
                 "note": (
-                    "Material UTC≫mono is consistent with Linux CLOCK_MONOTONIC excluding "
-                    "suspend, but wall-clock adjustment remains possible. Do not equate "
-                    "monotonic elapsed with connected time; do not assume full UTC window "
-                    "was WebSocket-connected absent disconnects."
+                    "Retain CLOCK_DIVERGENCE when UTC and mono disagree. "
+                    "HOST_SUSPEND_SUSPECTED is a hypothesis only — not established. "
+                    "Near-zero CLOCK_BOOTTIME−CLOCK_MONOTONIC on the same boot is "
+                    "inconsistent with multi-hour Linux suspend accumulation. "
+                    "Do not equate monotonic elapsed with connected time."
                 ),
             },
         },

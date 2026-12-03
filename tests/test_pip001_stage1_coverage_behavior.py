@@ -105,7 +105,16 @@ class TestSparseUncertainSection(unittest.TestCase):
         self.assertEqual(dossier["market_behaviour"]["mid_return_bps"]["status"], "unavailable")
         self.assertIn("context_A_preceding_15m", top["neighbour_context"])
         self.assertFalse(top["neighbour_context"]["continuity_across_boundary"])
-        self.assertEqual(top["interval_research_findings"]["observed_sparse_activity"]["status"], "present")
+        self.assertEqual(
+            top["interval_research_findings"]["observed_zero_bbo_receipt"]["status"], "present"
+        )
+        self.assertEqual(
+            top["interval_research_findings"]["observed_sparse_activity"]["status"],
+            "present_as_receipt_intensity_only",
+        )
+        self.assertEqual(
+            top["interval_research_findings"]["market_inactivity"]["status"], "not_established"
+        )
         self.assertEqual(top["interval_research_findings"]["unresolved_observability"]["status"], "open")
         self.assertTrue(section["rules"]["connected_without_bbo_not_auto_outage"])
         self.assertTrue(section["rules"]["recorded_disconnect_is_confirmed_transport_interruption"])
