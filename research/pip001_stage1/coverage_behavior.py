@@ -102,9 +102,21 @@ class MinuteAgg:
     sum_ask_qty: float = 0.0
     n_qty: int = 0
     max_inter_event_ms: int = 0
+    n_inter_event_gaps: int = 0
+    sum_inter_event_ms: float = 0.0
+    # reservoir of gap samples for median (bounded)
+    gap_samples_ms: List[int] = field(default_factory=list)
     first_recv_ms: Optional[int] = None
     last_recv_ms: Optional[int] = None
+    first_mono_ns: Optional[int] = None
+    last_mono_ns: Optional[int] = None
     epochs: set = field(default_factory=set)
+    # DQ counters (bookTicker)
+    n_dup_u: int = 0
+    n_reorder_u: int = 0
+    n_u_numerical_gaps: int = 0
+    n_crossed: int = 0
+    n_locked: int = 0
     # trades
     n_trades: int = 0
     trade_qty: float = 0.0
@@ -114,6 +126,8 @@ class MinuteAgg:
     overlaps_transport_gap: bool = False
     connected_fraction: float = 1.0
 
+    _GAP_RESERVOIR = 64
+
     def observe_bbo(
         self,
         *,
@@ -122,26 +136,54 @@ class MinuteAgg:
         bid_qty: float,
         ask_qty: float,
         recv_ms: int,
+        mono_ns: Optional[int],
         epoch: Optional[int],
         bbo_ok: bool,
         dq_flags: Sequence[str],
+        u_diag: Optional[Dict[str, Any]],
         prev_mid: Optional[float],
         prev_recv_ms: Optional[int],
     ) -> Optional[float]:
         self.n_bbo += 1
-        if bbo_ok and not dq_flags:
+        flags = list(dq_flags or [])
+        if bbo_ok and not flags:
             self.n_bbo_ok += 1
         else:
             self.n_bbo_dq += 1
+        if "CROSSED_BOOK" in flags:
+            self.n_crossed += 1
+        if "LOCKED_BOOK" in flags:
+            self.n_locked += 1
+        if u_diag:
+            if u_diag.get("dup"):
+                self.n_dup_u += 1
+            if u_diag.get("reorder"):
+                self.n_reorder_u += 1
+            if u_diag.get("numerical_gap"):
+                self.n_u_numerical_gaps += 1
         if epoch is not None:
             self.epochs.add(int(epoch))
         if self.first_recv_ms is None:
             self.first_recv_ms = recv_ms
         self.last_recv_ms = recv_ms
+        if mono_ns is not None:
+            if self.first_mono_ns is None:
+                self.first_mono_ns = int(mono_ns)
+            self.last_mono_ns = int(mono_ns)
         if prev_recv_ms is not None:
             gap = recv_ms - prev_recv_ms
-            if gap > self.max_inter_event_ms:
-                self.max_inter_event_ms = gap
+            if gap >= 0:
+                self.n_inter_event_gaps += 1
+                self.sum_inter_event_ms += gap
+                if gap > self.max_inter_event_ms:
+                    self.max_inter_event_ms = gap
+                # bounded reservoir for median
+                if len(self.gap_samples_ms) < self._GAP_RESERVOIR:
+                    self.gap_samples_ms.append(gap)
+                else:
+                    # replace periodically to keep spread of samples
+                    idx = self.n_inter_event_gaps % self._GAP_RESERVOIR
+                    self.gap_samples_ms[idx] = gap
 
         if self.first_mid is None:
             self.first_mid = mid
@@ -386,9 +428,11 @@ def stream_minutes(
                 bid_qty=bq,
                 ask_qty=aq,
                 recv_ms=recv,
+                mono_ns=int(o["mono_ns"]) if o.get("mono_ns") is not None else None,
                 epoch=epoch,
                 bbo_ok=bool(o.get("bbo_ok", True)),
                 dq_flags=o.get("dq_flags") or [],
+                u_diag=o.get("u_diag"),
                 prev_mid=prev_mid,
                 prev_recv_ms=prev_recv,
             )
@@ -766,15 +810,346 @@ def nested_stability(minutes: Sequence[MinuteAgg]) -> Dict[str, Any]:
     return {"hours": nested}
 
 
+def _metric(
+    *,
+    value: Any,
+    status: str,
+    unit: Optional[str] = None,
+    note: Optional[str] = None,
+) -> Dict[str, Any]:
+    """status: directly_observed | derived | unavailable | unreliable."""
+    return {"value": value, "status": status, "unit": unit, "note": note}
+
+
+def _gap_stats_from_minutes(chunk: Sequence[MinuteAgg]) -> Dict[str, Any]:
+    samples: List[int] = []
+    max_gap = 0
+    n = 0
+    s = 0.0
+    for m in chunk:
+        n += m.n_inter_event_gaps
+        s += m.sum_inter_event_ms
+        if m.max_inter_event_ms > max_gap:
+            max_gap = m.max_inter_event_ms
+        samples.extend(m.gap_samples_ms)
+    if n == 0 and not samples:
+        return {
+            "n_gaps": 0,
+            "median_ms": None,
+            "mean_ms": None,
+            "max_ms": None,
+            "status": "unavailable",
+            "note": "No intra-window BBO inter-receive gaps (zero or single observation).",
+        }
+    med = _pct([float(x) for x in samples], 50) if samples else None
+    return {
+        "n_gaps": n,
+        "median_ms": med,
+        "mean_ms": (s / n) if n else None,
+        "max_ms": max_gap if max_gap > 0 else None,
+        "status": "derived",
+        "note": "Median from per-minute gap reservoir samples; max is exact within streamed minutes.",
+    }
+
+
+def _profile_chunk(
+    chunk: Sequence[MinuteAgg],
+    *,
+    label: str,
+    health: Dict[str, Any],
+    continuity_claimed: bool = False,
+) -> Dict[str, Any]:
+    """Comparable window profile for sparse / neighbour / session context."""
+    if not chunk:
+        return {
+            "label": label,
+            "n_minutes": 0,
+            "continuity_claimed": False,
+            "note": "empty window",
+            "measurements": {},
+        }
+    start_ms = chunk[0].minute_utc_ms
+    end_ms = chunk[-1].minute_utc_ms + 60_000
+    wall_ms = end_ms - start_ms
+    connected_ms = int(round(sum(m.connected_fraction * 60_000 for m in chunk)))
+    n_bbo = sum(m.n_bbo for m in chunk)
+    n_tr = sum(m.n_trades for m in chunk)
+    trade_qty = sum(m.trade_qty for m in chunk)
+    buy_qty = sum(m.buy_qty for m in chunk)
+    sell_qty = sum(m.sell_qty for m in chunk)
+    zero_bbo = sum(1 for m in chunk if m.n_bbo == 0)
+    first_mid = next((m.first_mid for m in chunk if m.first_mid is not None), None)
+    last_mid = next((m.last_mid for m in reversed(chunk) if m.last_mid is not None), None)
+    mins = [m.min_mid for m in chunk if m.min_mid is not None]
+    maxs = [m.max_mid for m in chunk if m.max_mid is not None]
+    spreads = [m.mean_spread_bps for m in chunk if m.mean_spread_bps is not None]
+    rvs = [m.realized_vol for m in chunk if m.realized_vol is not None]
+    bqs = [m.mean_bid_qty for m in chunk if m.mean_bid_qty is not None]
+    aqs = [m.mean_ask_qty for m in chunk if m.mean_ask_qty is not None]
+    imbs = [m.qty_imbalance for m in chunk if m.qty_imbalance is not None]
+    mono_first = next((m.first_mono_ns for m in chunk if m.first_mono_ns is not None), None)
+    mono_last = next((m.last_mono_ns for m in reversed(chunk) if m.last_mono_ns is not None), None)
+    mono_dur_ms = None
+    if mono_first is not None and mono_last is not None and mono_last >= mono_first:
+        mono_dur_ms = (mono_last - mono_first) / 1_000_000.0
+
+    market_status = "directly_observed" if n_bbo > 0 else "unavailable"
+    market_note = None
+    if n_bbo == 0:
+        market_note = (
+            "No BBO observations in window — price/liquidity path unavailable. "
+            "Do not forward-fill prior quotes."
+        )
+
+    mid_ret = None
+    range_bps = None
+    if market_status == "directly_observed" and first_mid and last_mid and first_mid > 0:
+        mid_ret = math.log(last_mid / first_mid) * 10_000.0
+        if mins and maxs:
+            range_bps = ((max(maxs) - min(mins)) / first_mid) * 10_000.0
+
+    child_rets = [m.mid_return for m in chunk if m.mid_return is not None]
+    flips = 0
+    last_s = 0
+    for r in child_rets:
+        s = 0 if abs(r) < 1e-15 else (1 if r > 0 else -1)
+        if s and last_s and s != last_s:
+            flips += 1
+        if s:
+            last_s = s
+
+    ti = None
+    if buy_qty + sell_qty > 0:
+        ti = (buy_qty - sell_qty) / (buy_qty + sell_qty)
+
+    gaps = _gap_stats_from_minutes(chunk)
+    hslice = _health_in_range(health, start_ms, end_ms)
+    transport_gaps = hslice.get("overlapping_transport_gaps") or []
+
+    return {
+        "label": label,
+        "start_utc_ms": start_ms,
+        "end_utc_ms": end_ms,
+        "start_utc_iso": datetime.fromtimestamp(start_ms / 1000.0, tz=timezone.utc).strftime(
+            "%Y-%m-%dT%H:%M:%SZ"
+        ),
+        "end_utc_iso": datetime.fromtimestamp(end_ms / 1000.0, tz=timezone.utc).strftime(
+            "%Y-%m-%dT%H:%M:%SZ"
+        ),
+        "start_ist": _ist(start_ms),
+        "end_ist": _ist(end_ms),
+        "actual_duration_ms": wall_ms,
+        "actual_duration_min": wall_ms / 60_000.0,
+        "n_minutes": len(chunk),
+        "continuity_claimed": continuity_claimed,
+        "continuity_note": (
+            "Comparison does not imply continuity across interruption or missing-data boundaries."
+            if not continuity_claimed
+            else "Continuous observation claimed only within this window's observed events."
+        ),
+        "measurements": {
+            "time_boundaries": {
+                "start_end_utc": _metric(
+                    value={"start": _ist(start_ms), "end": _ist(end_ms), "utc_iso": True},
+                    status="directly_observed",
+                    note="Calendar via receive_utc_ms; IST for reporting.",
+                ),
+                "monotonic_duration_ms": _metric(
+                    value=mono_dur_ms,
+                    status="derived" if mono_dur_ms is not None else "unavailable",
+                    unit="ms",
+                    note="From first/last mono_ns inside window when present.",
+                ),
+            },
+            "observation_coverage": {
+                "wall_ms": _metric(value=wall_ms, status="derived", unit="ms"),
+                "connected_ms": _metric(
+                    value=connected_ms,
+                    status="derived",
+                    unit="ms",
+                    note="Sum of per-minute connected_fraction × 60s from health segments.",
+                ),
+                "coverage_ratio": _metric(
+                    value=(connected_ms / wall_ms) if wall_ms else None,
+                    status="derived",
+                ),
+            },
+            "bbo_activity": {
+                "n_updates": _metric(value=n_bbo, status="directly_observed"),
+                "events_per_minute": _metric(
+                    value=(n_bbo / (wall_ms / 60_000.0)) if wall_ms else None,
+                    status="derived",
+                    note="Includes zero-event minute buckets in the denominator.",
+                ),
+                "events_per_hour": _metric(
+                    value=(n_bbo / (wall_ms / 3_600_000.0)) if wall_ms else None,
+                    status="derived",
+                ),
+                "zero_bbo_minute_buckets": _metric(
+                    value=zero_bbo, status="directly_observed"
+                ),
+            },
+            "trade_activity": {
+                "n_aggTrade": _metric(value=n_tr, status="directly_observed"),
+                "volume": _metric(value=trade_qty, status="directly_observed", unit="base_qty"),
+                "frequency_per_minute": _metric(
+                    value=(n_tr / (wall_ms / 60_000.0)) if wall_ms else None,
+                    status="derived",
+                ),
+                "side_imbalance": _metric(
+                    value=ti,
+                    status="derived" if ti is not None else "unavailable",
+                    note="Buyer-aggressor vs seller-aggressor from is_buyer_maker; "
+                    "does not prove bookTicker health.",
+                ),
+            },
+            "inter_receive_gaps": _metric(
+                value={
+                    "n": gaps["n_gaps"],
+                    "median_ms": gaps["median_ms"],
+                    "mean_ms": gaps["mean_ms"],
+                    "max_ms": gaps["max_ms"],
+                },
+                status=gaps["status"],
+                note=gaps["note"],
+            ),
+            "transport": {
+                "mean_connected_fraction": _metric(
+                    value=statistics.fmean(m.connected_fraction for m in chunk),
+                    status="derived",
+                ),
+                "epochs": _metric(
+                    value=sorted({ep for m in chunk for ep in m.epochs})
+                    or hslice.get("epochs_seen"),
+                    status="directly_observed",
+                ),
+                "disconnects_in_window": _metric(
+                    value=hslice.get("n_disconnect_events"),
+                    status="directly_observed",
+                ),
+                "reconnects_in_window": _metric(
+                    value=hslice.get("n_connected_events"),
+                    status="directly_observed",
+                ),
+                "confirmed_transport_gaps": _metric(
+                    value=transport_gaps,
+                    status="directly_observed" if transport_gaps else "directly_observed",
+                    note="Recorded disconnect→reconnect is a confirmed transport interruption, "
+                    "not merely a sparse interval.",
+                ),
+            },
+            "market_behaviour": {
+                "mid_return_bps": _metric(
+                    value=mid_ret, status=market_status, note=market_note
+                ),
+                "price_range_bps": _metric(
+                    value=range_bps, status=market_status, note=market_note
+                ),
+                "mean_child_realized_vol": _metric(
+                    value=statistics.fmean(rvs) if rvs else None,
+                    status="derived" if rvs else "unavailable",
+                    note=market_note,
+                ),
+                "directional_sign_flips": _metric(
+                    value=flips if n_bbo > 0 else None,
+                    status="derived" if n_bbo > 0 else "unavailable",
+                    note=market_note,
+                ),
+            },
+            "liquidity": {
+                "mean_spread_bps": _metric(
+                    value=statistics.fmean(spreads) if spreads else None,
+                    status="derived" if spreads else "unavailable",
+                    note=market_note,
+                ),
+                "spread_min_max_bps": _metric(
+                    value=(
+                        {"min": min(spreads), "max": max(spreads)} if spreads else None
+                    ),
+                    status="derived" if spreads else "unavailable",
+                    note=market_note,
+                ),
+                "mean_bid_qty": _metric(
+                    value=statistics.fmean(bqs) if bqs else None,
+                    status="derived" if bqs else "unavailable",
+                    note=market_note,
+                ),
+                "mean_ask_qty": _metric(
+                    value=statistics.fmean(aqs) if aqs else None,
+                    status="derived" if aqs else "unavailable",
+                    note=market_note,
+                ),
+                "qty_imbalance": _metric(
+                    value=statistics.fmean(imbs) if imbs else None,
+                    status="derived" if imbs else "unavailable",
+                    note=market_note,
+                ),
+            },
+            "data_quality": {
+                "n_dup_u": _metric(
+                    value=sum(m.n_dup_u for m in chunk),
+                    status="directly_observed" if n_bbo > 0 else "unavailable",
+                    note="Diagnostic only — not automatic lost-message claim.",
+                ),
+                "n_reorder_u": _metric(
+                    value=sum(m.n_reorder_u for m in chunk),
+                    status="directly_observed" if n_bbo > 0 else "unavailable",
+                ),
+                "n_u_numerical_gaps": _metric(
+                    value=sum(m.n_u_numerical_gaps for m in chunk),
+                    status="directly_observed" if n_bbo > 0 else "unavailable",
+                    note="u gaps diagnostic only.",
+                ),
+                "n_crossed": _metric(
+                    value=sum(m.n_crossed for m in chunk),
+                    status="directly_observed" if n_bbo > 0 else "unavailable",
+                ),
+                "n_locked": _metric(
+                    value=sum(m.n_locked for m in chunk),
+                    status="directly_observed" if n_bbo > 0 else "unavailable",
+                ),
+                "n_bbo_dq_flagged": _metric(
+                    value=sum(m.n_bbo_dq for m in chunk),
+                    status="directly_observed" if n_bbo > 0 else "unavailable",
+                ),
+            },
+            "persistence": {
+                "health_progress_events": _metric(
+                    value=hslice.get("n_progress_events"),
+                    status="directly_observed",
+                ),
+                "progress_bookTicker_counters": _metric(
+                    value=hslice.get("progress_n_bookTicker_first_last"),
+                    status="directly_observed"
+                    if hslice.get("progress_n_bookTicker_first_last")
+                    else "unavailable",
+                ),
+                "progress_aggTrade_counters": _metric(
+                    value=hslice.get("progress_n_aggTrade_first_last"),
+                    status="directly_observed"
+                    if hslice.get("progress_n_aggTrade_first_last")
+                    else "unavailable",
+                ),
+                "note": _metric(
+                    value=hslice.get("note"),
+                    status="derived",
+                ),
+            },
+        },
+    }
+
+
 def _neighbor_slice(
     minutes: Sequence[MinuteAgg],
     *,
     center_start_idx: int,
     center_end_idx: int,
     side: str,
-    width_minutes: int = 15,
+    width_minutes: int,
+    health: Dict[str, Any],
+    label: str,
 ) -> Dict[str, Any]:
-    """Before/after comparison window (receive-minute buckets). No interpolation."""
+    """Before/after comparison window — no continuity across sparse boundary."""
     if side == "before":
         a = max(0, center_start_idx - width_minutes)
         b = center_start_idx
@@ -782,32 +1157,12 @@ def _neighbor_slice(
         a = center_end_idx
         b = min(len(minutes), center_end_idx + width_minutes)
     chunk = minutes[a:b]
-    if not chunk:
-        return {"side": side, "n_minutes": 0, "note": "no neighbouring buckets in session"}
-    n_bbo = sum(m.n_bbo for m in chunk)
-    n_tr = sum(m.n_trades for m in chunk)
-    dur_min = len(chunk)
-    first_mid = next((m.first_mid for m in chunk if m.first_mid is not None), None)
-    last_mid = next((m.last_mid for m in reversed(chunk) if m.last_mid is not None), None)
-    mid_ret_bps = None
-    if first_mid and last_mid and first_mid > 0:
-        mid_ret_bps = math.log(last_mid / first_mid) * 10_000.0
-    spreads = [m.mean_spread_bps for m in chunk if m.mean_spread_bps is not None]
-    return {
-        "side": side,
-        "start_ist": _ist(chunk[0].minute_utc_ms),
-        "end_ist": _ist(chunk[-1].minute_utc_ms + 60_000),
-        "n_minutes": dur_min,
-        "n_bbo": n_bbo,
-        "bbo_per_minute": (n_bbo / dur_min) if dur_min else None,
-        "n_trades": n_tr,
-        "trade_qty": sum(m.trade_qty for m in chunk),
-        "trades_per_minute": (n_tr / dur_min) if dur_min else None,
-        "mid_return_bps": mid_ret_bps,
-        "mean_spread_bps": statistics.fmean(spreads) if spreads else None,
-        "minutes_with_bbo": sum(1 for m in chunk if m.n_bbo > 0),
-        "minutes_with_trades": sum(1 for m in chunk if m.n_trades > 0),
-    }
+    profile = _profile_chunk(
+        chunk, label=label, health=health, continuity_claimed=False
+    )
+    profile["requested_width_minutes"] = width_minutes
+    profile["side"] = side
+    return profile
 
 
 def _health_in_range(
@@ -872,7 +1227,19 @@ def build_sparse_uncertain_section(
     trade_path: Optional[Path],
     min_gap_ms: int = 60_000,
 ) -> Dict[str, Any]:
-    """Coverage Plan v0.1.1 §3 — sparse / uncertain intervals (not auto-outage / not DQ)."""
+    """Coverage Plan v0.1.1 §3 — first-class sparse / uncertain interval dossiers."""
+    session_profile = _profile_chunk(
+        minutes, label="session_wide_context", health=health, continuity_claimed=False
+    )
+    confirmed_transport = [
+        {
+            **g,
+            "kind": "confirmed_transport_interruption",
+            "note": "Recorded disconnect→reconnect — not merely a sparse interval.",
+        }
+        for g in health.get("gaps") or []
+    ]
+
     intervals: List[Dict[str, Any]] = []
     i = 0
     while i < len(minutes):
@@ -894,7 +1261,6 @@ def build_sparse_uncertain_section(
         end_ms = run[-1].minute_utc_ms + 60_000
         mean_conn = statistics.fmean(m.connected_fraction for m in run)
         transport_overlap = any(m.overlaps_transport_gap for m in run)
-        # Last observed BBO before sparse run (quote age — no interpolation of mid)
         prev = minutes[i - 1] if i > 0 else None
         nxt = minutes[j] if j < len(minutes) else None
         last_bbo_recv = prev.last_recv_ms if prev and prev.last_recv_ms is not None else None
@@ -905,14 +1271,6 @@ def build_sparse_uncertain_section(
         elif last_bbo_recv is not None:
             longest_inter_recv = end_ms - last_bbo_recv
 
-        n_bbo = sum(m.n_bbo for m in run)  # expect 0
-        n_tr = sum(m.n_trades for m in run)
-        trade_qty = sum(m.trade_qty for m in run)
-        hour_buckets = sorted({_floor_minute(m.minute_utc_ms) // 3_600_000 for m in run})
-        # Persist: journal growth during interval from health progress if any
-        hslice = _health_in_range(health, start_ms, end_ms)
-
-        # Classification — NEVER auto DATA_QUALITY_DQ; outage only if transport dominates
         if transport_overlap and mean_conn < 0.5 and dur_ms < 120_000:
             classification = "transport_interruption_coincident"
             cause_status = "transport_gap_recorded"
@@ -923,64 +1281,165 @@ def build_sparse_uncertain_section(
             classification = "low_connectivity_uncertain"
             cause_status = "cause_unresolved"
 
-        possible_explanations = [
-            "Relatively unchanged BBO (no native bookTicker updates) — market quiet at L1",
-            "Low market activity / sparse trading",
-            "Stream-observability issue (subscription stalled while socket remained connected)",
-        ]
-        interpretation = {
-            "observed": (
-                f"Observed sparse / zero bookTicker activity for {dur_ms/60000:.1f} min "
-                f"({100.0 * dur_ms / wall_ms:.1f}% of session wall) while planned window "
-                f"remains in the denominator."
+        sparse_profile = _profile_chunk(
+            run, label="sparse_uncertain_interval", health=health, continuity_claimed=False
+        )
+        # Cross-boundary gap is the material inter-receive gap for zero-BBO runs
+        sparse_profile["measurements"]["inter_receive_gaps"] = _metric(
+            value={
+                "n_intra_window": 0,
+                "median_ms": None,
+                "mean_ms": None,
+                "max_ms": longest_inter_recv,
+                "longest_gap_while_connected_ms": longest_inter_recv,
+                "longest_gap_start_ist": _ist(last_bbo_recv) if last_bbo_recv else None,
+                "longest_gap_end_ist": _ist(first_bbo_after)
+                if first_bbo_after
+                else _ist(end_ms),
+            },
+            status="directly_observed" if longest_inter_recv is not None else "unavailable",
+            note=(
+                "Zero BBO minutes ⇒ no intra-window gaps; the material gap is the "
+                "receive-time distance from last pre-interval BBO to first post-interval BBO "
+                "(while transport may remain connected)."
             ),
-            "possible_explanations": possible_explanations,
-            "unresolved_uncertainty": (
-                "Cause not established. Do not treat as automatic outage or DATA_QUALITY_DQ. "
-                "Do not interpolate missing BBO or assume the last quote remained reliably "
-                "observable; freshness threshold is not formally established."
-            ),
-            "cause_status": cause_status,
-            "excluded_from_denominator": False,
-            "auto_classified_as_outage": False,
-            "auto_classified_as_dq": False,
-            "interpolated": False,
-        }
+        )
+        # Persistence journal facts
+        sparse_profile["measurements"]["persistence"]["journal_files"] = _metric(
+            value={
+                "book_path": str(book_path),
+                "trade_path": str(trade_path) if trade_path else None,
+                "book_exists": book_path.exists(),
+                "trade_exists": bool(trade_path and trade_path.exists()),
+                "book_bytes": book_path.stat().st_size if book_path.exists() else None,
+                "fsync_policy": "capture-time fsync_every (see Stage 1); offline report does not replay fsync syscalls",
+                "persist_errors_in_journals": "unavailable",
+            },
+            status="directly_observed",
+            note="Sparse evidence is absence of bookTicker lines inside the planned window.",
+        )
 
-        # Market characteristics inside interval: only where evidence exists
-        market_chars: Dict[str, Any] = {
-            "price_movement_supported": False,
-            "spread_change_supported": False,
-            "note": (
-                "No intra-interval mid/spread path is claimed when n_bbo=0; "
-                "neighbouring windows provide before/after contrast only."
+        # Neighbours: matched duration (capped) + fixed 15m + 60m
+        matched = min(len(run), 180)  # cap neighbour match at 3h for readability
+        neighbours = {
+            "context_A_preceding_matched": _neighbor_slice(
+                minutes,
+                center_start_idx=i,
+                center_end_idx=j,
+                side="before",
+                width_minutes=matched,
+                health=health,
+                label="Context A — preceding (matched duration, capped)",
             ),
+            "context_A_preceding_15m": _neighbor_slice(
+                minutes,
+                center_start_idx=i,
+                center_end_idx=j,
+                side="before",
+                width_minutes=15,
+                health=health,
+                label="Context A — preceding 15m",
+            ),
+            "context_A_preceding_60m": _neighbor_slice(
+                minutes,
+                center_start_idx=i,
+                center_end_idx=j,
+                side="before",
+                width_minutes=60,
+                health=health,
+                label="Context A — preceding 60m",
+            ),
+            "context_B_following_matched": _neighbor_slice(
+                minutes,
+                center_start_idx=i,
+                center_end_idx=j,
+                side="after",
+                width_minutes=matched,
+                health=health,
+                label="Context B — following (matched duration, capped)",
+            ),
+            "context_B_following_15m": _neighbor_slice(
+                minutes,
+                center_start_idx=i,
+                center_end_idx=j,
+                side="after",
+                width_minutes=15,
+                health=health,
+                label="Context B — following 15m",
+            ),
+            "context_B_following_60m": _neighbor_slice(
+                minutes,
+                center_start_idx=i,
+                center_end_idx=j,
+                side="after",
+                width_minutes=60,
+                health=health,
+                label="Context B — following 60m",
+            ),
+            "session_wide": session_profile,
+            "continuity_across_boundary": False,
         }
-        if n_bbo > 0:
-            first_mid = next((m.first_mid for m in run if m.first_mid is not None), None)
-            last_mid = next((m.last_mid for m in reversed(run) if m.last_mid is not None), None)
-            if first_mid and last_mid and first_mid > 0:
-                market_chars = {
-                    "price_movement_supported": True,
-                    "mid_return_bps": math.log(last_mid / first_mid) * 10_000.0,
-                    "spread_change_supported": True,
-                    "mean_spread_bps": statistics.fmean(
-                        [m.mean_spread_bps for m in run if m.mean_spread_bps is not None]
-                        or [0.0]
-                    ),
-                }
 
         quote_age = {
             "last_bbo_receive_ist": _ist(last_bbo_recv) if last_bbo_recv else None,
-            "last_bbo_mid_at_sparse_onset": prev.last_mid if prev else None,
+            "last_bbo_mid_at_sparse_onset": {
+                "value": prev.last_mid if prev else None,
+                "status": "unreliable"
+                if prev and prev.last_mid is not None
+                else "unavailable",
+                "note": (
+                    "Prior mid is historical only — not treated as current during the sparse stretch."
+                ),
+            },
             "age_at_sparse_end_ms": (
                 (end_ms - last_bbo_recv) if last_bbo_recv is not None else None
             ),
             "freshness_threshold_established": False,
             "last_quote_assumed_still_valid": False,
-            "note": (
-                "Quote age is the elapsed receive-time since the last observed BBO. "
-                "It is not a validity claim for that quote during the sparse stretch."
+        }
+
+        # Independent research findings for THIS interval
+        a15 = neighbours["context_A_preceding_15m"]
+        b15 = neighbours["context_B_following_15m"]
+        a_bbo = ((a15.get("measurements") or {}).get("bbo_activity") or {}).get("events_per_minute", {})
+        b_bbo = ((b15.get("measurements") or {}).get("bbo_activity") or {}).get("events_per_minute", {})
+        findings = {
+            "observed_behavioural_diversity": {
+                "status": "present"
+                if (
+                    (a_bbo.get("value") or 0) > 0
+                    or (b_bbo.get("value") or 0) > 0
+                    or ((a15.get("measurements") or {}).get("market_behaviour") or {})
+                    .get("mid_return_bps", {})
+                    .get("status")
+                    == "directly_observed"
+                )
+                else "insufficient_in_neighbours",
+                "establishes": (
+                    "Measurable differences in price/volatility/liquidity/activity in "
+                    "neighbouring Context A/B windows (and/or session-wide valid windows)."
+                ),
+                "note": "Neighbour diversity does not invent diversity inside the zero-BBO stretch.",
+            },
+            "observed_sparse_activity": {
+                "status": "present",
+                "establishes": (
+                    f"BBO update stream exhibited extended sparse/zero intensity for "
+                    f"{dur_ms/60000:.1f} min ({100.0 * dur_ms / wall_ms:.1f}% of session wall)."
+                ),
+            },
+            "unresolved_observability": {
+                "status": "open" if cause_status == "cause_unresolved" else "resolved_transport",
+                "establishes": (
+                    "Available evidence cannot reliably distinguish quiet/unchanged BBO "
+                    "market behaviour from a possible stream or measurement problem. "
+                    "aggTrade does not independently prove bookTicker health "
+                    "(Coverage Plan corroboration limit)."
+                ),
+            },
+            "coexistence": (
+                "These three findings are independent and may coexist; "
+                "do not collapse into a single classification."
             ),
         }
 
@@ -994,67 +1453,110 @@ def build_sparse_uncertain_section(
                 "fraction_of_session_wall": (dur_ms / wall_ms) if wall_ms else None,
                 "classification": classification,
                 "plan_ref": "T2 Coverage Plan v0.1.1 §3 uncertain intervals",
+                "dossier": sparse_profile,
+                "quote_age": quote_age,
+                "neighbour_context": neighbours,
+                "interval_research_findings": findings,
+                "interpretation": {
+                    "observed": (
+                        f"Observed sparse / zero bookTicker activity for {dur_ms/60000:.1f} min "
+                        f"({100.0 * dur_ms / wall_ms:.1f}% of session wall); "
+                        f"planned window remains in the denominator."
+                    ),
+                    "possible_explanations": [
+                        "Relatively unchanged BBO (no native bookTicker updates)",
+                        "Low market activity / sparse trading",
+                        "Stream-observability issue while socket remained connected",
+                    ],
+                    "unresolved_uncertainty": (
+                        "Cause not established. Connected + no BBO ≠ automatic outage. "
+                        "Recorded disconnects are confirmed transport interruptions (listed separately). "
+                        "No interpolation / no stale-as-current pricing. No bull/bear from update frequency."
+                    ),
+                    "cause_status": cause_status,
+                    "excluded_from_denominator": False,
+                    "auto_classified_as_outage": False,
+                    "auto_classified_as_dq": False,
+                    "interpolated": False,
+                    "transport_overlap_flag": transport_overlap,
+                    "mean_connected_fraction": mean_conn,
+                },
+                # Back-compat summary fields used by findings/markdown
                 "bbo_activity": {
-                    "n_bookTicker": n_bbo,
-                    "events_per_minute": (n_bbo / (dur_ms / 60_000.0)) if dur_ms else None,
+                    "n_bookTicker": 0,
+                    "events_per_minute": 0.0,
                     "longest_inter_receive_gap_ms": longest_inter_recv,
                     "zero_bbo_minute_buckets": len(run),
-                    "affected_hour_bucket_count": len(hour_buckets),
                 },
-                "trade_activity_independent": {
-                    "n_aggTrade": n_tr,
-                    "trade_qty": trade_qty,
-                    "events_per_minute": (n_tr / (dur_ms / 60_000.0)) if dur_ms else None,
-                    "minutes_with_trades": sum(1 for m in run if m.n_trades > 0),
-                    "note": "aggTrade is corroborative only; it does not prove bookTicker health.",
-                },
+                "trade_activity_independent": sparse_profile["measurements"]["trade_activity"],
                 "transport": {
                     "mean_connected_fraction": mean_conn,
                     "any_transport_gap_overlap": transport_overlap,
-                    "health_slice": hslice,
+                    "health_slice": _health_in_range(health, start_ms, end_ms),
                 },
-                "persistence": {
-                    "book_journal_path": str(book_path),
-                    "trade_journal_path": str(trade_path) if trade_path else None,
-                    "book_journal_exists": book_path.exists(),
-                    "trade_journal_exists": bool(trade_path and trade_path.exists()),
-                    "book_journal_bytes": book_path.stat().st_size if book_path.exists() else None,
-                    "health_progress_during_interval": hslice.get("progress_n_bookTicker_first_last"),
-                    "note": (
-                        "Journals retained for the full session; sparse stretch is present as "
-                        "absent bookTicker lines (not dropped from the planned window)."
-                    ),
-                },
-                "market_characteristics": market_chars,
-                "quote_age": quote_age,
                 "neighbouring_periods": {
-                    "before_15m": _neighbor_slice(
-                        minutes, center_start_idx=i, center_end_idx=j, side="before"
-                    ),
-                    "after_15m": _neighbor_slice(
-                        minutes, center_start_idx=i, center_end_idx=j, side="after"
-                    ),
+                    "before_15m": {
+                        "n_minutes": a15.get("n_minutes"),
+                        "bbo_per_minute": a_bbo.get("value"),
+                        "trades_per_minute": (
+                            (a15.get("measurements") or {})
+                            .get("trade_activity", {})
+                            .get("frequency_per_minute", {})
+                            .get("value")
+                        ),
+                        "mid_return_bps": (
+                            (a15.get("measurements") or {})
+                            .get("market_behaviour", {})
+                            .get("mid_return_bps", {})
+                            .get("value")
+                        ),
+                        "mean_spread_bps": (
+                            (a15.get("measurements") or {})
+                            .get("liquidity", {})
+                            .get("mean_spread_bps", {})
+                            .get("value")
+                        ),
+                    },
+                    "after_15m": {
+                        "n_minutes": b15.get("n_minutes"),
+                        "bbo_per_minute": b_bbo.get("value"),
+                        "trades_per_minute": (
+                            (b15.get("measurements") or {})
+                            .get("trade_activity", {})
+                            .get("frequency_per_minute", {})
+                            .get("value")
+                        ),
+                        "mid_return_bps": (
+                            (b15.get("measurements") or {})
+                            .get("market_behaviour", {})
+                            .get("mid_return_bps", {})
+                            .get("value")
+                        ),
+                        "mean_spread_bps": (
+                            (b15.get("measurements") or {})
+                            .get("liquidity", {})
+                            .get("mean_spread_bps", {})
+                            .get("value")
+                        ),
+                    },
                 },
-                "interpretation": interpretation,
             }
         )
         i = j
 
     intervals.sort(key=lambda x: -x["duration_ms"])
-
     zero_minutes = sum(1 for m in minutes if m.n_bbo == 0)
     sparse_ms = sum(x["duration_ms"] for x in intervals)
-    material = []
-    for x in intervals:
-        if x["fraction_of_session_wall"] and x["fraction_of_session_wall"] >= 0.05:
-            material.append(
-                {
-                    "start_ist": x["start_ist"],
-                    "end_ist": x["end_ist"],
-                    "duration_min": x["duration_ms"] / 60_000.0,
-                    "pct_of_session": 100.0 * x["fraction_of_session_wall"],
-                }
-            )
+    material = [
+        {
+            "start_ist": x["start_ist"],
+            "end_ist": x["end_ist"],
+            "duration_min": x["duration_ms"] / 60_000.0,
+            "pct_of_session": 100.0 * (x.get("fraction_of_session_wall") or 0),
+        }
+        for x in intervals
+        if (x.get("fraction_of_session_wall") or 0) >= 0.05
+    ]
 
     return {
         "plan_section": "Coverage Plan v0.1.1 §3 — Uncertain intervals / zero-event buckets",
@@ -1063,9 +1565,15 @@ def build_sparse_uncertain_section(
             "auto_outage": False,
             "auto_dq": False,
             "no_interpolation": True,
+            "no_stale_as_current": True,
             "freshness_threshold_established": False,
             "session_average_rate_must_not_hide_sparse": True,
+            "connected_without_bbo_not_auto_outage": True,
+            "recorded_disconnect_is_confirmed_transport_interruption": True,
+            "no_regime_from_update_frequency": True,
         },
+        "confirmed_transport_interruptions": confirmed_transport,
+        "session_wide_context": session_profile,
         "session_activity_distribution": {
             "n_planned_minutes": len(minutes),
             "n_minutes_with_bbo": sum(1 for m in minutes if m.n_bbo > 0),
@@ -1541,87 +2049,150 @@ def render_markdown(report: Dict[str, Any]) -> str:
                 f"{m['pct_of_session']:.1f}% |"
             )
         lines.append("")
+    cti = sparse.get("confirmed_transport_interruptions") or []
+    if cti:
+        lines.append("### Confirmed transport interruptions (separate from sparse)")
+        lines.append("")
+        lines.append("| Disconnect (IST) | Reconnect (IST) | Gap ms | Epochs |")
+        lines.append("| --- | --- | ---: | --- |")
+        for g in cti:
+            lines.append(
+                f"| {g.get('disconnect_ist')} | {g.get('reconnect_ist')} | "
+                f"{g.get('gap_ms')} | {g.get('from_epoch')}→{g.get('to_epoch')} |"
+            )
+        lines.append("")
+        lines.append(
+            "These are **confirmed transport interruptions**, not merely sparse connected periods."
+        )
+        lines.append("")
+
+    def _mv(m: Optional[Dict[str, Any]]) -> str:
+        if not m:
+            return "—"
+        return f"{m.get('value')} · *{m.get('status')}*"
+
     for idx, u in enumerate((sparse.get("intervals") or [])[:5]):
         lines.append(f"### Interval {idx + 1}: {u['start_ist']} → {u['end_ist']}")
         lines.append("")
-        bbo = u.get("bbo_activity") or {}
-        tr = u.get("trade_activity_independent") or {}
-        tp = u.get("transport") or {}
+        lines.append(
+            f"**{u['duration_ms']/60000:.1f} min · "
+            f"{100.0 * (u.get('fraction_of_session_wall') or 0):.1f}% of wall · "
+            f"`{u.get('classification')}`** — cause unresolved ≠ outage/DQ; "
+            "missing evidence ≠ zero market activity."
+        )
+        lines.append("")
+        dos = (u.get("dossier") or {}).get("measurements") or {}
+        lines.append("| Category | Measurement | Value (status) |")
+        lines.append("| --- | --- | --- |")
+        cov = dos.get("observation_coverage") or {}
+        lines.append(
+            f"| Observation coverage | wall / connected / ratio | "
+            f"{_mv(cov.get('wall_ms'))} / {_mv(cov.get('connected_ms'))} / "
+            f"{_mv(cov.get('coverage_ratio'))} |"
+        )
+        bbo = dos.get("bbo_activity") or {}
+        lines.append(
+            f"| BBO activity | n / epm / eph / zero-min | "
+            f"{_mv(bbo.get('n_updates'))} / {_mv(bbo.get('events_per_minute'))} / "
+            f"{_mv(bbo.get('events_per_hour'))} / {_mv(bbo.get('zero_bbo_minute_buckets'))} |"
+        )
+        tr = dos.get("trade_activity") or {}
+        lines.append(
+            f"| Trade activity | n / qty / epm / imbalance | "
+            f"{_mv(tr.get('n_aggTrade'))} / {_mv(tr.get('volume'))} / "
+            f"{_mv(tr.get('frequency_per_minute'))} / {_mv(tr.get('side_imbalance'))} |"
+        )
+        gaps = dos.get("inter_receive_gaps") or {}
+        lines.append(f"| Inter-receive gaps | dist | {_mv(gaps)} |")
+        tp = dos.get("transport") or {}
+        lines.append(
+            f"| Transport | conn_frac / epochs / disconnects | "
+            f"{_mv(tp.get('mean_connected_fraction'))} / {_mv(tp.get('epochs'))} / "
+            f"{_mv(tp.get('disconnects_in_window'))} |"
+        )
+        mb = dos.get("market_behaviour") or {}
+        lines.append(
+            f"| Market behaviour | mid_ret_bps / range_bps / RV / flips | "
+            f"{_mv(mb.get('mid_return_bps'))} / {_mv(mb.get('price_range_bps'))} / "
+            f"{_mv(mb.get('mean_child_realized_vol'))} / "
+            f"{_mv(mb.get('directional_sign_flips'))} |"
+        )
+        liq = dos.get("liquidity") or {}
+        lines.append(
+            f"| Liquidity | spread_bps / bid_qty / ask_qty / imb | "
+            f"{_mv(liq.get('mean_spread_bps'))} / {_mv(liq.get('mean_bid_qty'))} / "
+            f"{_mv(liq.get('mean_ask_qty'))} / {_mv(liq.get('qty_imbalance'))} |"
+        )
+        dq = dos.get("data_quality") or {}
+        lines.append(
+            f"| Data quality | dup / reorder / u_gap / crossed | "
+            f"{_mv(dq.get('n_dup_u'))} / {_mv(dq.get('n_reorder_u'))} / "
+            f"{_mv(dq.get('n_u_numerical_gaps'))} / {_mv(dq.get('n_crossed'))} |"
+        )
+        pers = dos.get("persistence") or {}
+        lines.append(
+            f"| Persistence | progress events / counters | "
+            f"{_mv(pers.get('health_progress_events'))} / "
+            f"{_mv(pers.get('progress_bookTicker_counters'))} |"
+        )
         qa = u.get("quote_age") or {}
+        lines.append(
+            f"| Quote age | last BBO / age_ms / assumed valid | "
+            f"{qa.get('last_bbo_receive_ist')} / {qa.get('age_at_sparse_end_ms')} / "
+            f"{qa.get('last_quote_assumed_still_valid')} "
+            f"(prior mid status="
+            f"{(qa.get('last_bbo_mid_at_sparse_onset') or {}).get('status')}) |"
+        )
+        lines.append("")
+        lines.append(
+            "Neighbour context (no continuity claimed across the sparse boundary):"
+        )
+        lines.append("")
+        nc = u.get("neighbour_context") or {}
+        lines.append("| Context | Duration min | BBO/min | Trades/min | Mid ret bps | Spread bps |")
+        lines.append("| --- | ---: | ---: | ---: | ---: | ---: |")
+        for key, title in (
+            ("context_A_preceding_15m", "A preceding 15m"),
+            ("context_A_preceding_60m", "A preceding 60m"),
+            ("context_A_preceding_matched", "A preceding matched"),
+            ("context_B_following_15m", "B following 15m"),
+            ("context_B_following_60m", "B following 60m"),
+            ("context_B_following_matched", "B following matched"),
+        ):
+            p = nc.get(key) or {}
+            mm = p.get("measurements") or {}
+            lines.append(
+                f"| {title} | {p.get('actual_duration_min')} | "
+                f"{(mm.get('bbo_activity') or {}).get('events_per_minute', {}).get('value')} | "
+                f"{(mm.get('trade_activity') or {}).get('frequency_per_minute', {}).get('value')} | "
+                f"{(mm.get('market_behaviour') or {}).get('mid_return_bps', {}).get('value')} | "
+                f"{(mm.get('liquidity') or {}).get('mean_spread_bps', {}).get('value')} |"
+            )
+        lines.append("")
+        irf = u.get("interval_research_findings") or {}
+        lines.append("| Interval finding | Status | Establishes |")
+        lines.append("| --- | --- | --- |")
+        for key, title in (
+            ("observed_behavioural_diversity", "Observed behavioural diversity"),
+            ("observed_sparse_activity", "Observed sparse activity"),
+            ("unresolved_observability", "Unresolved observability"),
+        ):
+            block = irf.get(key) or {}
+            lines.append(
+                f"| {title} | **{block.get('status')}** | {block.get('establishes')} |"
+            )
+        lines.append("")
         interp = u.get("interpretation") or {}
-        mc = u.get("market_characteristics") or {}
-        nb = u.get("neighbouring_periods") or {}
-        lines.append("| Measurement | Value |")
-        lines.append("| --- | --- |")
+        lines.append(f"- Observed: {interp.get('observed')}")
         lines.append(
-            f"| Boundaries | {u['start_ist']} → {u['end_ist']} "
-            f"({u['duration_ms']/60000:.1f} min; "
-            f"{100.0 * (u.get('fraction_of_session_wall') or 0):.1f}% of wall) |"
-        )
-        lines.append(f"| Classification | `{u.get('classification')}` (cause unresolved ≠ outage/DQ) |")
-        lines.append(
-            f"| BBO activity | n={bbo.get('n_bookTicker')}; "
-            f"epm={bbo.get('events_per_minute')}; "
-            f"longest inter-receive gap ms={bbo.get('longest_inter_receive_gap_ms')}; "
-            f"zero 1m buckets={bbo.get('zero_bbo_minute_buckets')}; "
-            f"hour buckets touched={bbo.get('affected_hour_bucket_count')} |"
-        )
-        lines.append(
-            f"| Trade activity (independent) | n_aggTrade={tr.get('n_aggTrade')}; "
-            f"qty={tr.get('trade_qty')}; epm={tr.get('events_per_minute')}; "
-            f"minutes_with_trades={tr.get('minutes_with_trades')} |"
-        )
-        lines.append(
-            f"| Transport | connected_frac≈{tp.get('mean_connected_fraction')}; "
-            f"gap_overlap={tp.get('any_transport_gap_overlap')}; "
-            f"epochs={((tp.get('health_slice') or {}).get('epochs_seen'))}; "
-            f"progress_events={((tp.get('health_slice') or {}).get('n_progress_events'))} |"
-        )
-        pers = u.get("persistence") or {}
-        lines.append(
-            f"| Persistence | journals retained "
-            f"(book exists={pers.get('book_journal_exists')}; "
-            f"bytes={pers.get('book_journal_bytes')}); "
-            f"health progress counters during interval="
-            f"{pers.get('health_progress_during_interval')} |"
-        )
-        lines.append(
-            f"| Quote age | last BBO recv={qa.get('last_bbo_receive_ist')}; "
-            f"age at sparse end ms={qa.get('age_at_sparse_end_ms')}; "
-            f"freshness threshold established="
-            f"{qa.get('freshness_threshold_established')}; "
-            f"last quote assumed still valid={qa.get('last_quote_assumed_still_valid')} |"
-        )
-        lines.append(
-            f"| Market characteristics inside interval | "
-            f"price_supported={mc.get('price_movement_supported')}; "
-            f"spread_supported={mc.get('spread_change_supported')} — {mc.get('note')} |"
-        )
-        before = nb.get("before_15m") or {}
-        after = nb.get("after_15m") or {}
-        lines.append(
-            f"| Neighbour before (15m) | BBO/min≈{before.get('bbo_per_minute')}; "
-            f"trades/min≈{before.get('trades_per_minute')}; "
-            f"mid_ret_bps={before.get('mid_return_bps')}; "
-            f"spread_bps={before.get('mean_spread_bps')} |"
-        )
-        lines.append(
-            f"| Neighbour after (15m) | BBO/min≈{after.get('bbo_per_minute')}; "
-            f"trades/min≈{after.get('trades_per_minute')}; "
-            f"mid_ret_bps={after.get('mid_return_bps')}; "
-            f"spread_bps={after.get('mean_spread_bps')} |"
-        )
-        lines.append(f"| Observed | {interp.get('observed')} |")
-        lines.append(
-            f"| Possible explanations | "
+            f"- Possible explanations: "
             + "; ".join(interp.get("possible_explanations") or [])
-            + " |"
         )
-        lines.append(f"| Unresolved uncertainty | {interp.get('unresolved_uncertainty')} |")
+        lines.append(f"- Unresolved: {interp.get('unresolved_uncertainty')}")
         lines.append("")
     triad = report.get("research_outcomes") or {}
     if triad:
-        lines.append("### Research outcomes (kept separate)")
+        lines.append("### Session-level research outcomes (independent; may coexist)")
         lines.append("")
         lines.append("| Outcome | Status | Summary |")
         lines.append("| --- | --- | --- |")

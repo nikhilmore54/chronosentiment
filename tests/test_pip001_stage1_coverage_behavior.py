@@ -99,6 +99,15 @@ class TestSparseUncertainSection(unittest.TestCase):
         self.assertAlmostEqual(top["fraction_of_session_wall"], 20 / 35.0, places=5)
         self.assertEqual(top["bbo_activity"]["n_bookTicker"], 0)
         self.assertIn("before_15m", top["neighbouring_periods"])
+        dossier = top["dossier"]["measurements"]
+        self.assertEqual(dossier["bbo_activity"]["n_updates"]["status"], "directly_observed")
+        self.assertEqual(dossier["market_behaviour"]["mid_return_bps"]["status"], "unavailable")
+        self.assertIn("context_A_preceding_15m", top["neighbour_context"])
+        self.assertFalse(top["neighbour_context"]["continuity_across_boundary"])
+        self.assertEqual(top["interval_research_findings"]["observed_sparse_activity"]["status"], "present")
+        self.assertEqual(top["interval_research_findings"]["unresolved_observability"]["status"], "open")
+        self.assertTrue(section["rules"]["connected_without_bbo_not_auto_outage"])
+        self.assertTrue(section["rules"]["recorded_disconnect_is_confirmed_transport_interruption"])
 
 
 class TestBuildReportSynthetic(unittest.TestCase):
