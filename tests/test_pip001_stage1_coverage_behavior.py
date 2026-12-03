@@ -15,6 +15,7 @@ from research.pip001_stage1.coverage_behavior import (
     _fill_planned_minutes,
     load_health,
 )
+from research.pip001_stage1.live_snapshot import find_capture_processes
 
 
 def _write_jsonl(path: Path, rows):
@@ -110,10 +111,17 @@ class TestSparseUncertainSection(unittest.TestCase):
         self.assertTrue(section["rules"]["recorded_disconnect_is_confirmed_transport_interruption"])
 
 
+class TestPgrepPattern(unittest.TestCase):
+    def test_find_capture_processes_returns_list(self):
+        # Must not raise; may be empty in CI
+        procs = find_capture_processes()
+        self.assertIsInstance(procs, list)
+
+
 class TestBuildReportSynthetic(unittest.TestCase):
     def test_end_to_end_synthetic(self):
         sid = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
-        start = 1_700_000_000_000
+        start = (1_700_000_000_000 // 60_000) * 60_000
         with tempfile.TemporaryDirectory() as td:
             out = Path(td)
             health = [
@@ -151,7 +159,7 @@ class TestBuildReportSynthetic(unittest.TestCase):
                             "event_type": "BOOKTICKER_BBO_UPDATE",
                             "session_id": sid,
                             "receive_utc_ms": recv,
-                            "mono_ns": recv * 1_000_000,
+                            "mono_ns": 1_000_000_000 + mi * 60_000_000_000 + t * 1_000_000,
                             "bid": f"{bid:.8f}",
                             "ask": f"{ask:.8f}",
                             "bid_qty": "1.0",
@@ -168,7 +176,7 @@ class TestBuildReportSynthetic(unittest.TestCase):
                         "event_type": "AGGTRADE",
                         "session_id": sid,
                         "receive_utc_ms": start + mi * 60_000 + 10_000,
-                        "mono_ns": 1,
+                        "mono_ns": 1_000_000_000 + mi * 60_000_000_000 + 10_000_000,
                         "qty": "0.5",
                         "price": "100",
                         "is_buyer_maker": mi % 2 == 0,
@@ -181,7 +189,7 @@ class TestBuildReportSynthetic(unittest.TestCase):
                     "session_id": sid,
                     "connection_epoch": 1,
                     "receive_utc_ms": start + 7 * 60_000 + 50_000,
-                    "mono_ns": 999,
+                    "mono_ns": 1_000_000_000 + 7 * 60_000_000_000 + 50_000_000,
                     "n_bookTicker": len(books),
                     "n_aggTrade": len(trades),
                 }
@@ -193,11 +201,14 @@ class TestBuildReportSynthetic(unittest.TestCase):
             self.assertEqual(report["session_id"], sid)
             self.assertTrue(report["boundaries"]["no_diversity_score"])
             self.assertGreater(report["volume"]["n_bookTicker"], 0)
+            self.assertEqual(
+                report["capture_health"]["endpoint"]["kind"], "uncertain_no_session_stop"
+            )
             self.assertIn("coverage_findings", report)
             self.assertIn("5m", report["diversity_by_resolution"])
-            # epoch continuity break handling shouldn't crash
             h = load_health(out / f"btcusdt_capture_health_{sid}.jsonl")
-            self.assertEqual(h["n_disconnect"], 0)
+            self.assertEqual(h["n_disconnect_or_error"], 0)
+            self.assertEqual(h["n_forced_reconnect_requested"], 0)
 
 
 if __name__ == "__main__":

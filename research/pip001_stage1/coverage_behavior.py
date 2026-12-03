@@ -284,7 +284,13 @@ def _floor_minute(ms: int) -> int:
     return (ms // 60_000) * 60_000
 
 
-def load_health(path: Path) -> Dict[str, Any]:
+def load_health(
+    path: Path,
+    *,
+    endpoint_utc_ms: Optional[int] = None,
+    endpoint_mono_ns: Optional[int] = None,
+    endpoint_kind: Optional[str] = None,
+) -> Dict[str, Any]:
     events: List[Dict[str, Any]] = []
     with path.open() as f:
         for line in f:
@@ -293,63 +299,147 @@ def load_health(path: Path) -> Dict[str, Any]:
                 continue
             events.append(json.loads(line))
     session_start = next(e for e in events if e.get("event") == "session_start")
+    session_stop = next((e for e in events if e.get("event") == "session_stop"), None)
     connected = [e for e in events if e.get("event") == "connected"]
     disconnects = [e for e in events if e.get("event") == "disconnect_or_error"]
+    forced = [e for e in events if e.get("event") == "forced_reconnect_requested"]
     progress = [e for e in events if e.get("event") == "progress"]
     last_progress = progress[-1] if progress else None
 
-    # Build connected segments [start, end)
-    segments: List[Tuple[int, int, int]] = []
-    cur: Optional[Tuple[int, int]] = None  # start_ms, epoch
+    # Resolve observation endpoint (never silently use last BBO)
+    if session_stop is not None:
+        end_utc = int(session_stop["receive_utc_ms"])
+        end_mono = int(session_stop.get("mono_ns") or 0) or None
+        ep_kind = "session_stop"
+        ep_status = "recorded"
+    elif endpoint_utc_ms is not None:
+        end_utc = int(endpoint_utc_ms)
+        end_mono = int(endpoint_mono_ns) if endpoint_mono_ns is not None else None
+        ep_kind = endpoint_kind or "live_snapshot_cutoff"
+        ep_status = "snapshot"
+    elif last_progress is not None:
+        end_utc = int(last_progress["receive_utc_ms"])
+        end_mono = int(last_progress.get("mono_ns") or 0) or None
+        ep_kind = "uncertain_no_session_stop"
+        ep_status = "uncertain"
+    else:
+        end_utc = int(session_start["receive_utc_ms"])
+        end_mono = int(session_start.get("mono_ns") or 0) or None
+        ep_kind = "uncertain_no_endpoint"
+        ep_status = "uncertain"
+
+    start_utc = int(session_start["receive_utc_ms"])
+    start_mono = int(session_start.get("mono_ns") or 0) or None
+
+    # Connected segments — UTC for calendar minute coverage; mono for durations
+    segments_utc: List[Tuple[int, int, int]] = []
+    segments_mono: List[Tuple[int, int, int]] = []
+    cur_utc: Optional[Tuple[int, int]] = None
+    cur_mono: Optional[Tuple[int, int]] = None
     ordered = sorted(
         [e for e in events if e.get("event") in ("connected", "disconnect_or_error")],
-        key=lambda e: e["receive_utc_ms"],
+        key=lambda e: int(e.get("mono_ns") or e["receive_utc_ms"]),
     )
     for e in ordered:
         if e["event"] == "connected":
-            cur = (int(e["receive_utc_ms"]), int(e.get("connection_epoch") or 0))
-        elif e["event"] == "disconnect_or_error" and cur is not None:
-            segments.append((cur[0], int(e["receive_utc_ms"]), cur[1]))
-            cur = None
-    # If still connected at end, close with last known recv from progress / disconnect
-    end_ms = None
-    if last_progress:
-        end_ms = int(last_progress["receive_utc_ms"])
-    if disconnects:
-        end_ms = max(end_ms or 0, int(disconnects[-1]["receive_utc_ms"]))
-    if cur is not None and end_ms is not None and end_ms > cur[0]:
-        segments.append((cur[0], end_ms, cur[1]))
+            cur_utc = (int(e["receive_utc_ms"]), int(e.get("connection_epoch") or 0))
+            cur_mono = (int(e.get("mono_ns") or 0), int(e.get("connection_epoch") or 0))
+        elif e["event"] == "disconnect_or_error":
+            if cur_utc is not None:
+                segments_utc.append((cur_utc[0], int(e["receive_utc_ms"]), cur_utc[1]))
+                cur_utc = None
+            if cur_mono is not None and e.get("mono_ns") is not None:
+                segments_mono.append(
+                    (cur_mono[0], int(e["mono_ns"]), cur_mono[1])
+                )
+                cur_mono = None
+    if cur_utc is not None and end_utc > cur_utc[0]:
+        segments_utc.append((cur_utc[0], end_utc, cur_utc[1]))
+    if cur_mono is not None and end_mono is not None and end_mono >= cur_mono[0]:
+        segments_mono.append((cur_mono[0], end_mono, cur_mono[1]))
 
     gaps: List[Dict[str, Any]] = []
-    for i, d in enumerate(disconnects):
-        # match next connected with higher epoch
+    for d in disconnects:
         d_ms = int(d["receive_utc_ms"])
+        d_mono = int(d.get("mono_ns") or 0)
         nxt = next((c for c in connected if int(c["receive_utc_ms"]) > d_ms), None)
         if nxt:
+            n_ms = int(nxt["receive_utc_ms"])
+            n_mono = int(nxt.get("mono_ns") or 0)
             gaps.append(
                 {
                     "disconnect_utc_ms": d_ms,
-                    "reconnect_utc_ms": int(nxt["receive_utc_ms"]),
-                    "gap_ms": int(nxt["receive_utc_ms"]) - d_ms,
+                    "reconnect_utc_ms": n_ms,
+                    "gap_utc_ms": n_ms - d_ms,
+                    "gap_mono_ms": ((n_mono - d_mono) / 1_000_000.0)
+                    if d_mono and n_mono and n_mono >= d_mono
+                    else None,
+                    # back-compat alias used by minute overlap helpers
+                    "gap_ms": n_ms - d_ms,
                     "from_epoch": d.get("connection_epoch"),
                     "to_epoch": nxt.get("connection_epoch"),
                     "error": (d.get("error") or "")[:200],
                     "disconnect_ist": _ist(d_ms),
-                    "reconnect_ist": _ist(int(nxt["receive_utc_ms"])),
+                    "reconnect_ist": _ist(n_ms),
                 }
             )
 
+    connected_mono_ms = sum(
+        max(0, (e - s)) / 1_000_000.0 for s, e, _ in segments_mono
+    )
+    connected_utc_ms = sum(max(0, e - s) for s, e, _ in segments_utc)
+    observation_mono_ms = None
+    if start_mono and end_mono and end_mono >= start_mono:
+        observation_mono_ms = (end_mono - start_mono) / 1_000_000.0
+    calendar_wall_utc_ms = end_utc - start_utc
+    clock_divergence = None
+    if observation_mono_ms is not None and calendar_wall_utc_ms > 0:
+        ratio = observation_mono_ms / calendar_wall_utc_ms
+        if ratio < 0.95 or ratio > 1.05:
+            clock_divergence = {
+                "observation_mono_ms": observation_mono_ms,
+                "calendar_wall_utc_ms": calendar_wall_utc_ms,
+                "mono_over_calendar": ratio,
+                "note": (
+                    "Material mono vs UTC divergence — possible host suspend/pause. "
+                    "Coverage denominator uses calendar UTC so trailing/suspend gaps "
+                    "remain visible; mono remains authoritative for short transport gaps."
+                ),
+            }
+
     return {
         "session_id": session_start["session_id"],
-        "session_start_utc_ms": int(session_start["receive_utc_ms"]),
-        "session_start_ist": _ist(int(session_start["receive_utc_ms"])),
+        "session_start_utc_ms": start_utc,
+        "session_start_mono_ns": start_mono,
+        "session_start_ist": _ist(start_utc),
         "url": session_start.get("url"),
         "n_connected": len(connected),
+        "n_disconnect_or_error": len(disconnects),
+        "n_forced_reconnect_requested": len(forced),
+        "n_connection_epochs": len({int(c.get("connection_epoch") or 0) for c in connected}),
         "epochs": sorted({int(c.get("connection_epoch") or 0) for c in connected}),
-        "segments": segments,
+        "segments": segments_utc,  # calendar minute coverage
+        "segments_mono": segments_mono,
         "gaps": gaps,
-        "n_disconnect": len(disconnects),
+        "n_disconnect": len(disconnects),  # alias of n_disconnect_or_error
         "last_progress": last_progress,
+        "session_stop": session_stop,
+        "endpoint": {
+            "kind": ep_kind,
+            "status": ep_status,
+            "utc_ms": end_utc,
+            "mono_ns": end_mono,
+            "ist": _ist(end_utc),
+            "note": (
+                "Do not end the observation window at the last BBO; "
+                "use session_stop or an explicit snapshot cutoff."
+            ),
+        },
+        "observation_mono_ms": observation_mono_ms,
+        "connected_mono_ms": connected_mono_ms,
+        "connected_utc_ms": connected_utc_ms,
+        "wall_calendar_utc_ms": calendar_wall_utc_ms,
+        "clock_divergence": clock_divergence,
         "events": events,
     }
 
@@ -377,15 +467,38 @@ def _minute_overlaps_gap(minute_ms: int, gaps: Sequence[Dict[str, Any]]) -> bool
     return False
 
 
+def _iter_jsonl_bytes(path: Path, max_bytes: Optional[int] = None):
+    """Yield JSON objects from a JSONL prefix (complete lines only)."""
+    with path.open("rb") as f:
+        read = 0
+        while True:
+            if max_bytes is not None and read >= max_bytes:
+                break
+            line = f.readline()
+            if not line:
+                break
+            read += len(line)
+            if max_bytes is not None and read > max_bytes:
+                # incomplete trailing line beyond cutoff — drop
+                break
+            s = line.decode("utf-8", errors="replace").strip()
+            if not s:
+                continue
+            yield json.loads(s)
+
+
 def stream_minutes(
     *,
     book_path: Path,
     trade_path: Optional[Path],
     health: Dict[str, Any],
+    book_max_bytes: Optional[int] = None,
+    trade_max_bytes: Optional[int] = None,
 ) -> Dict[int, MinuteAgg]:
     minutes: Dict[int, MinuteAgg] = {}
     segments = health["segments"]
     gaps = health["gaps"]
+    end_utc = int(health["endpoint"]["utc_ms"])
 
     def get_m(ms: int) -> MinuteAgg:
         key = _floor_minute(ms)
@@ -401,55 +514,49 @@ def stream_minutes(
     prev_recv: Optional[int] = None
     prev_epoch: Optional[int] = None
 
-    with book_path.open() as f:
-        for line in f:
-            line = line.strip()
-            if not line:
-                continue
-            o = json.loads(line)
-            recv = int(o["receive_utc_ms"])
-            epoch = o.get("connection_epoch")
-            # Do not treat mid continuity across epoch / transport gap as continuous
-            if prev_epoch is not None and epoch is not None and int(epoch) != int(prev_epoch):
-                prev_mid = None
-                prev_recv = None
-            bid = _safe_float(o.get("bid"))
-            ask = _safe_float(o.get("ask"))
-            bq = _safe_float(o.get("bid_qty")) or 0.0
-            aq = _safe_float(o.get("ask_qty")) or 0.0
-            if bid is None or ask is None:
-                continue
-            mid = 0.5 * (bid + ask)
-            spread = ask - bid
-            m = get_m(recv)
-            prev_mid = m.observe_bbo(
-                mid=mid,
-                spread=spread,
-                bid_qty=bq,
-                ask_qty=aq,
-                recv_ms=recv,
-                mono_ns=int(o["mono_ns"]) if o.get("mono_ns") is not None else None,
-                epoch=epoch,
-                bbo_ok=bool(o.get("bbo_ok", True)),
-                dq_flags=o.get("dq_flags") or [],
-                u_diag=o.get("u_diag"),
-                prev_mid=prev_mid,
-                prev_recv_ms=prev_recv,
-            )
-            prev_recv = recv
-            prev_epoch = int(epoch) if epoch is not None else prev_epoch
+    for o in _iter_jsonl_bytes(book_path, book_max_bytes):
+        recv = int(o["receive_utc_ms"])
+        if recv > end_utc:
+            break
+        epoch = o.get("connection_epoch")
+        # Do not treat mid continuity across epoch / transport gap as continuous
+        if prev_epoch is not None and epoch is not None and int(epoch) != int(prev_epoch):
+            prev_mid = None
+            prev_recv = None
+        bid = _safe_float(o.get("bid"))
+        ask = _safe_float(o.get("ask"))
+        bq = _safe_float(o.get("bid_qty")) or 0.0
+        aq = _safe_float(o.get("ask_qty")) or 0.0
+        if bid is None or ask is None:
+            continue
+        mid = 0.5 * (bid + ask)
+        spread = ask - bid
+        m = get_m(recv)
+        prev_mid = m.observe_bbo(
+            mid=mid,
+            spread=spread,
+            bid_qty=bq,
+            ask_qty=aq,
+            recv_ms=recv,
+            mono_ns=int(o["mono_ns"]) if o.get("mono_ns") is not None else None,
+            epoch=epoch,
+            bbo_ok=bool(o.get("bbo_ok", True)),
+            dq_flags=o.get("dq_flags") or [],
+            u_diag=o.get("u_diag"),
+            prev_mid=prev_mid,
+            prev_recv_ms=prev_recv,
+        )
+        prev_recv = recv
+        prev_epoch = int(epoch) if epoch is not None else prev_epoch
 
     if trade_path and trade_path.exists():
-        with trade_path.open() as f:
-            for line in f:
-                line = line.strip()
-                if not line:
-                    continue
-                o = json.loads(line)
-                recv = int(o["receive_utc_ms"])
-                qty = _safe_float(o.get("qty")) or 0.0
-                m = get_m(recv)
-                m.observe_trade(qty=qty, is_buyer_maker=o.get("is_buyer_maker"))
+        for o in _iter_jsonl_bytes(trade_path, trade_max_bytes):
+            recv = int(o["receive_utc_ms"])
+            if recv > end_utc:
+                break
+            qty = _safe_float(o.get("qty")) or 0.0
+            m = get_m(recv)
+            m.observe_trade(qty=qty, is_buyer_maker=o.get("is_buyer_maker"))
 
     return minutes
 
@@ -1733,6 +1840,13 @@ def build_report(
     out_dir: Path,
     session_id: str,
     symbol: str = "btcusdt",
+    endpoint_utc_ms: Optional[int] = None,
+    endpoint_mono_ns: Optional[int] = None,
+    endpoint_kind: Optional[str] = None,
+    book_max_bytes: Optional[int] = None,
+    trade_max_bytes: Optional[int] = None,
+    health_max_bytes: Optional[int] = None,
+    snapshot_manifest: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     book = out_dir / f"{symbol}_bookTicker_{session_id}.jsonl"
     trade = out_dir / f"{symbol}_aggTrade_{session_id}.jsonl"
@@ -1740,23 +1854,53 @@ def build_report(
     if not book.exists() or not health_path.exists():
         raise FileNotFoundError(f"missing journals for {session_id} under {out_dir}")
 
-    health = load_health(health_path)
-    minutes_map = stream_minutes(book_path=book, trade_path=trade if trade.exists() else None, health=health)
+    # Optional health prefix (atomic snapshot)
+    health_src = health_path
+    tmp_health = None
+    if health_max_bytes is not None:
+        import tempfile
 
-    # Observation end: last event among book minutes / health
-    last_ms = max(minutes_map) + 60_000 - 1 if minutes_map else health["session_start_utc_ms"]
-    if minutes_map:
-        last_recv = max(
-            (m.last_recv_ms for m in minutes_map.values() if m.last_recv_ms is not None),
-            default=last_ms,
+        tmp_health = tempfile.NamedTemporaryFile(prefix="pip001_health_", suffix=".jsonl", delete=False)
+        tmp_health.close()
+        with health_path.open("rb") as fi, open(tmp_health.name, "wb") as fo:
+            fo.write(fi.read(health_max_bytes))
+        health_src = Path(tmp_health.name)
+
+    try:
+        health = load_health(
+            health_src,
+            endpoint_utc_ms=endpoint_utc_ms,
+            endpoint_mono_ns=endpoint_mono_ns,
+            endpoint_kind=endpoint_kind,
         )
-        last_ms = last_recv
-    start_ms = health["session_start_utc_ms"]
-    minutes = _fill_planned_minutes(minutes_map, start_ms, last_ms, health)
+    finally:
+        if tmp_health is not None:
+            Path(tmp_health.name).unlink(missing_ok=True)
 
-    connected_ms = sum(max(0, e - s) for s, e, _ in health["segments"])
-    # Prefer segments closed to last_ms if trailing open was truncated earlier
-    wall_ms = last_ms - start_ms
+    minutes_map = stream_minutes(
+        book_path=book,
+        trade_path=trade if trade.exists() else None,
+        health=health,
+        book_max_bytes=book_max_bytes,
+        trade_max_bytes=trade_max_bytes,
+    )
+
+    # Observation end from health endpoint — never last BBO alone
+    end_ms = int(health["endpoint"]["utc_ms"])
+    start_ms = health["session_start_utc_ms"]
+    minutes = _fill_planned_minutes(minutes_map, start_ms, end_ms, health)
+
+    # Coverage denominator: calendar UTC (retains suspend/trailing sparse).
+    # Mono: transport-gap durations + process-uptime connected time.
+    calendar_wall_ms = int(health.get("wall_calendar_utc_ms") or (end_ms - start_ms))
+    wall_ms = calendar_wall_ms
+    connected_ms = int(round(health.get("connected_utc_ms") or 0.0))
+    connected_mono_ms = int(round(health.get("connected_mono_ms") or 0.0))
+    observation_mono_ms = (
+        int(round(health["observation_mono_ms"]))
+        if health.get("observation_mono_ms") is not None
+        else None
+    )
     n_bt = sum(m.n_bbo for m in minutes)
     n_tr = sum(m.n_trades for m in minutes)
 
@@ -1805,19 +1949,36 @@ def build_report(
         },
         "capture_health": {
             "session_start_ist": health["session_start_ist"],
-            "session_end_ist": _ist(last_ms),
+            "session_end_ist": health["endpoint"]["ist"],
+            "endpoint": health["endpoint"],
             "epochs": health["epochs"],
+            "n_disconnect_or_error": health.get("n_disconnect_or_error", health["n_disconnect"]),
+            "n_forced_reconnect_requested": health.get("n_forced_reconnect_requested", 0),
+            "n_connected": health.get("n_connected"),
+            "n_connection_epochs": health.get("n_connection_epochs", len(health["epochs"])),
             "n_disconnect": health["n_disconnect"],
             "gaps": health["gaps"],
             "url": health.get("url"),
         },
+        "snapshot": snapshot_manifest,
         "volume": {
             "n_bookTicker": n_bt,
             "n_aggTrade": n_tr,
             "wall_ms": wall_ms,
+            "wall_ms_basis": "calendar_utc_observation_window",
+            "calendar_wall_utc_ms": calendar_wall_ms,
+            "observation_mono_ms": observation_mono_ms,
             "connected_ms": connected_ms,
+            "connected_ms_basis": "connected_utc_segments",
+            "connected_mono_ms": connected_mono_ms,
             "connected_over_wall": (connected_ms / wall_ms) if wall_ms else None,
-            "note": "Event volume ≠ coverage sufficiency; see valid analytical windows.",
+            "clock_divergence": health.get("clock_divergence"),
+            "note": (
+                "Event volume ≠ coverage sufficiency. Coverage denominator = calendar UTC "
+                "so zero/sparse buckets (incl. host-pause gaps) remain visible. "
+                "mono_ns remains authoritative for short transport-gap durations. "
+                "Session-wide average rate is not diversity."
+            ),
         },
         "evidence_quality": {
             "n_planned_minutes": len(minutes),
@@ -1957,25 +2118,52 @@ def render_markdown(report: Dict[str, Any]) -> str:
     lines.append("")
     lines.append("| Metric | Value |")
     lines.append("| --- | --- |")
+    ep = h.get("endpoint") or {}
     lines.append(f"| Session | `{sid}` |")
     lines.append(f"| Window (IST) | {h['session_start_ist']} → {h['session_end_ist']} |")
+    lines.append(
+        f"| Endpoint | `{ep.get('kind')}` · status={ep.get('status')} "
+        f"(not last-BBO; trailing sparse retained) |"
+    )
     lines.append(f"| bookTicker / aggTrade | {v['n_bookTicker']:,} / {v['n_aggTrade']:,} |")
     lines.append(
-        f"| Wall / connected | {v['wall_ms']:,} ms / {v['connected_ms']:,} ms "
+        f"| Observation window (calendar UTC) / connected (UTC segments) | "
+        f"{v['wall_ms']:,} ms / {v['connected_ms']:,} ms "
         f"({v['connected_over_wall']:.6f}) |"
     )
-    lines.append(f"| Epochs / disconnects | {h['epochs']} / {h['n_disconnect']} |")
+    lines.append(
+        f"| Process observation (mono) / connected (mono) | "
+        f"{v.get('observation_mono_ms')} ms / {v.get('connected_mono_ms')} ms |"
+    )
+    if v.get("clock_divergence"):
+        cd = v["clock_divergence"]
+        lines.append(
+            f"| Clock divergence | mono/calendar={cd.get('mono_over_calendar'):.3f} — "
+            f"{cd.get('note')} |"
+        )
+    lines.append(
+        f"| Epochs / connected / disconnect_or_error / forced_reconnect | "
+        f"{h['epochs']} / {h.get('n_connected')} / "
+        f"{h.get('n_disconnect_or_error', h.get('n_disconnect'))} / "
+        f"{h.get('n_forced_reconnect_requested', 0)} |"
+    )
     lines.append("")
     if h["gaps"]:
         lines.append("### Transport gaps (visible)")
         lines.append("")
-        lines.append("| Disconnect (IST) | Reconnect (IST) | Gap ms | Epochs |")
-        lines.append("| --- | --- | --- | --- |")
+        lines.append("| Disconnect (IST) | Reconnect (IST) | Gap UTC ms | Gap mono ms | Epochs |")
+        lines.append("| --- | --- | ---: | ---: | --- |")
         for g in h["gaps"]:
             lines.append(
-                f"| {g['disconnect_ist']} | {g['reconnect_ist']} | {g['gap_ms']} | "
+                f"| {g['disconnect_ist']} | {g['reconnect_ist']} | "
+                f"{g.get('gap_utc_ms', g.get('gap_ms'))} | {g.get('gap_mono_ms')} | "
                 f"{g.get('from_epoch')}→{g.get('to_epoch')} |"
             )
+        lines.append("")
+        lines.append(
+            "Recorded disconnect→reconnect pairs are **confirmed transport interruptions**, "
+            "not merely sparse connected periods."
+        )
         lines.append("")
     lines.append("## Evidence quality (analytical windows)")
     q = report["evidence_quality"]
@@ -2293,12 +2481,51 @@ def run_cli(argv: Optional[Sequence[str]] = None) -> int:
     p.add_argument("--session-id", required=True)
     p.add_argument("--symbol", default="btcusdt")
     p.add_argument("--report-dir", type=Path, help="Where to write JSON+MD (default: out-dir/reports)")
+    p.add_argument(
+        "--snapshot-manifest",
+        type=Path,
+        help="Optional snapshot_manifest.json from live_snapshot (fixed byte prefixes)",
+    )
+    p.add_argument("--endpoint-utc-ms", type=int, default=None)
+    p.add_argument("--endpoint-mono-ns", type=int, default=None)
+    p.add_argument("--endpoint-kind", type=str, default=None)
     args = p.parse_args(list(argv) if argv is not None else None)
 
-    report = build_report(out_dir=args.out_dir, session_id=args.session_id, symbol=args.symbol)
-    report_dir = args.report_dir or (args.out_dir / "reports")
+    snap = None
+    book_max = trade_max = health_max = None
+    ep_utc = args.endpoint_utc_ms
+    ep_mono = args.endpoint_mono_ns
+    ep_kind = args.endpoint_kind
+    out_dir = args.out_dir
+    if args.snapshot_manifest:
+        snap = json.loads(Path(args.snapshot_manifest).read_text(encoding="utf-8"))
+        out_dir = Path(snap["snapshot_dir"])
+        book_max = snap["byte_offsets"]["bookTicker"]
+        trade_max = snap["byte_offsets"]["aggTrade"]
+        health_max = snap["byte_offsets"]["health"]
+        ep = snap.get("endpoint") or {}
+        ep_utc = ep.get("cutoff_utc_ms")
+        ep_kind = ep.get("kind")
+        # Capture-process mono is not the analyzer mono; prefer last health mono in snapshot
+        ep_mono = ep.get("last_health_mono_ns")
+
+    report = build_report(
+        out_dir=out_dir,
+        session_id=args.session_id,
+        symbol=args.symbol,
+        endpoint_utc_ms=ep_utc,
+        endpoint_mono_ns=ep_mono,
+        endpoint_kind=ep_kind,
+        book_max_bytes=book_max,
+        trade_max_bytes=trade_max,
+        health_max_bytes=health_max,
+        snapshot_manifest=snap,
+    )
+    report_dir = args.report_dir or (Path(args.out_dir) / "reports")
     report_dir.mkdir(parents=True, exist_ok=True)
     stem = f"t2_coverage_behavior_{args.session_id[:8]}"
+    if snap:
+        stem += "_snapshot"
     json_path = report_dir / f"{stem}.json"
     md_path = report_dir / f"{stem}.md"
     json_path.write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
