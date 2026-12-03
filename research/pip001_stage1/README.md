@@ -20,6 +20,12 @@ python3 scripts/pip001_stage1_capture.py --out-dir /var/tmp/pip001_t2
 # DQ + replay certification report
 python3 scripts/pip001_stage1_dq_report.py --out-dir /var/tmp/pip001_t2
 
+# Offline T2 coverage behaviour report (Stage 2 evidence; Coverage Plan v0.1.1)
+# Descriptive multi-scale analysis only — no labels/models/regime scores.
+python3 scripts/pip001_stage1_coverage_behavior_report.py \
+  --out-dir /var/tmp/pip001_stage1_t2_live \
+  --session-id <closed-session-uuid>
+
 # Replay fingerprint
 python3 scripts/pip001_stage1_replay.py --journal /path/to/btcusdt_bookTicker_<session>.jsonl
 ```

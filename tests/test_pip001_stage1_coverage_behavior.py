@@ -1,0 +1,150 @@
+"""Unit tests for offline T2 coverage behaviour analysis (no live capture)."""
+
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from research.pip001_stage1.coverage_behavior import (
+    MinuteAgg,
+    build_report,
+    rollup_nonoverlapping,
+    _fill_planned_minutes,
+    load_health,
+)
+
+
+def _write_jsonl(path: Path, rows):
+    with path.open("w") as f:
+        for r in rows:
+            f.write(json.dumps(r) + "\n")
+
+
+class TestRollupIndependence(unittest.TestCase):
+    def test_nonoverlapping_5m_count(self):
+        minutes = [MinuteAgg(minute_utc_ms=1_700_000_000_000 + i * 60_000) for i in range(12)]
+        for i, m in enumerate(minutes):
+            m.n_bbo = 10
+            m.first_mid = 100.0
+            m.last_mid = 100.0 + i * 0.01
+            m.min_mid = 100.0
+            m.max_mid = 100.1
+            m.n_mid_ret = 5
+            m.sum_mid_ret = 0.0
+            m.sum_mid_ret_sq = 1e-8
+        wins = rollup_nonoverlapping(minutes, 300)
+        self.assertEqual(len(wins), 3)  # 12 minutes → 2 full +? 12/5 = 2 full + partial
+        # 12 // 5 = 2 full windows of 5, then partial of 2
+        self.assertEqual(wins[0].n_child_minutes, 5)
+        self.assertEqual(wins[1].n_child_minutes, 5)
+        self.assertEqual(wins[2].n_child_minutes, 2)
+        self.assertEqual(wins[2].quality, "partial_trailing")
+
+
+class TestZeroEventBuckets(unittest.TestCase):
+    def test_planned_minutes_include_zeros(self):
+        start = (1_700_000_000_000 // 60_000) * 60_000  # receive-minute aligned
+        health = {"segments": [(start, start + 180_000, 1)], "gaps": []}
+        minutes_map = {
+            start: MinuteAgg(minute_utc_ms=start, n_bbo=3),
+            start + 120_000: MinuteAgg(minute_utc_ms=start + 120_000, n_bbo=1),
+        }
+        filled = _fill_planned_minutes(minutes_map, start, start + 179_000, health)
+        self.assertEqual(len(filled), 3)
+        self.assertEqual(filled[1].n_bbo, 0)
+
+
+class TestBuildReportSynthetic(unittest.TestCase):
+    def test_end_to_end_synthetic(self):
+        sid = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+        start = 1_700_000_000_000
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td)
+            health = [
+                {
+                    "event": "session_start",
+                    "session_id": sid,
+                    "connection_epoch": 0,
+                    "receive_utc_ms": start,
+                    "mono_ns": 100,
+                    "n_bookTicker": 0,
+                    "n_aggTrade": 0,
+                    "url": "wss://example",
+                },
+                {
+                    "event": "connected",
+                    "session_id": sid,
+                    "connection_epoch": 1,
+                    "receive_utc_ms": start + 100,
+                    "mono_ns": 200,
+                    "fabricated_continuity": False,
+                },
+            ]
+            books = []
+            trades = []
+            # 8 minutes of rising then falling mid
+            for mi in range(8):
+                for t in range(20):
+                    recv = start + mi * 60_000 + t * 1000 + 500
+                    mid = 100.0 + (0.05 * mi if mi < 4 else 0.05 * (7 - mi))
+                    bid = mid - 0.01
+                    ask = mid + 0.01
+                    books.append(
+                        {
+                            "stream": "bookTicker",
+                            "event_type": "BOOKTICKER_BBO_UPDATE",
+                            "session_id": sid,
+                            "receive_utc_ms": recv,
+                            "mono_ns": recv * 1_000_000,
+                            "bid": f"{bid:.8f}",
+                            "ask": f"{ask:.8f}",
+                            "bid_qty": "1.0",
+                            "ask_qty": "1.2",
+                            "bbo_ok": True,
+                            "dq_flags": [],
+                            "connection_epoch": 1,
+                            "exchange_event_ts": None,
+                        }
+                    )
+                trades.append(
+                    {
+                        "stream": "aggTrade",
+                        "event_type": "AGGTRADE",
+                        "session_id": sid,
+                        "receive_utc_ms": start + mi * 60_000 + 10_000,
+                        "mono_ns": 1,
+                        "qty": "0.5",
+                        "price": "100",
+                        "is_buyer_maker": mi % 2 == 0,
+                        "connection_epoch": 1,
+                    }
+                )
+            health.append(
+                {
+                    "event": "progress",
+                    "session_id": sid,
+                    "connection_epoch": 1,
+                    "receive_utc_ms": start + 7 * 60_000 + 50_000,
+                    "mono_ns": 999,
+                    "n_bookTicker": len(books),
+                    "n_aggTrade": len(trades),
+                }
+            )
+            _write_jsonl(out / f"btcusdt_capture_health_{sid}.jsonl", health)
+            _write_jsonl(out / f"btcusdt_bookTicker_{sid}.jsonl", books)
+            _write_jsonl(out / f"btcusdt_aggTrade_{sid}.jsonl", trades)
+            report = build_report(out_dir=out, session_id=sid)
+            self.assertEqual(report["session_id"], sid)
+            self.assertTrue(report["boundaries"]["no_diversity_score"])
+            self.assertGreater(report["volume"]["n_bookTicker"], 0)
+            self.assertIn("coverage_findings", report)
+            self.assertIn("5m", report["diversity_by_resolution"])
+            # epoch continuity break handling shouldn't crash
+            h = load_health(out / f"btcusdt_capture_health_{sid}.jsonl")
+            self.assertEqual(h["n_disconnect"], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,1259 @@
+"""PIP-001 Stage 2 — offline T2 coverage behaviour analysis (SPEC-aligned).
+
+Improves evidence *reporting* under T2 Coverage Plan v0.1.1.
+Does NOT change Stage 1 capture, authorize labels/models, or invent regime scores.
+
+Clocks: receive_utc_ms for calendar alignment; mono_ns for durations when present.
+Never fabricates exchange_event_ts; never carries observations across transport gaps
+as continuous samples.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import statistics
+from collections import Counter, defaultdict
+from dataclasses import dataclass, field
+from datetime import datetime, timezone, timedelta
+from pathlib import Path
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+
+IST = timezone(timedelta(hours=5, minutes=30))
+
+RESOLUTIONS_SEC = (60, 300, 900, 3600)
+RESOLUTION_LABEL = {60: "1m", 300: "5m", 900: "15m", 3600: "60m"}
+
+
+def _ist(ms: int) -> str:
+    return datetime.fromtimestamp(ms / 1000.0, tz=timezone.utc).astimezone(IST).strftime(
+        "%Y-%m-%d %H:%M:%S"
+    )
+
+
+def _safe_float(x: Any) -> Optional[float]:
+    if x is None:
+        return None
+    try:
+        return float(x)
+    except (TypeError, ValueError):
+        return None
+
+
+def _pct(xs: Sequence[float], p: float) -> Optional[float]:
+    if not xs:
+        return None
+    ys = sorted(xs)
+    if len(ys) == 1:
+        return ys[0]
+    k = (len(ys) - 1) * (p / 100.0)
+    f = math.floor(k)
+    c = math.ceil(k)
+    if f == c:
+        return ys[int(k)]
+    return ys[f] * (c - k) + ys[c] * (k - f)
+
+
+def _tertile_edges(xs: Sequence[float]) -> Optional[Tuple[float, float]]:
+    if len(xs) < 3:
+        return None
+    a = _pct(xs, 33.333)
+    b = _pct(xs, 66.667)
+    if a is None or b is None:
+        return None
+    return (a, b)
+
+
+def _bucket(v: float, edges: Optional[Tuple[float, float]]) -> str:
+    if edges is None:
+        return "unscored"
+    lo, hi = edges
+    if v <= lo:
+        return "low"
+    if v <= hi:
+        return "mid"
+    return "high"
+
+
+@dataclass
+class MinuteAgg:
+    """Non-overlapping 1-minute analytical window (receive-time floor)."""
+
+    minute_utc_ms: int
+    n_bbo: int = 0
+    n_bbo_ok: int = 0
+    n_bbo_dq: int = 0
+    first_mid: Optional[float] = None
+    last_mid: Optional[float] = None
+    min_mid: Optional[float] = None
+    max_mid: Optional[float] = None
+    # successive mid log-return moments (within minute)
+    n_mid_ret: int = 0
+    sum_mid_ret: float = 0.0
+    sum_mid_ret_sq: float = 0.0
+    n_sign_flips: int = 0
+    last_ret_sign: int = 0
+    sum_spread: float = 0.0
+    sum_spread_bps: float = 0.0
+    n_spread: int = 0
+    min_spread: Optional[float] = None
+    max_spread: Optional[float] = None
+    sum_bid_qty: float = 0.0
+    sum_ask_qty: float = 0.0
+    n_qty: int = 0
+    max_inter_event_ms: int = 0
+    first_recv_ms: Optional[int] = None
+    last_recv_ms: Optional[int] = None
+    epochs: set = field(default_factory=set)
+    # trades
+    n_trades: int = 0
+    trade_qty: float = 0.0
+    buy_qty: float = 0.0  # aggressor buy (is_buyer_maker == False)
+    sell_qty: float = 0.0
+    # quality
+    overlaps_transport_gap: bool = False
+    connected_fraction: float = 1.0
+
+    def observe_bbo(
+        self,
+        *,
+        mid: float,
+        spread: float,
+        bid_qty: float,
+        ask_qty: float,
+        recv_ms: int,
+        epoch: Optional[int],
+        bbo_ok: bool,
+        dq_flags: Sequence[str],
+        prev_mid: Optional[float],
+        prev_recv_ms: Optional[int],
+    ) -> Optional[float]:
+        self.n_bbo += 1
+        if bbo_ok and not dq_flags:
+            self.n_bbo_ok += 1
+        else:
+            self.n_bbo_dq += 1
+        if epoch is not None:
+            self.epochs.add(int(epoch))
+        if self.first_recv_ms is None:
+            self.first_recv_ms = recv_ms
+        self.last_recv_ms = recv_ms
+        if prev_recv_ms is not None:
+            gap = recv_ms - prev_recv_ms
+            if gap > self.max_inter_event_ms:
+                self.max_inter_event_ms = gap
+
+        if self.first_mid is None:
+            self.first_mid = mid
+        self.last_mid = mid
+        self.min_mid = mid if self.min_mid is None else min(self.min_mid, mid)
+        self.max_mid = mid if self.max_mid is None else max(self.max_mid, mid)
+
+        if mid > 0 and spread >= 0:
+            self.sum_spread += spread
+            self.sum_spread_bps += (spread / mid) * 10_000.0
+            self.n_spread += 1
+            self.min_spread = spread if self.min_spread is None else min(self.min_spread, spread)
+            self.max_spread = spread if self.max_spread is None else max(self.max_spread, spread)
+
+        self.sum_bid_qty += bid_qty
+        self.sum_ask_qty += ask_qty
+        self.n_qty += 1
+
+        if prev_mid is not None and prev_mid > 0 and mid > 0:
+            r = math.log(mid / prev_mid)
+            self.n_mid_ret += 1
+            self.sum_mid_ret += r
+            self.sum_mid_ret_sq += r * r
+            sgn = 0 if abs(r) < 1e-15 else (1 if r > 0 else -1)
+            if sgn != 0 and self.last_ret_sign != 0 and sgn != self.last_ret_sign:
+                self.n_sign_flips += 1
+            if sgn != 0:
+                self.last_ret_sign = sgn
+        return mid
+
+    def observe_trade(self, *, qty: float, is_buyer_maker: Optional[bool]) -> None:
+        self.n_trades += 1
+        self.trade_qty += qty
+        if is_buyer_maker is True:
+            self.sell_qty += qty  # seller aggression (buyer is maker)
+        elif is_buyer_maker is False:
+            self.buy_qty += qty
+
+    @property
+    def mid_return(self) -> Optional[float]:
+        if self.first_mid is None or self.last_mid is None or self.first_mid <= 0:
+            return None
+        return math.log(self.last_mid / self.first_mid)
+
+    @property
+    def price_range_bps(self) -> Optional[float]:
+        if None in (self.min_mid, self.max_mid, self.first_mid) or self.first_mid <= 0:
+            return None
+        return ((self.max_mid - self.min_mid) / self.first_mid) * 10_000.0
+
+    @property
+    def realized_var(self) -> Optional[float]:
+        if self.n_mid_ret < 2:
+            return None
+        # population second moment of log-returns
+        mean = self.sum_mid_ret / self.n_mid_ret
+        return max(0.0, self.sum_mid_ret_sq / self.n_mid_ret - mean * mean)
+
+    @property
+    def realized_vol(self) -> Optional[float]:
+        rv = self.realized_var
+        return None if rv is None else math.sqrt(rv)
+
+    @property
+    def mean_spread(self) -> Optional[float]:
+        return None if self.n_spread == 0 else self.sum_spread / self.n_spread
+
+    @property
+    def mean_spread_bps(self) -> Optional[float]:
+        return None if self.n_spread == 0 else self.sum_spread_bps / self.n_spread
+
+    @property
+    def mean_bid_qty(self) -> Optional[float]:
+        return None if self.n_qty == 0 else self.sum_bid_qty / self.n_qty
+
+    @property
+    def mean_ask_qty(self) -> Optional[float]:
+        return None if self.n_qty == 0 else self.sum_ask_qty / self.n_qty
+
+    @property
+    def qty_imbalance(self) -> Optional[float]:
+        if self.n_qty == 0:
+            return None
+        s = self.sum_bid_qty + self.sum_ask_qty
+        if s <= 0:
+            return None
+        return (self.sum_bid_qty - self.sum_ask_qty) / s
+
+    @property
+    def trade_imbalance(self) -> Optional[float]:
+        s = self.buy_qty + self.sell_qty
+        if s <= 0:
+            return None
+        return (self.buy_qty - self.sell_qty) / s
+
+
+def _floor_minute(ms: int) -> int:
+    return (ms // 60_000) * 60_000
+
+
+def load_health(path: Path) -> Dict[str, Any]:
+    events: List[Dict[str, Any]] = []
+    with path.open() as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            events.append(json.loads(line))
+    session_start = next(e for e in events if e.get("event") == "session_start")
+    connected = [e for e in events if e.get("event") == "connected"]
+    disconnects = [e for e in events if e.get("event") == "disconnect_or_error"]
+    progress = [e for e in events if e.get("event") == "progress"]
+    last_progress = progress[-1] if progress else None
+
+    # Build connected segments [start, end)
+    segments: List[Tuple[int, int, int]] = []
+    cur: Optional[Tuple[int, int]] = None  # start_ms, epoch
+    ordered = sorted(
+        [e for e in events if e.get("event") in ("connected", "disconnect_or_error")],
+        key=lambda e: e["receive_utc_ms"],
+    )
+    for e in ordered:
+        if e["event"] == "connected":
+            cur = (int(e["receive_utc_ms"]), int(e.get("connection_epoch") or 0))
+        elif e["event"] == "disconnect_or_error" and cur is not None:
+            segments.append((cur[0], int(e["receive_utc_ms"]), cur[1]))
+            cur = None
+    # If still connected at end, close with last known recv from progress / disconnect
+    end_ms = None
+    if last_progress:
+        end_ms = int(last_progress["receive_utc_ms"])
+    if disconnects:
+        end_ms = max(end_ms or 0, int(disconnects[-1]["receive_utc_ms"]))
+    if cur is not None and end_ms is not None and end_ms > cur[0]:
+        segments.append((cur[0], end_ms, cur[1]))
+
+    gaps: List[Dict[str, Any]] = []
+    for i, d in enumerate(disconnects):
+        # match next connected with higher epoch
+        d_ms = int(d["receive_utc_ms"])
+        nxt = next((c for c in connected if int(c["receive_utc_ms"]) > d_ms), None)
+        if nxt:
+            gaps.append(
+                {
+                    "disconnect_utc_ms": d_ms,
+                    "reconnect_utc_ms": int(nxt["receive_utc_ms"]),
+                    "gap_ms": int(nxt["receive_utc_ms"]) - d_ms,
+                    "from_epoch": d.get("connection_epoch"),
+                    "to_epoch": nxt.get("connection_epoch"),
+                    "error": (d.get("error") or "")[:200],
+                    "disconnect_ist": _ist(d_ms),
+                    "reconnect_ist": _ist(int(nxt["receive_utc_ms"])),
+                }
+            )
+
+    return {
+        "session_id": session_start["session_id"],
+        "session_start_utc_ms": int(session_start["receive_utc_ms"]),
+        "session_start_ist": _ist(int(session_start["receive_utc_ms"])),
+        "url": session_start.get("url"),
+        "n_connected": len(connected),
+        "epochs": sorted({int(c.get("connection_epoch") or 0) for c in connected}),
+        "segments": segments,
+        "gaps": gaps,
+        "n_disconnect": len(disconnects),
+        "last_progress": last_progress,
+        "events": events,
+    }
+
+
+def _minute_connected_fraction(minute_ms: int, segments: Sequence[Tuple[int, int, int]]) -> float:
+    start = minute_ms
+    end = minute_ms + 60_000
+    covered = 0
+    for s, e, _ep in segments:
+        a = max(s, start)
+        b = min(e, end)
+        if b > a:
+            covered += b - a
+    return covered / 60_000.0
+
+
+def _minute_overlaps_gap(minute_ms: int, gaps: Sequence[Dict[str, Any]]) -> bool:
+    start = minute_ms
+    end = minute_ms + 60_000
+    for g in gaps:
+        gs = int(g["disconnect_utc_ms"])
+        ge = int(g["reconnect_utc_ms"])
+        if gs < end and ge > start:
+            return True
+    return False
+
+
+def stream_minutes(
+    *,
+    book_path: Path,
+    trade_path: Optional[Path],
+    health: Dict[str, Any],
+) -> Dict[int, MinuteAgg]:
+    minutes: Dict[int, MinuteAgg] = {}
+    segments = health["segments"]
+    gaps = health["gaps"]
+
+    def get_m(ms: int) -> MinuteAgg:
+        key = _floor_minute(ms)
+        m = minutes.get(key)
+        if m is None:
+            m = MinuteAgg(minute_utc_ms=key)
+            m.connected_fraction = _minute_connected_fraction(key, segments)
+            m.overlaps_transport_gap = _minute_overlaps_gap(key, gaps)
+            minutes[key] = m
+        return m
+
+    prev_mid: Optional[float] = None
+    prev_recv: Optional[int] = None
+    prev_epoch: Optional[int] = None
+
+    with book_path.open() as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            o = json.loads(line)
+            recv = int(o["receive_utc_ms"])
+            epoch = o.get("connection_epoch")
+            # Do not treat mid continuity across epoch / transport gap as continuous
+            if prev_epoch is not None and epoch is not None and int(epoch) != int(prev_epoch):
+                prev_mid = None
+                prev_recv = None
+            bid = _safe_float(o.get("bid"))
+            ask = _safe_float(o.get("ask"))
+            bq = _safe_float(o.get("bid_qty")) or 0.0
+            aq = _safe_float(o.get("ask_qty")) or 0.0
+            if bid is None or ask is None:
+                continue
+            mid = 0.5 * (bid + ask)
+            spread = ask - bid
+            m = get_m(recv)
+            prev_mid = m.observe_bbo(
+                mid=mid,
+                spread=spread,
+                bid_qty=bq,
+                ask_qty=aq,
+                recv_ms=recv,
+                epoch=epoch,
+                bbo_ok=bool(o.get("bbo_ok", True)),
+                dq_flags=o.get("dq_flags") or [],
+                prev_mid=prev_mid,
+                prev_recv_ms=prev_recv,
+            )
+            prev_recv = recv
+            prev_epoch = int(epoch) if epoch is not None else prev_epoch
+
+    if trade_path and trade_path.exists():
+        with trade_path.open() as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                o = json.loads(line)
+                recv = int(o["receive_utc_ms"])
+                qty = _safe_float(o.get("qty")) or 0.0
+                m = get_m(recv)
+                m.observe_trade(qty=qty, is_buyer_maker=o.get("is_buyer_maker"))
+
+    return minutes
+
+
+def _fill_planned_minutes(
+    minutes: Dict[int, MinuteAgg],
+    start_ms: int,
+    end_ms: int,
+    health: Dict[str, Any],
+) -> List[MinuteAgg]:
+    """Include zero-event buckets inside the observation window (Coverage Plan §3)."""
+    first = _floor_minute(start_ms)
+    last = _floor_minute(end_ms)
+    out: List[MinuteAgg] = []
+    t = first
+    while t <= last:
+        if t in minutes:
+            out.append(minutes[t])
+        else:
+            m = MinuteAgg(minute_utc_ms=t)
+            m.connected_fraction = _minute_connected_fraction(t, health["segments"])
+            m.overlaps_transport_gap = _minute_overlaps_gap(t, health["gaps"])
+            out.append(m)
+        t += 60_000
+    return out
+
+
+@dataclass
+class WindowView:
+    start_utc_ms: int
+    end_utc_ms: int  # exclusive
+    resolution_sec: int
+    n_child_minutes: int
+    n_bbo: int
+    n_trades: int
+    trade_qty: float
+    buy_qty: float
+    sell_qty: float
+    first_mid: Optional[float]
+    last_mid: Optional[float]
+    min_mid: Optional[float]
+    max_mid: Optional[float]
+    mid_return: Optional[float]
+    price_range_bps: Optional[float]
+    # from child 1m realized vols / returns
+    mean_child_rv: Optional[float]
+    max_child_rv: Optional[float]
+    child_return_sign_flips: int
+    mean_spread_bps: Optional[float]
+    mean_bid_qty: Optional[float]
+    mean_ask_qty: Optional[float]
+    mean_qty_imbalance: Optional[float]
+    trade_imbalance: Optional[float]
+    valid_child_minutes: int
+    zero_bbo_minutes: int
+    gap_qualified_minutes: int
+    low_connected_minutes: int
+    quality: str  # valid | qualified_gap | sparse | disconnected
+
+    def as_dict(self) -> Dict[str, Any]:
+        return {
+            "start_utc_ms": self.start_utc_ms,
+            "end_utc_ms": self.end_utc_ms,
+            "start_ist": _ist(self.start_utc_ms),
+            "end_ist": _ist(self.end_utc_ms),
+            "resolution": RESOLUTION_LABEL[self.resolution_sec],
+            "n_child_minutes": self.n_child_minutes,
+            "n_bbo": self.n_bbo,
+            "n_trades": self.n_trades,
+            "trade_qty": self.trade_qty,
+            "buy_qty": self.buy_qty,
+            "sell_qty": self.sell_qty,
+            "first_mid": self.first_mid,
+            "last_mid": self.last_mid,
+            "min_mid": self.min_mid,
+            "max_mid": self.max_mid,
+            "mid_return": self.mid_return,
+            "mid_return_bps": None if self.mid_return is None else self.mid_return * 10_000.0,
+            "price_range_bps": self.price_range_bps,
+            "mean_child_rv": self.mean_child_rv,
+            "max_child_rv": self.max_child_rv,
+            "child_return_sign_flips": self.child_return_sign_flips,
+            "mean_spread_bps": self.mean_spread_bps,
+            "mean_bid_qty": self.mean_bid_qty,
+            "mean_ask_qty": self.mean_ask_qty,
+            "mean_qty_imbalance": self.mean_qty_imbalance,
+            "trade_imbalance": self.trade_imbalance,
+            "valid_child_minutes": self.valid_child_minutes,
+            "zero_bbo_minutes": self.zero_bbo_minutes,
+            "gap_qualified_minutes": self.gap_qualified_minutes,
+            "low_connected_minutes": self.low_connected_minutes,
+            "quality": self.quality,
+        }
+
+
+def rollup_nonoverlapping(minutes: Sequence[MinuteAgg], resolution_sec: int) -> List[WindowView]:
+    """Non-overlapping windows — independent analytical units (not overlapping samples)."""
+    if not minutes:
+        return []
+    step = resolution_sec // 60
+    assert resolution_sec % 60 == 0
+    out: List[WindowView] = []
+    i = 0
+    while i < len(minutes):
+        chunk = minutes[i : i + step]
+        if not chunk:
+            break
+        # require full window for independence at that scale (partial trailing → qualified)
+        partial = len(chunk) < step
+        n_bbo = sum(m.n_bbo for m in chunk)
+        n_trades = sum(m.n_trades for m in chunk)
+        trade_qty = sum(m.trade_qty for m in chunk)
+        buy_qty = sum(m.buy_qty for m in chunk)
+        sell_qty = sum(m.sell_qty for m in chunk)
+        first_mid = next((m.first_mid for m in chunk if m.first_mid is not None), None)
+        last_mid = next((m.last_mid for m in reversed(chunk) if m.last_mid is not None), None)
+        mins = [m.min_mid for m in chunk if m.min_mid is not None]
+        maxs = [m.max_mid for m in chunk if m.max_mid is not None]
+        min_mid = min(mins) if mins else None
+        max_mid = max(maxs) if maxs else None
+        mid_return = None
+        if first_mid and last_mid and first_mid > 0:
+            mid_return = math.log(last_mid / first_mid)
+        price_range_bps = None
+        if first_mid and min_mid is not None and max_mid is not None and first_mid > 0:
+            price_range_bps = ((max_mid - min_mid) / first_mid) * 10_000.0
+        child_rvs = [m.realized_vol for m in chunk if m.realized_vol is not None]
+        child_rets = [m.mid_return for m in chunk if m.mid_return is not None]
+        flips = 0
+        last_s = 0
+        for r in child_rets:
+            s = 0 if abs(r) < 1e-15 else (1 if r > 0 else -1)
+            if s != 0 and last_s != 0 and s != last_s:
+                flips += 1
+            if s != 0:
+                last_s = s
+        spreads = [m.mean_spread_bps for m in chunk if m.mean_spread_bps is not None]
+        bqs = [m.mean_bid_qty for m in chunk if m.mean_bid_qty is not None]
+        aqs = [m.mean_ask_qty for m in chunk if m.mean_ask_qty is not None]
+        imbs = [m.qty_imbalance for m in chunk if m.qty_imbalance is not None]
+        zero_bbo = sum(1 for m in chunk if m.n_bbo == 0)
+        gap_q = sum(1 for m in chunk if m.overlaps_transport_gap)
+        low_c = sum(1 for m in chunk if m.connected_fraction < 0.99)
+        valid = sum(
+            1
+            for m in chunk
+            if m.n_bbo > 0 and not m.overlaps_transport_gap and m.connected_fraction >= 0.99
+        )
+        if gap_q or low_c:
+            quality = "qualified_gap"
+        elif n_bbo == 0:
+            quality = "disconnected" if any(m.connected_fraction < 0.5 for m in chunk) else "sparse"
+        elif partial:
+            quality = "partial_trailing"
+        else:
+            quality = "valid"
+        ti = None
+        s = buy_qty + sell_qty
+        if s > 0:
+            ti = (buy_qty - sell_qty) / s
+        start = chunk[0].minute_utc_ms
+        end = chunk[-1].minute_utc_ms + 60_000
+        out.append(
+            WindowView(
+                start_utc_ms=start,
+                end_utc_ms=end,
+                resolution_sec=resolution_sec,
+                n_child_minutes=len(chunk),
+                n_bbo=n_bbo,
+                n_trades=n_trades,
+                trade_qty=trade_qty,
+                buy_qty=buy_qty,
+                sell_qty=sell_qty,
+                first_mid=first_mid,
+                last_mid=last_mid,
+                min_mid=min_mid,
+                max_mid=max_mid,
+                mid_return=mid_return,
+                price_range_bps=price_range_bps,
+                mean_child_rv=statistics.fmean(child_rvs) if child_rvs else None,
+                max_child_rv=max(child_rvs) if child_rvs else None,
+                child_return_sign_flips=flips,
+                mean_spread_bps=statistics.fmean(spreads) if spreads else None,
+                mean_bid_qty=statistics.fmean(bqs) if bqs else None,
+                mean_ask_qty=statistics.fmean(aqs) if aqs else None,
+                mean_qty_imbalance=statistics.fmean(imbs) if imbs else None,
+                trade_imbalance=ti,
+                valid_child_minutes=valid,
+                zero_bbo_minutes=zero_bbo,
+                gap_qualified_minutes=gap_q,
+                low_connected_minutes=low_c,
+                quality=quality,
+            )
+        )
+        i += step
+    return out
+
+
+def _dist_summary(xs: Sequence[float]) -> Dict[str, Any]:
+    if not xs:
+        return {"n": 0}
+    return {
+        "n": len(xs),
+        "min": min(xs),
+        "p25": _pct(xs, 25),
+        "p50": _pct(xs, 50),
+        "p75": _pct(xs, 75),
+        "max": max(xs),
+        "mean": statistics.fmean(xs),
+    }
+
+
+def _direction_label(ret: Optional[float], deadzone: float) -> str:
+    if ret is None:
+        return "unknown"
+    if abs(ret) <= deadzone:
+        return "stationary"
+    return "up" if ret > 0 else "down"
+
+
+def analyze_diversity(windows: Sequence[WindowView]) -> Dict[str, Any]:
+    """Descriptive intra-session diversity from measured distributions (no regime scores)."""
+    usable = [w for w in windows if w.quality in ("valid", "partial_trailing") and w.n_bbo > 0]
+    rvs = [w.mean_child_rv for w in usable if w.mean_child_rv is not None]
+    spreads = [w.mean_spread_bps for w in usable if w.mean_spread_bps is not None]
+    acts = [float(w.n_trades) for w in usable]
+    rets = [w.mid_return for w in usable if w.mid_return is not None]
+    abs_rets = [abs(r) for r in rets]
+    deadzone = _pct(abs_rets, 25) or 0.0
+
+    rv_e = _tertile_edges(rvs)
+    sp_e = _tertile_edges(spreads)
+    ac_e = _tertile_edges(acts)
+
+    labels = []
+    for w in usable:
+        labels.append(
+            {
+                "start_ist": _ist(w.start_utc_ms),
+                "vol_band": _bucket(w.mean_child_rv or 0.0, rv_e) if w.mean_child_rv is not None else "unscored",
+                "spread_band": _bucket(w.mean_spread_bps or 0.0, sp_e)
+                if w.mean_spread_bps is not None
+                else "unscored",
+                "activity_band": _bucket(float(w.n_trades), ac_e),
+                "direction": _direction_label(w.mid_return, deadzone),
+                "sign_flips": w.child_return_sign_flips,
+                "quality": w.quality,
+            }
+        )
+
+    def transitions(key: str) -> Dict[str, Any]:
+        seq = [x[key] for x in labels]
+        c = Counter()
+        for a, b in zip(seq, seq[1:]):
+            if a != b:
+                c[f"{a}->{b}"] += 1
+        runs = []
+        if seq:
+            cur = seq[0]
+            n = 1
+            for v in seq[1:]:
+                if v == cur:
+                    n += 1
+                else:
+                    runs.append((cur, n))
+                    cur = v
+                    n = 1
+            runs.append((cur, n))
+        return {
+            "n_transitions": sum(c.values()),
+            "transition_counts": dict(c.most_common(20)),
+            "run_length_mean": statistics.fmean([n for _, n in runs]) if runs else None,
+            "run_length_max": max((n for _, n in runs), default=None),
+            "n_runs": len(runs),
+            "state_counts": dict(Counter(seq)),
+        }
+
+    # Cross-dimension co-occurrence (descriptive counts only)
+    combo = Counter()
+    for x in labels:
+        combo[(x["vol_band"], x["spread_band"], x["activity_band"], x["direction"])] += 1
+
+    return {
+        "resolution": RESOLUTION_LABEL[windows[0].resolution_sec] if windows else None,
+        "n_windows_total": len(windows),
+        "n_windows_usable": len(usable),
+        "note": (
+            "Bands are session-internal tertiles of measured values — "
+            "not bull/bear/sideways regimes and not a diversity score."
+        ),
+        "deadzone_abs_return": deadzone,
+        "distributions": {
+            "mean_child_rv": _dist_summary(rvs),
+            "mean_spread_bps": _dist_summary(spreads),
+            "n_trades": _dist_summary(acts),
+            "mid_return": _dist_summary(rets),
+            "price_range_bps": _dist_summary(
+                [w.price_range_bps for w in usable if w.price_range_bps is not None]
+            ),
+        },
+        "temporal": {
+            "vol_band": transitions("vol_band"),
+            "spread_band": transitions("spread_band"),
+            "activity_band": transitions("activity_band"),
+            "direction": transitions("direction"),
+        },
+        "combo_top": [
+            {
+                "vol": a,
+                "spread": b,
+                "activity": c,
+                "direction": d,
+                "n": n,
+            }
+            for (a, b, c, d), n in combo.most_common(15)
+        ],
+        "window_labels_sample": labels[:12] + (labels[-6:] if len(labels) > 18 else []),
+    }
+
+
+def nested_stability(minutes: Sequence[MinuteAgg]) -> Dict[str, Any]:
+    """Connect 60m view to underlying 5m variation (Coverage Plan multi-scale intent)."""
+    w60 = rollup_nonoverlapping(minutes, 3600)
+    w5 = rollup_nonoverlapping(minutes, 300)
+    nested = []
+    for h in w60:
+        children = [
+            w
+            for w in w5
+            if w.start_utc_ms >= h.start_utc_ms and w.end_utc_ms <= h.end_utc_ms
+        ]
+        child_rvs = [c.mean_child_rv for c in children if c.mean_child_rv is not None]
+        child_rets = [c.mid_return for c in children if c.mid_return is not None]
+        flips = 0
+        last = 0
+        for r in child_rets:
+            s = 0 if abs(r) < 1e-15 else (1 if r > 0 else -1)
+            if s and last and s != last:
+                flips += 1
+            if s:
+                last = s
+        nested.append(
+            {
+                "hour_start_ist": _ist(h.start_utc_ms),
+                "hour_mid_return_bps": None if h.mid_return is None else h.mid_return * 10_000,
+                "hour_range_bps": h.price_range_bps,
+                "hour_mean_spread_bps": h.mean_spread_bps,
+                "n_5m_children": len(children),
+                "child_rv_min": min(child_rvs) if child_rvs else None,
+                "child_rv_max": max(child_rvs) if child_rvs else None,
+                "child_rv_mean": statistics.fmean(child_rvs) if child_rvs else None,
+                "child_direction_flips": flips,
+                "child_trade_n_min": min((c.n_trades for c in children), default=None),
+                "child_trade_n_max": max((c.n_trades for c in children), default=None),
+                "quality": h.quality,
+            }
+        )
+    return {"hours": nested}
+
+
+def detect_uncertain_intervals(
+    minutes: Sequence[MinuteAgg],
+    *,
+    min_gap_ms: int = 60_000,
+) -> List[Dict[str, Any]]:
+    """Large inter-receive gaps while mostly connected — flagged, not auto-outage."""
+    out: List[Dict[str, Any]] = []
+    # Prefer event-presence runs from minute series
+    i = 0
+    while i < len(minutes):
+        if minutes[i].n_bbo > 0:
+            i += 1
+            continue
+        j = i
+        while j < len(minutes) and minutes[j].n_bbo == 0:
+            j += 1
+        run = minutes[i:j]
+        if not run:
+            break
+        dur_ms = len(run) * 60_000
+        if dur_ms >= min_gap_ms:
+            mean_conn = statistics.fmean(m.connected_fraction for m in run)
+            out.append(
+                {
+                    "start_ist": _ist(run[0].minute_utc_ms),
+                    "end_ist": _ist(run[-1].minute_utc_ms + 60_000),
+                    "duration_ms": dur_ms,
+                    "n_zero_bbo_minutes": len(run),
+                    "mean_connected_fraction": mean_conn,
+                    "any_transport_gap_overlap": any(m.overlaps_transport_gap for m in run),
+                    "classification": (
+                        "outage_interval"
+                        if any(m.overlaps_transport_gap for m in run) and mean_conn < 0.5
+                        else "uncertain_while_connected"
+                        if mean_conn >= 0.5
+                        else "low_connectivity_interval"
+                    ),
+                }
+            )
+        i = j
+    out.sort(key=lambda x: -x["duration_ms"])
+    return out
+
+
+def coverage_findings(report: Dict[str, Any]) -> List[str]:
+    findings: List[str] = []
+    health = report["capture_health"]
+    findings.append(
+        f"Captured {report['volume']['n_bookTicker']:,} bookTicker and "
+        f"{report['volume']['n_aggTrade']:,} aggTrade over wall "
+        f"{report['volume']['wall_ms']/60000:.1f} min "
+        f"(connected {report['volume']['connected_ms']/60000:.1f} min)."
+    )
+    findings.append(
+        f"Transport: {health['n_disconnect']} disconnect(s), epochs {health['epochs']}; "
+        f"gaps remain visible and do not fabricate continuity."
+    )
+    uncertain = report.get("uncertain_intervals") or []
+    if uncertain:
+        top = uncertain[0]
+        findings.append(
+            f"Longest zero-BBO stretch: {top['duration_ms']/60000:.1f} min "
+            f"({top['start_ist']} → {top['end_ist']}) class={top['classification']} "
+            f"(connected_frac≈{top['mean_connected_fraction']:.3f}) — "
+            f"not auto-treated as transport outage."
+        )
+    d5 = report["diversity_by_resolution"].get("5m", {})
+    dist = d5.get("distributions", {})
+    if dist.get("mean_child_rv", {}).get("n", 0):
+        rv = dist["mean_child_rv"]
+        findings.append(
+            f"5m realized-vol (child mean) spanned {rv['min']:.2e} … {rv['max']:.2e} "
+            f"(p50 {rv['p50']:.2e}) — measured spread, not a regime label."
+        )
+    if dist.get("mean_spread_bps", {}).get("n", 0):
+        sp = dist["mean_spread_bps"]
+        findings.append(
+            f"5m mean spread_bps spanned {sp['min']:.4f} … {sp['max']:.4f} (p50 {sp['p50']:.4f})."
+        )
+    temp = d5.get("temporal", {})
+    if temp.get("direction"):
+        findings.append(
+            f"5m direction runs: {temp['direction']['n_runs']} runs, "
+            f"{temp['direction']['n_transitions']} transitions "
+            f"(state counts {temp['direction']['state_counts']})."
+        )
+    q = report["evidence_quality"]
+    findings.append(
+        f"Evidence quality @1m: {q['n_valid_minutes']} valid, "
+        f"{q['n_zero_bbo_minutes']} zero-BBO, "
+        f"{q['n_gap_qualified_minutes']} gap-qualified, "
+        f"{q['n_low_connected_minutes']} low-connected "
+        f"(of {q['n_planned_minutes']} planned minutes)."
+    )
+    # underrepresentation hints (descriptive)
+    if d5.get("combo_top"):
+        top = d5["combo_top"][0]
+        findings.append(
+            f"Most common 5m measured combo: vol={top['vol']}, spread={top['spread']}, "
+            f"activity={top['activity']}, direction={top['direction']} (n={top['n']})."
+        )
+    under = []
+    states = (temp.get("direction") or {}).get("state_counts") or {}
+    for s in ("up", "down", "stationary"):
+        if states.get(s, 0) == 0:
+            under.append(f"no 5m '{s}' direction windows under session deadzone")
+    if under:
+        findings.append("Underrepresented / not observed: " + "; ".join(under))
+    else:
+        findings.append(
+            "All three descriptive direction classes (up/down/stationary) appear at least once at 5m; "
+            "still not a formal regime taxonomy."
+        )
+    findings.append(
+        "Freeze remains PENDING. This report does not authorize labels, models, or opportunity scoring."
+    )
+    return findings
+
+
+def build_report(
+    *,
+    out_dir: Path,
+    session_id: str,
+    symbol: str = "btcusdt",
+) -> Dict[str, Any]:
+    book = out_dir / f"{symbol}_bookTicker_{session_id}.jsonl"
+    trade = out_dir / f"{symbol}_aggTrade_{session_id}.jsonl"
+    health_path = out_dir / f"{symbol}_capture_health_{session_id}.jsonl"
+    if not book.exists() or not health_path.exists():
+        raise FileNotFoundError(f"missing journals for {session_id} under {out_dir}")
+
+    health = load_health(health_path)
+    minutes_map = stream_minutes(book_path=book, trade_path=trade if trade.exists() else None, health=health)
+
+    # Observation end: last event among book minutes / health
+    last_ms = max(minutes_map) + 60_000 - 1 if minutes_map else health["session_start_utc_ms"]
+    if minutes_map:
+        last_recv = max(
+            (m.last_recv_ms for m in minutes_map.values() if m.last_recv_ms is not None),
+            default=last_ms,
+        )
+        last_ms = last_recv
+    start_ms = health["session_start_utc_ms"]
+    minutes = _fill_planned_minutes(minutes_map, start_ms, last_ms, health)
+
+    connected_ms = sum(max(0, e - s) for s, e, _ in health["segments"])
+    # Prefer segments closed to last_ms if trailing open was truncated earlier
+    wall_ms = last_ms - start_ms
+    n_bt = sum(m.n_bbo for m in minutes)
+    n_tr = sum(m.n_trades for m in minutes)
+
+    by_res = {sec: rollup_nonoverlapping(minutes, sec) for sec in RESOLUTIONS_SEC}
+    diversity = {RESOLUTION_LABEL[sec]: analyze_diversity(wins) for sec, wins in by_res.items() if sec >= 300}
+
+    n_valid = sum(
+        1
+        for m in minutes
+        if m.n_bbo > 0 and not m.overlaps_transport_gap and m.connected_fraction >= 0.99
+    )
+    n_zero = sum(1 for m in minutes if m.n_bbo == 0)
+    n_gap = sum(1 for m in minutes if m.overlaps_transport_gap)
+    n_low = sum(1 for m in minutes if m.connected_fraction < 0.99)
+
+    # Market behaviour series at 5m (compact)
+    series_5m = [w.as_dict() for w in by_res[300]]
+    uncertain = detect_uncertain_intervals(minutes)
+
+    report: Dict[str, Any] = {
+        "kind": "PIP001_STAGE2_T2_COVERAGE_BEHAVIOR_REPORT",
+        "plan_ref": "CHRONOSENTIMENT_PIP001_STAGE2_T2_COVERAGE_PLAN_v0.1.1",
+        "rules_ref": ".cursor/rules/chronosentiment-core.mdc",
+        "session_id": session_id,
+        "symbol": symbol.upper(),
+        "generated_ist": datetime.now(tz=IST).strftime("%Y-%m-%d %H:%M:%S"),
+        "boundaries": {
+            "stage1_capture_unchanged": True,
+            "labels_models_opportunity_blocked": True,
+            "freeze_status": "PENDING",
+            "no_regime_taxonomy": True,
+            "no_diversity_score": True,
+            "overlapping_windows_not_independent_samples": True,
+            "exchange_event_ts_fabricated": False,
+        },
+        "capture_health": {
+            "session_start_ist": health["session_start_ist"],
+            "session_end_ist": _ist(last_ms),
+            "epochs": health["epochs"],
+            "n_disconnect": health["n_disconnect"],
+            "gaps": health["gaps"],
+            "url": health.get("url"),
+        },
+        "volume": {
+            "n_bookTicker": n_bt,
+            "n_aggTrade": n_tr,
+            "wall_ms": wall_ms,
+            "connected_ms": connected_ms,
+            "connected_over_wall": (connected_ms / wall_ms) if wall_ms else None,
+            "note": "Event volume ≠ coverage sufficiency; see valid analytical windows.",
+        },
+        "evidence_quality": {
+            "n_planned_minutes": len(minutes),
+            "n_valid_minutes": n_valid,
+            "n_zero_bbo_minutes": n_zero,
+            "n_gap_qualified_minutes": n_gap,
+            "n_low_connected_minutes": n_low,
+            "valid_window_counts_nonoverlapping": {
+                RESOLUTION_LABEL[sec]: {
+                    "n_windows": len(wins),
+                    "n_valid": sum(1 for w in wins if w.quality == "valid"),
+                    "n_qualified_gap": sum(1 for w in wins if w.quality == "qualified_gap"),
+                    "n_sparse": sum(1 for w in wins if w.quality == "sparse"),
+                    "n_partial_trailing": sum(1 for w in wins if w.quality == "partial_trailing"),
+                }
+                for sec, wins in by_res.items()
+            },
+            "bbo_vs_trade": {
+                "minutes_with_bbo": sum(1 for m in minutes if m.n_bbo > 0),
+                "minutes_with_trades": sum(1 for m in minutes if m.n_trades > 0),
+                "minutes_bbo_without_trades": sum(
+                    1 for m in minutes if m.n_bbo > 0 and m.n_trades == 0
+                ),
+                "minutes_trades_without_bbo": sum(
+                    1 for m in minutes if m.n_trades > 0 and m.n_bbo == 0
+                ),
+            },
+        },
+        "multi_scale": {
+            label: {
+                "n_windows": len(by_res[sec]),
+                "summary": {
+                    "mid_return_bps": _dist_summary(
+                        [
+                            w.mid_return * 10_000
+                            for w in by_res[sec]
+                            if w.mid_return is not None and w.quality == "valid"
+                        ]
+                    ),
+                    "price_range_bps": _dist_summary(
+                        [
+                            w.price_range_bps
+                            for w in by_res[sec]
+                            if w.price_range_bps is not None and w.quality == "valid"
+                        ]
+                    ),
+                    "mean_spread_bps": _dist_summary(
+                        [
+                            w.mean_spread_bps
+                            for w in by_res[sec]
+                            if w.mean_spread_bps is not None and w.quality == "valid"
+                        ]
+                    ),
+                    "n_trades": _dist_summary(
+                        [float(w.n_trades) for w in by_res[sec] if w.quality == "valid"]
+                    ),
+                },
+            }
+            for sec, label in RESOLUTION_LABEL.items()
+        },
+        "series_5m": series_5m,
+        "diversity_by_resolution": diversity,
+        "nested_60m_vs_5m": nested_stability(minutes),
+        "uncertain_intervals": uncertain,
+        "answers": {},  # filled below
+    }
+
+    # Direct Q&A section
+    report["answers"] = {
+        "how_much_market_data": report["volume"],
+        "what_price_behaviour": report["multi_scale"]["5m"]["summary"],
+        "what_liquidity_conditions": {
+            "spread_bps_5m": report["multi_scale"]["5m"]["summary"]["mean_spread_bps"],
+            "qty_imbalance_5m": _dist_summary(
+                [
+                    w.mean_qty_imbalance
+                    for w in by_res[300]
+                    if w.mean_qty_imbalance is not None and w.quality == "valid"
+                ]
+            ),
+        },
+        "how_varied_trading_activity": {
+            "n_trades_5m": report["multi_scale"]["5m"]["summary"]["n_trades"],
+            "trade_imbalance_5m": _dist_summary(
+                [
+                    w.trade_imbalance
+                    for w in by_res[300]
+                    if w.trade_imbalance is not None and w.quality == "valid"
+                ]
+            ),
+            "bbo_vs_trade_minutes": report["evidence_quality"]["bbo_vs_trade"],
+        },
+        "distinct_behavioural_periods": {
+            "5m": diversity.get("5m", {}).get("temporal"),
+            "note": "Descriptive band runs from session tertiles — not formal regimes.",
+        },
+        "how_quickly_conditions_change": {
+            "5m_transitions": {
+                k: diversity.get("5m", {}).get("temporal", {}).get(k, {}).get("n_transitions")
+                for k in ("vol_band", "spread_band", "activity_band", "direction")
+            },
+            "nested_hour_examples": report["nested_60m_vs_5m"]["hours"][:3],
+        },
+        "what_not_observed_reliably": {
+            "evidence_quality": report["evidence_quality"],
+            "uncertain_intervals": uncertain[:10],
+        },
+        "what_remains_underrepresented": diversity.get("5m", {}).get("combo_top", [])[-5:],
+    }
+    report["coverage_findings"] = coverage_findings(report)
+    return report
+
+
+def render_markdown(report: Dict[str, Any]) -> str:
+    lines: List[str] = []
+    sid = report["session_id"]
+    lines.append(f"# PIP-001 Stage 2 — T2 coverage behaviour report (`{sid[:8]}`)")
+    lines.append("")
+    lines.append(f"**Generated:** {report['generated_ist']} Asia/Calcutta  ")
+    lines.append(f"**Plan:** {report['plan_ref']} (retained — no new standalone spec)  ")
+    lines.append(f"**Rules:** `{report['rules_ref']}`  ")
+    lines.append(
+        "**Boundaries:** offline descriptive only · Freeze **PENDING** · "
+        "no labels/models/opportunity scoring · no bull/bear/sideways · no diversity score"
+    )
+    lines.append("")
+    lines.append("## Capture health & volume")
+    v = report["volume"]
+    h = report["capture_health"]
+    lines.append("")
+    lines.append("| Metric | Value |")
+    lines.append("| --- | --- |")
+    lines.append(f"| Session | `{sid}` |")
+    lines.append(f"| Window (IST) | {h['session_start_ist']} → {h['session_end_ist']} |")
+    lines.append(f"| bookTicker / aggTrade | {v['n_bookTicker']:,} / {v['n_aggTrade']:,} |")
+    lines.append(
+        f"| Wall / connected | {v['wall_ms']:,} ms / {v['connected_ms']:,} ms "
+        f"({v['connected_over_wall']:.6f}) |"
+    )
+    lines.append(f"| Epochs / disconnects | {h['epochs']} / {h['n_disconnect']} |")
+    lines.append("")
+    if h["gaps"]:
+        lines.append("### Transport gaps (visible)")
+        lines.append("")
+        lines.append("| Disconnect (IST) | Reconnect (IST) | Gap ms | Epochs |")
+        lines.append("| --- | --- | --- | --- |")
+        for g in h["gaps"]:
+            lines.append(
+                f"| {g['disconnect_ist']} | {g['reconnect_ist']} | {g['gap_ms']} | "
+                f"{g.get('from_epoch')}→{g.get('to_epoch')} |"
+            )
+        lines.append("")
+    lines.append("## Evidence quality (analytical windows)")
+    q = report["evidence_quality"]
+    lines.append("")
+    lines.append(
+        f"Planned 1m buckets: **{q['n_planned_minutes']}** · valid: **{q['n_valid_minutes']}** · "
+        f"zero-BBO: **{q['n_zero_bbo_minutes']}** · gap-qualified: **{q['n_gap_qualified_minutes']}** · "
+        f"low-connected: **{q['n_low_connected_minutes']}**"
+    )
+    lines.append("")
+    lines.append(
+        "Non-overlapping windows only count as independent analytical units; "
+        "finer scales nest inside coarser ones and are **not** additional independent samples."
+    )
+    lines.append("")
+    lines.append("| Resolution | Windows | Valid | Gap-qualified | Sparse | Partial |")
+    lines.append("| --- | ---: | ---: | ---: | ---: | ---: |")
+    for res, row in q["valid_window_counts_nonoverlapping"].items():
+        lines.append(
+            f"| {res} | {row['n_windows']} | {row['n_valid']} | {row['n_qualified_gap']} | "
+            f"{row['n_sparse']} | {row['n_partial_trailing']} |"
+        )
+    bt = q["bbo_vs_trade"]
+    lines.append("")
+    lines.append(
+        f"BBO vs trade minutes: BBO {bt['minutes_with_bbo']}, trades {bt['minutes_with_trades']}, "
+        f"BBO∅trades {bt['minutes_bbo_without_trades']}, trades∅BBO {bt['minutes_trades_without_bbo']}."
+    )
+    lines.append("")
+    lines.append("## Uncertain / zero-BBO intervals")
+    lines.append("")
+    lines.append(
+        "Large stretches with no bookTicker while the session clock advances. "
+        "Per Coverage Plan v0.1.1 these are flagged; quiet BBO ≠ automatic transport outage."
+    )
+    lines.append("")
+    lines.append("| Start (IST) | End (IST) | Duration min | Class | Conn frac | Transport overlap |")
+    lines.append("| --- | --- | ---: | --- | ---: | --- |")
+    for u in (report.get("uncertain_intervals") or [])[:12]:
+        lines.append(
+            f"| {u['start_ist']} | {u['end_ist']} | {u['duration_ms']/60000:.1f} | "
+            f"{u['classification']} | {u['mean_connected_fraction']:.3f} | "
+            f"{u['any_transport_gap_overlap']} |"
+        )
+    lines.append("")
+    lines.append("## Multi-scale summaries (valid windows)")
+    lines.append("")
+    for res in ("1m", "5m", "15m", "60m"):
+        s = report["multi_scale"][res]["summary"]
+        lines.append(f"### {res}")
+        lines.append("")
+        for name, dist in s.items():
+            if dist.get("n", 0) == 0:
+                continue
+            lines.append(
+                f"- **{name}**: n={dist['n']}, min={dist['min']:.6g}, p50={dist['p50']:.6g}, "
+                f"p75={dist['p75']:.6g}, max={dist['max']:.6g}"
+            )
+        lines.append("")
+    lines.append("## Nested view — 60m vs underlying 5m")
+    lines.append("")
+    lines.append(
+        "A stable hour can hide volatile five-minute structure. "
+        "Child metrics below are descriptive, not independent samples of the hour."
+    )
+    lines.append("")
+    lines.append(
+        "| Hour start (IST) | Hour ret bps | Hour range bps | Child RV min/mean/max | "
+        "5m dir flips | Trade n min/max | Qual |"
+    )
+    lines.append("| --- | ---: | ---: | --- | ---: | --- | --- |")
+    for row in report["nested_60m_vs_5m"]["hours"]:
+        def _fmt(x, nd=4):
+            if x is None:
+                return "—"
+            if isinstance(x, float):
+                return f"{x:.{nd}g}"
+            return str(x)
+
+        lines.append(
+            f"| {row['hour_start_ist']} | {_fmt(row['hour_mid_return_bps'])} | "
+            f"{_fmt(row['hour_range_bps'])} | "
+            f"{_fmt(row['child_rv_min'], 3)}/{_fmt(row['child_rv_mean'], 3)}/{_fmt(row['child_rv_max'], 3)} | "
+            f"{row['child_direction_flips']} | "
+            f"{row['child_trade_n_min']}/{row['child_trade_n_max']} | {row['quality']} |"
+        )
+    lines.append("")
+    lines.append("## Intra-session diversity (5m measured bands)")
+    lines.append("")
+    d5 = report["diversity_by_resolution"].get("5m", {})
+    lines.append(d5.get("note", ""))
+    lines.append("")
+    for key, block in (d5.get("temporal") or {}).items():
+        lines.append(
+            f"- **{key}**: states {block.get('state_counts')}; "
+            f"transitions={block.get('n_transitions')}; runs={block.get('n_runs')}; "
+            f"mean run={block.get('run_length_mean')}; max run={block.get('run_length_max')}"
+        )
+    lines.append("")
+    lines.append("### Top measured combos")
+    lines.append("")
+    lines.append("| Vol | Spread | Activity | Direction | n |")
+    lines.append("| --- | --- | --- | --- | ---: |")
+    for c in d5.get("combo_top", [])[:10]:
+        lines.append(
+            f"| {c['vol']} | {c['spread']} | {c['activity']} | {c['direction']} | {c['n']} |"
+        )
+    lines.append("")
+    lines.append("## Coverage findings")
+    lines.append("")
+    for fnd in report.get("coverage_findings", []):
+        lines.append(f"- {fnd}")
+    lines.append("")
+    lines.append("## JSON artifact")
+    lines.append("")
+    lines.append("Companion machine-readable report written beside this markdown.")
+    lines.append("")
+    lines.append("**MATERIAL: Yes** (improved T2 coverage evidence output under v0.1.1).")
+    lines.append("")
+    return "\n".join(lines)
+
+
+def run_cli(argv: Optional[Sequence[str]] = None) -> int:
+    import argparse
+
+    p = argparse.ArgumentParser(description="PIP-001 T2 coverage behaviour report (offline)")
+    p.add_argument("--out-dir", type=Path, required=True)
+    p.add_argument("--session-id", required=True)
+    p.add_argument("--symbol", default="btcusdt")
+    p.add_argument("--report-dir", type=Path, help="Where to write JSON+MD (default: out-dir/reports)")
+    args = p.parse_args(list(argv) if argv is not None else None)
+
+    report = build_report(out_dir=args.out_dir, session_id=args.session_id, symbol=args.symbol)
+    report_dir = args.report_dir or (args.out_dir / "reports")
+    report_dir.mkdir(parents=True, exist_ok=True)
+    stem = f"t2_coverage_behavior_{args.session_id[:8]}"
+    json_path = report_dir / f"{stem}.json"
+    md_path = report_dir / f"{stem}.md"
+    json_path.write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
+    md_path.write_text(render_markdown(report), encoding="utf-8")
+    print(json.dumps({"json": str(json_path), "md": str(md_path), "findings": report["coverage_findings"]}, indent=2))
+    return 0
