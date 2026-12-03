@@ -766,14 +766,114 @@ def nested_stability(minutes: Sequence[MinuteAgg]) -> Dict[str, Any]:
     return {"hours": nested}
 
 
-def detect_uncertain_intervals(
+def _neighbor_slice(
     minutes: Sequence[MinuteAgg],
     *,
+    center_start_idx: int,
+    center_end_idx: int,
+    side: str,
+    width_minutes: int = 15,
+) -> Dict[str, Any]:
+    """Before/after comparison window (receive-minute buckets). No interpolation."""
+    if side == "before":
+        a = max(0, center_start_idx - width_minutes)
+        b = center_start_idx
+    else:
+        a = center_end_idx
+        b = min(len(minutes), center_end_idx + width_minutes)
+    chunk = minutes[a:b]
+    if not chunk:
+        return {"side": side, "n_minutes": 0, "note": "no neighbouring buckets in session"}
+    n_bbo = sum(m.n_bbo for m in chunk)
+    n_tr = sum(m.n_trades for m in chunk)
+    dur_min = len(chunk)
+    first_mid = next((m.first_mid for m in chunk if m.first_mid is not None), None)
+    last_mid = next((m.last_mid for m in reversed(chunk) if m.last_mid is not None), None)
+    mid_ret_bps = None
+    if first_mid and last_mid and first_mid > 0:
+        mid_ret_bps = math.log(last_mid / first_mid) * 10_000.0
+    spreads = [m.mean_spread_bps for m in chunk if m.mean_spread_bps is not None]
+    return {
+        "side": side,
+        "start_ist": _ist(chunk[0].minute_utc_ms),
+        "end_ist": _ist(chunk[-1].minute_utc_ms + 60_000),
+        "n_minutes": dur_min,
+        "n_bbo": n_bbo,
+        "bbo_per_minute": (n_bbo / dur_min) if dur_min else None,
+        "n_trades": n_tr,
+        "trade_qty": sum(m.trade_qty for m in chunk),
+        "trades_per_minute": (n_tr / dur_min) if dur_min else None,
+        "mid_return_bps": mid_ret_bps,
+        "mean_spread_bps": statistics.fmean(spreads) if spreads else None,
+        "minutes_with_bbo": sum(1 for m in chunk if m.n_bbo > 0),
+        "minutes_with_trades": sum(1 for m in chunk if m.n_trades > 0),
+    }
+
+
+def _health_in_range(
+    health: Dict[str, Any],
+    start_ms: int,
+    end_ms: int,
+) -> Dict[str, Any]:
+    events = [
+        e
+        for e in health.get("events") or []
+        if start_ms <= int(e.get("receive_utc_ms") or 0) <= end_ms
+    ]
+    gaps = [
+        g
+        for g in health.get("gaps") or []
+        if int(g["disconnect_utc_ms"]) < end_ms and int(g["reconnect_utc_ms"]) > start_ms
+    ]
+    progress = [e for e in events if e.get("event") == "progress"]
+    disconnects = [e for e in events if e.get("event") == "disconnect_or_error"]
+    connected = [e for e in events if e.get("event") == "connected"]
+    epochs = sorted(
+        {
+            int(e.get("connection_epoch") or 0)
+            for e in events
+            if e.get("connection_epoch") is not None
+        }
+    )
+    # Also include epochs from overlapping segments
+    for s, e, ep in health.get("segments") or []:
+        if s < end_ms and e > start_ms:
+            epochs.append(int(ep))
+    epochs = sorted(set(epochs))
+    return {
+        "n_progress_events": len(progress),
+        "n_disconnect_events": len(disconnects),
+        "n_connected_events": len(connected),
+        "epochs_seen": epochs,
+        "overlapping_transport_gaps": gaps,
+        "progress_n_bookTicker_first_last": (
+            [progress[0].get("n_bookTicker"), progress[-1].get("n_bookTicker")]
+            if progress
+            else None
+        ),
+        "progress_n_aggTrade_first_last": (
+            [progress[0].get("n_aggTrade"), progress[-1].get("n_aggTrade")]
+            if progress
+            else None
+        ),
+        "note": (
+            "Absence of progress while connected with flat counters is consistent with "
+            "no bookTicker batch thresholds being crossed; it is not by itself an outage proof."
+        ),
+    }
+
+
+def build_sparse_uncertain_section(
+    minutes: Sequence[MinuteAgg],
+    *,
+    health: Dict[str, Any],
+    wall_ms: int,
+    book_path: Path,
+    trade_path: Optional[Path],
     min_gap_ms: int = 60_000,
-) -> List[Dict[str, Any]]:
-    """Large inter-receive gaps while mostly connected — flagged, not auto-outage."""
-    out: List[Dict[str, Any]] = []
-    # Prefer event-presence runs from minute series
+) -> Dict[str, Any]:
+    """Coverage Plan v0.1.1 §3 — sparse / uncertain intervals (not auto-outage / not DQ)."""
+    intervals: List[Dict[str, Any]] = []
     i = 0
     while i < len(minutes):
         if minutes[i].n_bbo > 0:
@@ -786,28 +886,249 @@ def detect_uncertain_intervals(
         if not run:
             break
         dur_ms = len(run) * 60_000
-        if dur_ms >= min_gap_ms:
-            mean_conn = statistics.fmean(m.connected_fraction for m in run)
-            out.append(
-                {
-                    "start_ist": _ist(run[0].minute_utc_ms),
-                    "end_ist": _ist(run[-1].minute_utc_ms + 60_000),
-                    "duration_ms": dur_ms,
-                    "n_zero_bbo_minutes": len(run),
-                    "mean_connected_fraction": mean_conn,
-                    "any_transport_gap_overlap": any(m.overlaps_transport_gap for m in run),
-                    "classification": (
-                        "outage_interval"
-                        if any(m.overlaps_transport_gap for m in run) and mean_conn < 0.5
-                        else "uncertain_while_connected"
-                        if mean_conn >= 0.5
-                        else "low_connectivity_interval"
+        if dur_ms < min_gap_ms:
+            i = j
+            continue
+
+        start_ms = run[0].minute_utc_ms
+        end_ms = run[-1].minute_utc_ms + 60_000
+        mean_conn = statistics.fmean(m.connected_fraction for m in run)
+        transport_overlap = any(m.overlaps_transport_gap for m in run)
+        # Last observed BBO before sparse run (quote age — no interpolation of mid)
+        prev = minutes[i - 1] if i > 0 else None
+        nxt = minutes[j] if j < len(minutes) else None
+        last_bbo_recv = prev.last_recv_ms if prev and prev.last_recv_ms is not None else None
+        first_bbo_after = nxt.first_recv_ms if nxt and nxt.first_recv_ms is not None else None
+        longest_inter_recv = None
+        if last_bbo_recv is not None and first_bbo_after is not None:
+            longest_inter_recv = first_bbo_after - last_bbo_recv
+        elif last_bbo_recv is not None:
+            longest_inter_recv = end_ms - last_bbo_recv
+
+        n_bbo = sum(m.n_bbo for m in run)  # expect 0
+        n_tr = sum(m.n_trades for m in run)
+        trade_qty = sum(m.trade_qty for m in run)
+        hour_buckets = sorted({_floor_minute(m.minute_utc_ms) // 3_600_000 for m in run})
+        # Persist: journal growth during interval from health progress if any
+        hslice = _health_in_range(health, start_ms, end_ms)
+
+        # Classification — NEVER auto DATA_QUALITY_DQ; outage only if transport dominates
+        if transport_overlap and mean_conn < 0.5 and dur_ms < 120_000:
+            classification = "transport_interruption_coincident"
+            cause_status = "transport_gap_recorded"
+        elif mean_conn >= 0.5:
+            classification = "uncertain_while_connected"
+            cause_status = "cause_unresolved"
+        else:
+            classification = "low_connectivity_uncertain"
+            cause_status = "cause_unresolved"
+
+        possible_explanations = [
+            "Relatively unchanged BBO (no native bookTicker updates) — market quiet at L1",
+            "Low market activity / sparse trading",
+            "Stream-observability issue (subscription stalled while socket remained connected)",
+        ]
+        interpretation = {
+            "observed": (
+                f"Observed sparse / zero bookTicker activity for {dur_ms/60000:.1f} min "
+                f"({100.0 * dur_ms / wall_ms:.1f}% of session wall) while planned window "
+                f"remains in the denominator."
+            ),
+            "possible_explanations": possible_explanations,
+            "unresolved_uncertainty": (
+                "Cause not established. Do not treat as automatic outage or DATA_QUALITY_DQ. "
+                "Do not interpolate missing BBO or assume the last quote remained reliably "
+                "observable; freshness threshold is not formally established."
+            ),
+            "cause_status": cause_status,
+            "excluded_from_denominator": False,
+            "auto_classified_as_outage": False,
+            "auto_classified_as_dq": False,
+            "interpolated": False,
+        }
+
+        # Market characteristics inside interval: only where evidence exists
+        market_chars: Dict[str, Any] = {
+            "price_movement_supported": False,
+            "spread_change_supported": False,
+            "note": (
+                "No intra-interval mid/spread path is claimed when n_bbo=0; "
+                "neighbouring windows provide before/after contrast only."
+            ),
+        }
+        if n_bbo > 0:
+            first_mid = next((m.first_mid for m in run if m.first_mid is not None), None)
+            last_mid = next((m.last_mid for m in reversed(run) if m.last_mid is not None), None)
+            if first_mid and last_mid and first_mid > 0:
+                market_chars = {
+                    "price_movement_supported": True,
+                    "mid_return_bps": math.log(last_mid / first_mid) * 10_000.0,
+                    "spread_change_supported": True,
+                    "mean_spread_bps": statistics.fmean(
+                        [m.mean_spread_bps for m in run if m.mean_spread_bps is not None]
+                        or [0.0]
                     ),
                 }
-            )
+
+        quote_age = {
+            "last_bbo_receive_ist": _ist(last_bbo_recv) if last_bbo_recv else None,
+            "last_bbo_mid_at_sparse_onset": prev.last_mid if prev else None,
+            "age_at_sparse_end_ms": (
+                (end_ms - last_bbo_recv) if last_bbo_recv is not None else None
+            ),
+            "freshness_threshold_established": False,
+            "last_quote_assumed_still_valid": False,
+            "note": (
+                "Quote age is the elapsed receive-time since the last observed BBO. "
+                "It is not a validity claim for that quote during the sparse stretch."
+            ),
+        }
+
+        intervals.append(
+            {
+                "start_utc_ms": start_ms,
+                "end_utc_ms": end_ms,
+                "start_ist": _ist(start_ms),
+                "end_ist": _ist(end_ms),
+                "duration_ms": dur_ms,
+                "fraction_of_session_wall": (dur_ms / wall_ms) if wall_ms else None,
+                "classification": classification,
+                "plan_ref": "T2 Coverage Plan v0.1.1 §3 uncertain intervals",
+                "bbo_activity": {
+                    "n_bookTicker": n_bbo,
+                    "events_per_minute": (n_bbo / (dur_ms / 60_000.0)) if dur_ms else None,
+                    "longest_inter_receive_gap_ms": longest_inter_recv,
+                    "zero_bbo_minute_buckets": len(run),
+                    "affected_hour_bucket_count": len(hour_buckets),
+                },
+                "trade_activity_independent": {
+                    "n_aggTrade": n_tr,
+                    "trade_qty": trade_qty,
+                    "events_per_minute": (n_tr / (dur_ms / 60_000.0)) if dur_ms else None,
+                    "minutes_with_trades": sum(1 for m in run if m.n_trades > 0),
+                    "note": "aggTrade is corroborative only; it does not prove bookTicker health.",
+                },
+                "transport": {
+                    "mean_connected_fraction": mean_conn,
+                    "any_transport_gap_overlap": transport_overlap,
+                    "health_slice": hslice,
+                },
+                "persistence": {
+                    "book_journal_path": str(book_path),
+                    "trade_journal_path": str(trade_path) if trade_path else None,
+                    "book_journal_exists": book_path.exists(),
+                    "trade_journal_exists": bool(trade_path and trade_path.exists()),
+                    "book_journal_bytes": book_path.stat().st_size if book_path.exists() else None,
+                    "health_progress_during_interval": hslice.get("progress_n_bookTicker_first_last"),
+                    "note": (
+                        "Journals retained for the full session; sparse stretch is present as "
+                        "absent bookTicker lines (not dropped from the planned window)."
+                    ),
+                },
+                "market_characteristics": market_chars,
+                "quote_age": quote_age,
+                "neighbouring_periods": {
+                    "before_15m": _neighbor_slice(
+                        minutes, center_start_idx=i, center_end_idx=j, side="before"
+                    ),
+                    "after_15m": _neighbor_slice(
+                        minutes, center_start_idx=i, center_end_idx=j, side="after"
+                    ),
+                },
+                "interpretation": interpretation,
+            }
+        )
         i = j
-    out.sort(key=lambda x: -x["duration_ms"])
-    return out
+
+    intervals.sort(key=lambda x: -x["duration_ms"])
+
+    zero_minutes = sum(1 for m in minutes if m.n_bbo == 0)
+    sparse_ms = sum(x["duration_ms"] for x in intervals)
+    material = []
+    for x in intervals:
+        if x["fraction_of_session_wall"] and x["fraction_of_session_wall"] >= 0.05:
+            material.append(
+                {
+                    "start_ist": x["start_ist"],
+                    "end_ist": x["end_ist"],
+                    "duration_min": x["duration_ms"] / 60_000.0,
+                    "pct_of_session": 100.0 * x["fraction_of_session_wall"],
+                }
+            )
+
+    return {
+        "plan_section": "Coverage Plan v0.1.1 §3 — Uncertain intervals / zero-event buckets",
+        "rules": {
+            "remain_in_denominator": True,
+            "auto_outage": False,
+            "auto_dq": False,
+            "no_interpolation": True,
+            "freshness_threshold_established": False,
+            "session_average_rate_must_not_hide_sparse": True,
+        },
+        "session_activity_distribution": {
+            "n_planned_minutes": len(minutes),
+            "n_minutes_with_bbo": sum(1 for m in minutes if m.n_bbo > 0),
+            "n_zero_bbo_minutes": zero_minutes,
+            "zero_bbo_fraction_of_planned": (zero_minutes / len(minutes)) if minutes else None,
+            "sparse_uncertain_duration_ms": sparse_ms,
+            "sparse_uncertain_fraction_of_wall": (sparse_ms / wall_ms) if wall_ms else None,
+            "note": (
+                "Full-session event rate averages hide this distribution; "
+                "report both the session totals and these sparse stretches."
+            ),
+        },
+        "material_sparse_stretches": material,
+        "intervals": intervals,
+    }
+
+
+def research_outcome_triad(report: Dict[str, Any]) -> Dict[str, Any]:
+    """Three distinct outcomes — do not collapse into a single completeness claim."""
+    sparse = report.get("sparse_and_uncertain") or {}
+    intervals = sparse.get("intervals") or []
+    top = intervals[0] if intervals else None
+    d5 = report.get("diversity_by_resolution", {}).get("5m", {})
+    dist = d5.get("distributions", {})
+    return {
+        "observed_behavioural_diversity": {
+            "status": "present" if dist.get("mean_child_rv", {}).get("n", 0) else "insufficient",
+            "summary": (
+                "Different market conditions were measured on valid analytical windows "
+                "(see multi-scale / 5m measured bands). Not a regime taxonomy."
+            ),
+            "evidence_pointer": "diversity_by_resolution.5m",
+        },
+        "observed_sparse_activity": {
+            "status": "present" if top else "absent",
+            "summary": (
+                (
+                    f"Market-data stream exhibited prolonged low/zero bookTicker update intensity: "
+                    f"{top['duration_ms']/60000:.1f} min "
+                    f"({100.0 * (top.get('fraction_of_session_wall') or 0):.1f}% of wall) "
+                    f"{top['start_ist']} → {top['end_ist']}."
+                )
+                if top
+                else "No multi-minute zero-BBO stretch exceeding the reporting threshold."
+            ),
+            "evidence_pointer": "sparse_and_uncertain.intervals",
+        },
+        "unresolved_observability": {
+            "status": "open" if top and top.get("interpretation", {}).get("cause_status") == "cause_unresolved" else "n/a",
+            "summary": (
+                "Insufficient evidence to distinguish quiet/unchanged BBO market behaviour "
+                "from a possible stream-observability issue. Transport remained largely "
+                "connected; aggTrade is independent corroboration only. Cause unresolved."
+                if top
+                else "No open sparse-cause investigation."
+            ),
+            "evidence_pointer": "sparse_and_uncertain.intervals[].interpretation",
+        },
+        "goal": (
+            "Reveal where evidence is strong, where it is sparse, and where we still do not "
+            "know enough — not to make the coverage report look complete."
+        ),
+    }
 
 
 def coverage_findings(report: Dict[str, Any]) -> List[str]:
@@ -823,25 +1144,52 @@ def coverage_findings(report: Dict[str, Any]) -> List[str]:
         f"Transport: {health['n_disconnect']} disconnect(s), epochs {health['epochs']}; "
         f"gaps remain visible and do not fabricate continuity."
     )
-    uncertain = report.get("uncertain_intervals") or []
-    if uncertain:
-        top = uncertain[0]
+    sparse = report.get("sparse_and_uncertain") or {}
+    dist = sparse.get("session_activity_distribution") or {}
+    if dist:
         findings.append(
-            f"Longest zero-BBO stretch: {top['duration_ms']/60000:.1f} min "
-            f"({top['start_ist']} → {top['end_ist']}) class={top['classification']} "
-            f"(connected_frac≈{top['mean_connected_fraction']:.3f}) — "
-            f"not auto-treated as transport outage."
+            f"Activity distribution: {dist.get('n_minutes_with_bbo')} minutes with BBO / "
+            f"{dist.get('n_zero_bbo_minutes')} zero-BBO of {dist.get('n_planned_minutes')} "
+            f"planned (zero fraction "
+            f"{100.0 * (dist.get('zero_bbo_fraction_of_planned') or 0):.1f}%). "
+            f"Sparse stretches remain in the denominator; session-average rate must not hide them."
+        )
+    intervals = sparse.get("intervals") or []
+    if intervals:
+        top = intervals[0]
+        findings.append(
+            f"Longest sparse/uncertain stretch: {top['duration_ms']/60000:.1f} min "
+            f"({100.0 * (top.get('fraction_of_session_wall') or 0):.1f}% of wall) "
+            f"{top['start_ist']} → {top['end_ist']} · class={top['classification']} · "
+            f"cause unresolved — not auto-outage / not auto-DQ / not interpolated."
+        )
+        before = top.get("neighbouring_periods", {}).get("before_15m", {})
+        after = top.get("neighbouring_periods", {}).get("after_15m", {})
+        if before.get("n_minutes") and after.get("n_minutes"):
+            findings.append(
+                f"Neighbour contrast (15m): before BBO/min≈{before.get('bbo_per_minute'):.0f}, "
+                f"trades/min≈{before.get('trades_per_minute'):.1f}; "
+                f"after BBO/min≈{after.get('bbo_per_minute'):.0f}, "
+                f"trades/min≈{after.get('trades_per_minute'):.1f}."
+            )
+    triad = report.get("research_outcomes") or {}
+    if triad:
+        findings.append(
+            "Research outcomes kept separate: "
+            f"behavioural diversity={triad.get('observed_behavioural_diversity', {}).get('status')}; "
+            f"sparse activity={triad.get('observed_sparse_activity', {}).get('status')}; "
+            f"unresolved observability={triad.get('unresolved_observability', {}).get('status')}."
         )
     d5 = report["diversity_by_resolution"].get("5m", {})
-    dist = d5.get("distributions", {})
-    if dist.get("mean_child_rv", {}).get("n", 0):
-        rv = dist["mean_child_rv"]
+    ddist = d5.get("distributions", {})
+    if ddist.get("mean_child_rv", {}).get("n", 0):
+        rv = ddist["mean_child_rv"]
         findings.append(
-            f"5m realized-vol (child mean) spanned {rv['min']:.2e} … {rv['max']:.2e} "
+            f"5m realized-vol (child mean) on measured windows spanned {rv['min']:.2e} … {rv['max']:.2e} "
             f"(p50 {rv['p50']:.2e}) — measured spread, not a regime label."
         )
-    if dist.get("mean_spread_bps", {}).get("n", 0):
-        sp = dist["mean_spread_bps"]
+    if ddist.get("mean_spread_bps", {}).get("n", 0):
+        sp = ddist["mean_spread_bps"]
         findings.append(
             f"5m mean spread_bps spanned {sp['min']:.4f} … {sp['max']:.4f} (p50 {sp['p50']:.4f})."
         )
@@ -860,24 +1208,11 @@ def coverage_findings(report: Dict[str, Any]) -> List[str]:
         f"{q['n_low_connected_minutes']} low-connected "
         f"(of {q['n_planned_minutes']} planned minutes)."
     )
-    # underrepresentation hints (descriptive)
     if d5.get("combo_top"):
-        top = d5["combo_top"][0]
+        topc = d5["combo_top"][0]
         findings.append(
-            f"Most common 5m measured combo: vol={top['vol']}, spread={top['spread']}, "
-            f"activity={top['activity']}, direction={top['direction']} (n={top['n']})."
-        )
-    under = []
-    states = (temp.get("direction") or {}).get("state_counts") or {}
-    for s in ("up", "down", "stationary"):
-        if states.get(s, 0) == 0:
-            under.append(f"no 5m '{s}' direction windows under session deadzone")
-    if under:
-        findings.append("Underrepresented / not observed: " + "; ".join(under))
-    else:
-        findings.append(
-            "All three descriptive direction classes (up/down/stationary) appear at least once at 5m; "
-            "still not a formal regime taxonomy."
+            f"Most common 5m measured combo: vol={topc['vol']}, spread={topc['spread']}, "
+            f"activity={topc['activity']}, direction={topc['direction']} (n={topc['n']})."
         )
     findings.append(
         "Freeze remains PENDING. This report does not authorize labels, models, or opportunity scoring."
@@ -931,7 +1266,15 @@ def build_report(
 
     # Market behaviour series at 5m (compact)
     series_5m = [w.as_dict() for w in by_res[300]]
-    uncertain = detect_uncertain_intervals(minutes)
+    sparse_section = build_sparse_uncertain_section(
+        minutes,
+        health=health,
+        wall_ms=wall_ms,
+        book_path=book,
+        trade_path=trade if trade.exists() else None,
+    )
+    # Back-compat alias for earlier findings pointers
+    uncertain = sparse_section.get("intervals") or []
 
     report: Dict[str, Any] = {
         "kind": "PIP001_STAGE2_T2_COVERAGE_BEHAVIOR_REPORT",
@@ -948,6 +1291,9 @@ def build_report(
             "no_diversity_score": True,
             "overlapping_windows_not_independent_samples": True,
             "exchange_event_ts_fabricated": False,
+            "sparse_remain_in_denominator": True,
+            "sparse_not_auto_outage_or_dq": True,
+            "no_bbo_interpolation": True,
         },
         "capture_health": {
             "session_start_ist": health["session_start_ist"],
@@ -1027,9 +1373,11 @@ def build_report(
         "series_5m": series_5m,
         "diversity_by_resolution": diversity,
         "nested_60m_vs_5m": nested_stability(minutes),
-        "uncertain_intervals": uncertain,
+        "sparse_and_uncertain": sparse_section,
+        "uncertain_intervals": uncertain,  # alias of sparse_and_uncertain.intervals
         "answers": {},  # filled below
     }
+    report["research_outcomes"] = research_outcome_triad(report)
 
     # Direct Q&A section
     report["answers"] = {
@@ -1069,7 +1417,12 @@ def build_report(
         },
         "what_not_observed_reliably": {
             "evidence_quality": report["evidence_quality"],
-            "uncertain_intervals": uncertain[:10],
+            "sparse_and_uncertain": {
+                "distribution": sparse_section.get("session_activity_distribution"),
+                "material": sparse_section.get("material_sparse_stretches"),
+                "top_intervals": uncertain[:5],
+            },
+            "research_outcomes": report["research_outcomes"],
         },
         "what_remains_underrepresented": diversity.get("5m", {}).get("combo_top", [])[-5:],
     }
@@ -1144,22 +1497,146 @@ def render_markdown(report: Dict[str, Any]) -> str:
         f"BBO∅trades {bt['minutes_bbo_without_trades']}, trades∅BBO {bt['minutes_trades_without_bbo']}."
     )
     lines.append("")
-    lines.append("## Uncertain / zero-BBO intervals")
+    lines.append("## Sparse and Uncertain Intervals")
     lines.append("")
+    sparse = report.get("sparse_and_uncertain") or {}
     lines.append(
-        "Large stretches with no bookTicker while the session clock advances. "
-        "Per Coverage Plan v0.1.1 these are flagged; quiet BBO ≠ automatic transport outage."
+        f"**Plan anchor:** {sparse.get('plan_section', 'Coverage Plan v0.1.1 §3')}. "
+        "Sparse observation is real; **cause is not established**. "
+        "Session-average event rate must not hide these stretches."
     )
     lines.append("")
-    lines.append("| Start (IST) | End (IST) | Duration min | Class | Conn frac | Transport overlap |")
-    lines.append("| --- | --- | ---: | --- | ---: | --- |")
-    for u in (report.get("uncertain_intervals") or [])[:12]:
-        lines.append(
-            f"| {u['start_ist']} | {u['end_ist']} | {u['duration_ms']/60000:.1f} | "
-            f"{u['classification']} | {u['mean_connected_fraction']:.3f} | "
-            f"{u['any_transport_gap_overlap']} |"
-        )
+    rules = sparse.get("rules") or {}
+    lines.append(
+        f"Rules: remain_in_denominator={rules.get('remain_in_denominator')} · "
+        f"auto_outage={rules.get('auto_outage')} · auto_dq={rules.get('auto_dq')} · "
+        f"no_interpolation={rules.get('no_interpolation')} · "
+        f"freshness_threshold_established={rules.get('freshness_threshold_established')}."
+    )
     lines.append("")
+    sad = sparse.get("session_activity_distribution") or {}
+    if sad:
+        zf = sad.get("zero_bbo_fraction_of_planned")
+        sf = sad.get("sparse_uncertain_fraction_of_wall")
+        lines.append(
+            f"Distribution inside the planned window: "
+            f"**{sad.get('n_minutes_with_bbo')}** minutes with BBO · "
+            f"**{sad.get('n_zero_bbo_minutes')}** zero-BBO · "
+            f"**{sad.get('n_planned_minutes')}** planned "
+            f"(zero-BBO fraction {100.0 * zf:.1f}% of planned minutes; "
+            f"sparse-uncertain {100.0 * (sf or 0):.1f}% of wall)."
+            if zf is not None
+            else "Distribution metrics unavailable."
+        )
+        lines.append("")
+    material = sparse.get("material_sparse_stretches") or []
+    if material:
+        lines.append("### Material sparse stretches (≥5% of session wall)")
+        lines.append("")
+        lines.append("| Start (IST) | End (IST) | Duration min | % of session |")
+        lines.append("| --- | --- | ---: | ---: |")
+        for m in material:
+            lines.append(
+                f"| {m['start_ist']} | {m['end_ist']} | {m['duration_min']:.1f} | "
+                f"{m['pct_of_session']:.1f}% |"
+            )
+        lines.append("")
+    for idx, u in enumerate((sparse.get("intervals") or [])[:5]):
+        lines.append(f"### Interval {idx + 1}: {u['start_ist']} → {u['end_ist']}")
+        lines.append("")
+        bbo = u.get("bbo_activity") or {}
+        tr = u.get("trade_activity_independent") or {}
+        tp = u.get("transport") or {}
+        qa = u.get("quote_age") or {}
+        interp = u.get("interpretation") or {}
+        mc = u.get("market_characteristics") or {}
+        nb = u.get("neighbouring_periods") or {}
+        lines.append("| Measurement | Value |")
+        lines.append("| --- | --- |")
+        lines.append(
+            f"| Boundaries | {u['start_ist']} → {u['end_ist']} "
+            f"({u['duration_ms']/60000:.1f} min; "
+            f"{100.0 * (u.get('fraction_of_session_wall') or 0):.1f}% of wall) |"
+        )
+        lines.append(f"| Classification | `{u.get('classification')}` (cause unresolved ≠ outage/DQ) |")
+        lines.append(
+            f"| BBO activity | n={bbo.get('n_bookTicker')}; "
+            f"epm={bbo.get('events_per_minute')}; "
+            f"longest inter-receive gap ms={bbo.get('longest_inter_receive_gap_ms')}; "
+            f"zero 1m buckets={bbo.get('zero_bbo_minute_buckets')}; "
+            f"hour buckets touched={bbo.get('affected_hour_bucket_count')} |"
+        )
+        lines.append(
+            f"| Trade activity (independent) | n_aggTrade={tr.get('n_aggTrade')}; "
+            f"qty={tr.get('trade_qty')}; epm={tr.get('events_per_minute')}; "
+            f"minutes_with_trades={tr.get('minutes_with_trades')} |"
+        )
+        lines.append(
+            f"| Transport | connected_frac≈{tp.get('mean_connected_fraction')}; "
+            f"gap_overlap={tp.get('any_transport_gap_overlap')}; "
+            f"epochs={((tp.get('health_slice') or {}).get('epochs_seen'))}; "
+            f"progress_events={((tp.get('health_slice') or {}).get('n_progress_events'))} |"
+        )
+        pers = u.get("persistence") or {}
+        lines.append(
+            f"| Persistence | journals retained "
+            f"(book exists={pers.get('book_journal_exists')}; "
+            f"bytes={pers.get('book_journal_bytes')}); "
+            f"health progress counters during interval="
+            f"{pers.get('health_progress_during_interval')} |"
+        )
+        lines.append(
+            f"| Quote age | last BBO recv={qa.get('last_bbo_receive_ist')}; "
+            f"age at sparse end ms={qa.get('age_at_sparse_end_ms')}; "
+            f"freshness threshold established="
+            f"{qa.get('freshness_threshold_established')}; "
+            f"last quote assumed still valid={qa.get('last_quote_assumed_still_valid')} |"
+        )
+        lines.append(
+            f"| Market characteristics inside interval | "
+            f"price_supported={mc.get('price_movement_supported')}; "
+            f"spread_supported={mc.get('spread_change_supported')} — {mc.get('note')} |"
+        )
+        before = nb.get("before_15m") or {}
+        after = nb.get("after_15m") or {}
+        lines.append(
+            f"| Neighbour before (15m) | BBO/min≈{before.get('bbo_per_minute')}; "
+            f"trades/min≈{before.get('trades_per_minute')}; "
+            f"mid_ret_bps={before.get('mid_return_bps')}; "
+            f"spread_bps={before.get('mean_spread_bps')} |"
+        )
+        lines.append(
+            f"| Neighbour after (15m) | BBO/min≈{after.get('bbo_per_minute')}; "
+            f"trades/min≈{after.get('trades_per_minute')}; "
+            f"mid_ret_bps={after.get('mid_return_bps')}; "
+            f"spread_bps={after.get('mean_spread_bps')} |"
+        )
+        lines.append(f"| Observed | {interp.get('observed')} |")
+        lines.append(
+            f"| Possible explanations | "
+            + "; ".join(interp.get("possible_explanations") or [])
+            + " |"
+        )
+        lines.append(f"| Unresolved uncertainty | {interp.get('unresolved_uncertainty')} |")
+        lines.append("")
+    triad = report.get("research_outcomes") or {}
+    if triad:
+        lines.append("### Research outcomes (kept separate)")
+        lines.append("")
+        lines.append("| Outcome | Status | Summary |")
+        lines.append("| --- | --- | --- |")
+        for key, title in (
+            ("observed_behavioural_diversity", "Observed behavioural diversity"),
+            ("observed_sparse_activity", "Observed sparse activity"),
+            ("unresolved_observability", "Unresolved observability"),
+        ):
+            block = triad.get(key) or {}
+            lines.append(
+                f"| {title} | **{block.get('status')}** | {block.get('summary')} |"
+            )
+        lines.append("")
+        lines.append(f"_{triad.get('goal')}_")
+        lines.append("")
     lines.append("## Multi-scale summaries (valid windows)")
     lines.append("")
     for res in ("1m", "5m", "15m", "60m"):

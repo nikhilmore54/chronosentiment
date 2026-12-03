@@ -10,6 +10,7 @@ from pathlib import Path
 from research.pip001_stage1.coverage_behavior import (
     MinuteAgg,
     build_report,
+    build_sparse_uncertain_section,
     rollup_nonoverlapping,
     _fill_planned_minutes,
     load_health,
@@ -54,6 +55,50 @@ class TestZeroEventBuckets(unittest.TestCase):
         filled = _fill_planned_minutes(minutes_map, start, start + 179_000, health)
         self.assertEqual(len(filled), 3)
         self.assertEqual(filled[1].n_bbo, 0)
+
+
+class TestSparseUncertainSection(unittest.TestCase):
+    def test_long_zero_stretch_stays_in_denominator_not_auto_dq(self):
+        start = (1_700_000_000_000 // 60_000) * 60_000
+        minutes = []
+        # 10 active minutes, then 20 zero minutes, then 5 active
+        for i in range(35):
+            m = MinuteAgg(minute_utc_ms=start + i * 60_000)
+            m.connected_fraction = 1.0
+            if i < 10 or i >= 30:
+                m.n_bbo = 50
+                m.first_mid = 100.0
+                m.last_mid = 100.1
+                m.last_recv_ms = m.minute_utc_ms + 30_000
+                m.first_recv_ms = m.minute_utc_ms + 1_000
+                m.n_trades = 3
+                m.trade_qty = 0.1
+            minutes.append(m)
+        health = {
+            "events": [],
+            "gaps": [],
+            "segments": [(start, start + 35 * 60_000, 1)],
+        }
+        section = build_sparse_uncertain_section(
+            minutes,
+            health=health,
+            wall_ms=35 * 60_000,
+            book_path=Path("/tmp/does-not-need-to-exist-for-rules"),
+            trade_path=None,
+        )
+        self.assertTrue(section["rules"]["remain_in_denominator"])
+        self.assertFalse(section["rules"]["auto_outage"])
+        self.assertFalse(section["rules"]["auto_dq"])
+        self.assertFalse(section["rules"]["no_interpolation"] is False)
+        self.assertGreaterEqual(len(section["intervals"]), 1)
+        top = section["intervals"][0]
+        self.assertEqual(top["classification"], "uncertain_while_connected")
+        self.assertFalse(top["interpretation"]["auto_classified_as_outage"])
+        self.assertFalse(top["interpretation"]["auto_classified_as_dq"])
+        self.assertFalse(top["interpretation"]["interpolated"])
+        self.assertAlmostEqual(top["fraction_of_session_wall"], 20 / 35.0, places=5)
+        self.assertEqual(top["bbo_activity"]["n_bookTicker"], 0)
+        self.assertIn("before_15m", top["neighbouring_periods"])
 
 
 class TestBuildReportSynthetic(unittest.TestCase):
