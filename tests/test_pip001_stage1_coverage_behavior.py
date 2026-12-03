@@ -216,7 +216,17 @@ class TestBuildReportSynthetic(unittest.TestCase):
             self.assertTrue(report["boundaries"]["no_diversity_score"])
             self.assertGreater(report["volume"]["n_bookTicker"], 0)
             self.assertEqual(
-                report["capture_health"]["endpoint"]["kind"], "uncertain_no_session_stop"
+                report["capture_health"]["endpoint"]["kind"],
+                "uncertain_absent_session_stop_last_market_event",
+            )
+            self.assertEqual(
+                report["volume"]["n_bookTicker"],
+                report["volume"]["n_bookTicker_immutable_journal"],
+            )
+            self.assertIn("mean_child_event_return_std", report["diversity_by_resolution"]["5m"]["distributions"])
+            self.assertIn(
+                "mean_spread_bps_time_weighted",
+                report["diversity_by_resolution"]["5m"]["distributions"],
             )
             self.assertIn("coverage_findings", report)
             self.assertIn("5m", report["diversity_by_resolution"])

@@ -98,6 +98,12 @@ class MinuteAgg:
     n_spread: int = 0
     min_spread: Optional[float] = None
     max_spread: Optional[float] = None
+    # time-weighted spread (piecewise-constant within minute; freshness-capped)
+    tw_spread_bps_num: float = 0.0
+    tw_spread_denom_ms: float = 0.0
+    _tw_last_recv_ms: Optional[int] = None
+    _tw_last_spread_bps: Optional[float] = None
+    _tw_freshness_ms: int = 2_000
     sum_bid_qty: float = 0.0
     sum_ask_qty: float = 0.0
     n_qty: int = 0
@@ -192,11 +198,25 @@ class MinuteAgg:
         self.max_mid = mid if self.max_mid is None else max(self.max_mid, mid)
 
         if mid > 0 and spread >= 0:
+            spread_bps = (spread / mid) * 10_000.0
             self.sum_spread += spread
-            self.sum_spread_bps += (spread / mid) * 10_000.0
+            self.sum_spread_bps += spread_bps
             self.n_spread += 1
             self.min_spread = spread if self.min_spread is None else min(self.min_spread, spread)
             self.max_spread = spread if self.max_spread is None else max(self.max_spread, spread)
+            # Time-weighted: weight prior quote only while within freshness; never
+            # invent coverage across long gaps / uncertain intervals.
+            if (
+                self._tw_last_recv_ms is not None
+                and self._tw_last_spread_bps is not None
+                and recv_ms > self._tw_last_recv_ms
+            ):
+                dt = recv_ms - self._tw_last_recv_ms
+                if dt <= self._tw_freshness_ms:
+                    self.tw_spread_bps_num += self._tw_last_spread_bps * dt
+                    self.tw_spread_denom_ms += dt
+            self._tw_last_recv_ms = recv_ms
+            self._tw_last_spread_bps = spread_bps
 
         self.sum_bid_qty += bid_qty
         self.sum_ask_qty += ask_qty
@@ -243,9 +263,19 @@ class MinuteAgg:
         return max(0.0, self.sum_mid_ret_sq / self.n_mid_ret - mean * mean)
 
     @property
-    def realized_vol(self) -> Optional[float]:
+    def event_return_std(self) -> Optional[float]:
+        """Stdev of successive event-time mid log-returns within the minute.
+
+        Not conventional realized volatility (which accumulates squared returns
+        on a fixed sampling grid). Kept distinct per Stage 2 reconciliation.
+        """
         rv = self.realized_var
         return None if rv is None else math.sqrt(rv)
+
+    # Back-compat alias — do not treat as conventional RV
+    @property
+    def realized_vol(self) -> Optional[float]:
+        return self.event_return_std
 
     @property
     def mean_spread(self) -> Optional[float]:
@@ -253,7 +283,26 @@ class MinuteAgg:
 
     @property
     def mean_spread_bps(self) -> Optional[float]:
+        """Event-weighted mean spread in bps (each BBO print one observation)."""
         return None if self.n_spread == 0 else self.sum_spread_bps / self.n_spread
+
+    @property
+    def time_weighted_spread_bps(self) -> Optional[float]:
+        """Freshness-capped piecewise-constant time-weighted spread in bps."""
+        if self.tw_spread_denom_ms <= 0:
+            return None
+        return self.tw_spread_bps_num / self.tw_spread_denom_ms
+
+    def finalize_time_weighted_spread(self, minute_end_ms: int) -> None:
+        """Extend last fresh quote at most freshness_ms toward minute end — never beyond."""
+        if self._tw_last_recv_ms is None or self._tw_last_spread_bps is None:
+            return
+        horizon = min(minute_end_ms, self._tw_last_recv_ms + self._tw_freshness_ms)
+        if horizon > self._tw_last_recv_ms:
+            dt = horizon - self._tw_last_recv_ms
+            self.tw_spread_bps_num += self._tw_last_spread_bps * dt
+            self.tw_spread_denom_ms += dt
+            self._tw_last_recv_ms = horizon
 
     @property
     def mean_bid_qty(self) -> Optional[float]:
@@ -282,6 +331,63 @@ class MinuteAgg:
 
 def _floor_minute(ms: int) -> int:
     return (ms // 60_000) * 60_000
+
+
+
+def _count_jsonl_lines(path: Path) -> int:
+    if not path.exists():
+        return 0
+    n = 0
+    with path.open("rb") as f:
+        for _ in f:
+            n += 1
+    return n
+
+
+def _last_jsonl_record(path: Path) -> Optional[Dict[str, Any]]:
+    """Return the last complete JSONL object without loading the full file."""
+    if not path.exists() or path.stat().st_size == 0:
+        return None
+    with path.open("rb") as f:
+        f.seek(0, 2)
+        pos = f.tell()
+        # walk back for last non-empty line
+        block = 65536
+        buf = b""
+        while pos > 0:
+            step = min(block, pos)
+            pos -= step
+            f.seek(pos)
+            buf = f.read(step) + buf
+            if buf.count(b"\n") >= 2 or pos == 0:
+                break
+        lines = [ln for ln in buf.splitlines() if ln.strip()]
+        if not lines:
+            return None
+        return json.loads(lines[-1].decode("utf-8", errors="replace"))
+
+
+def _detect_sigint_evidence(out_dir: Path) -> Optional[Dict[str, Any]]:
+    """Best-effort external SIGINT evidence from capture logs (no Stage 1 changes)."""
+    for name in ("capture.log", "capture_session2.log"):
+        p = out_dir / name
+        if not p.exists() or p.stat().st_size == 0:
+            continue
+        try:
+            txt = p.read_text(errors="replace")
+        except OSError:
+            continue
+        if "KeyboardInterrupt" in txt or "SIGINT" in txt:
+            return {
+                "source": str(p),
+                "evidence": "KeyboardInterrupt/SIGINT text present in capture log",
+                "precise_wall_timestamp_recorded": False,
+                "note": (
+                    "SIGINT/process-exit is evidenced, but the log does not record an "
+                    "authoritative wall-clock stop timestamp. Exact process-exit time remains uncertain."
+                ),
+            }
+    return None
 
 
 def load_health(
@@ -316,7 +422,11 @@ def load_health(
         end_utc = int(endpoint_utc_ms)
         end_mono = int(endpoint_mono_ns) if endpoint_mono_ns is not None else None
         ep_kind = endpoint_kind or "live_snapshot_cutoff"
-        ep_status = "snapshot"
+        ep_status = (
+            "uncertain"
+            if (endpoint_kind or "").startswith("uncertain")
+            else "snapshot"
+        )
     elif last_progress is not None:
         end_utc = int(last_progress["receive_utc_ms"])
         end_mono = int(last_progress.get("mono_ns") or 0) or None
@@ -629,10 +739,11 @@ class WindowView:
     mid_return: Optional[float]
     price_range_bps: Optional[float]
     # from child 1m realized vols / returns
-    mean_child_rv: Optional[float]
-    max_child_rv: Optional[float]
+    mean_child_event_return_std: Optional[float]
+    max_child_event_return_std: Optional[float]
     child_return_sign_flips: int
-    mean_spread_bps: Optional[float]
+    mean_spread_bps_event_weighted: Optional[float]
+    mean_spread_bps_time_weighted: Optional[float]
     mean_bid_qty: Optional[float]
     mean_ask_qty: Optional[float]
     mean_qty_imbalance: Optional[float]
@@ -663,10 +774,15 @@ class WindowView:
             "mid_return": self.mid_return,
             "mid_return_bps": None if self.mid_return is None else self.mid_return * 10_000.0,
             "price_range_bps": self.price_range_bps,
-            "mean_child_rv": self.mean_child_rv,
-            "max_child_rv": self.max_child_rv,
+            "mean_child_event_return_std": self.mean_child_event_return_std,
+            "max_child_event_return_std": self.max_child_event_return_std,
+            # deprecated aliases (not conventional realized vol)
+            "mean_child_rv": self.mean_child_event_return_std,
+            "max_child_rv": self.max_child_event_return_std,
             "child_return_sign_flips": self.child_return_sign_flips,
-            "mean_spread_bps": self.mean_spread_bps,
+            "mean_spread_bps_event_weighted": self.mean_spread_bps_event_weighted,
+            "mean_spread_bps_time_weighted": self.mean_spread_bps_time_weighted,
+            "mean_spread_bps": self.mean_spread_bps_event_weighted,
             "mean_bid_qty": self.mean_bid_qty,
             "mean_ask_qty": self.mean_ask_qty,
             "mean_qty_imbalance": self.mean_qty_imbalance,
@@ -710,7 +826,9 @@ def rollup_nonoverlapping(minutes: Sequence[MinuteAgg], resolution_sec: int) -> 
         price_range_bps = None
         if first_mid and min_mid is not None and max_mid is not None and first_mid > 0:
             price_range_bps = ((max_mid - min_mid) / first_mid) * 10_000.0
-        child_rvs = [m.realized_vol for m in chunk if m.realized_vol is not None]
+        for m in chunk:
+            m.finalize_time_weighted_spread(m.minute_utc_ms + 60_000)
+        child_rvs = [m.event_return_std for m in chunk if m.event_return_std is not None]
         child_rets = [m.mid_return for m in chunk if m.mid_return is not None]
         flips = 0
         last_s = 0
@@ -720,7 +838,8 @@ def rollup_nonoverlapping(minutes: Sequence[MinuteAgg], resolution_sec: int) -> 
                 flips += 1
             if s != 0:
                 last_s = s
-        spreads = [m.mean_spread_bps for m in chunk if m.mean_spread_bps is not None]
+        spreads_ew = [m.mean_spread_bps for m in chunk if m.mean_spread_bps is not None]
+        spreads_tw = [m.time_weighted_spread_bps for m in chunk if m.time_weighted_spread_bps is not None]
         bqs = [m.mean_bid_qty for m in chunk if m.mean_bid_qty is not None]
         aqs = [m.mean_ask_qty for m in chunk if m.mean_ask_qty is not None]
         imbs = [m.qty_imbalance for m in chunk if m.qty_imbalance is not None]
@@ -763,10 +882,11 @@ def rollup_nonoverlapping(minutes: Sequence[MinuteAgg], resolution_sec: int) -> 
                 max_mid=max_mid,
                 mid_return=mid_return,
                 price_range_bps=price_range_bps,
-                mean_child_rv=statistics.fmean(child_rvs) if child_rvs else None,
-                max_child_rv=max(child_rvs) if child_rvs else None,
+                mean_child_event_return_std=statistics.fmean(child_rvs) if child_rvs else None,
+                max_child_event_return_std=max(child_rvs) if child_rvs else None,
                 child_return_sign_flips=flips,
-                mean_spread_bps=statistics.fmean(spreads) if spreads else None,
+                mean_spread_bps_event_weighted=statistics.fmean(spreads_ew) if spreads_ew else None,
+                mean_spread_bps_time_weighted=statistics.fmean(spreads_tw) if spreads_tw else None,
                 mean_bid_qty=statistics.fmean(bqs) if bqs else None,
                 mean_ask_qty=statistics.fmean(aqs) if aqs else None,
                 mean_qty_imbalance=statistics.fmean(imbs) if imbs else None,
@@ -812,9 +932,8 @@ def analyze_diversity(
     """Descriptive intra-session diversity from measured distributions (no regime scores).
 
     Feature definitions (resolution window W among usable windows):
-    - mean_child_rv: mean of per-1m realized vol inside W, where 1m RV =
-      sqrt(population variance of successive mid log-returns within that minute)
-    - mean_spread_bps: mean of per-1m mean((ask-bid)/mid*1e4) over BBO prints in each minute
+    - mean_child_event_return_std: mean of per-1m event_return_std (NOT conventional RV)
+    - mean_spread_bps_event_weighted / time_weighted: see feature_definitions
     - n_trades: count of aggTrade events received in W (activity proxy)
     - mid_return: log(last_mid/first_mid) across W
     - direction: up/down if |mid_return| > deadzone else stationary;
@@ -825,9 +944,11 @@ def analyze_diversity(
     Transitions count only calendar-adjacent usable pairs (no jumps across sparse/
     gap/uncertain windows).
     """
-    usable = [w for w in windows if w.quality in ("valid", "partial_trailing") and w.n_bbo > 0]
-    rvs = [w.mean_child_rv for w in usable if w.mean_child_rv is not None]
-    spreads = [w.mean_spread_bps for w in usable if w.mean_spread_bps is not None]
+    # Complete windows only for thresholds/transitions; partial_trailing reported separately.
+    usable = [w for w in windows if w.quality == "valid" and w.n_bbo > 0]
+    partial = [w for w in windows if w.quality == "partial_trailing" and w.n_bbo > 0]
+    rvs = [w.mean_child_event_return_std for w in usable if w.mean_child_event_return_std is not None]
+    spreads = [w.mean_spread_bps_event_weighted for w in usable if w.mean_spread_bps_event_weighted is not None]
     acts = [float(w.n_trades) for w in usable]
     rets = [w.mid_return for w in usable if w.mid_return is not None]
     abs_rets = [abs(r) for r in rets]
@@ -852,16 +973,17 @@ def analyze_diversity(
                 "start_ist": _ist(w.start_utc_ms),
                 "start_utc_ms": w.start_utc_ms,
                 "end_utc_ms": w.end_utc_ms,
-                "vol_band": _bucket(w.mean_child_rv or 0.0, rv_e) if w.mean_child_rv is not None else "unscored",
-                "spread_band": _bucket(w.mean_spread_bps or 0.0, sp_e)
-                if w.mean_spread_bps is not None
+                "vol_band": _bucket(w.mean_child_event_return_std or 0.0, rv_e) if w.mean_child_event_return_std is not None else "unscored",
+                "spread_band": _bucket(w.mean_spread_bps_event_weighted or 0.0, sp_e)
+                if w.mean_spread_bps_event_weighted is not None
                 else "unscored",
                 "activity_band": _bucket(float(w.n_trades), ac_e),
                 "direction": _direction_label(w.mid_return, deadzone),
                 "sign_flips": w.child_return_sign_flips,
                 "quality": w.quality,
-                "mean_child_rv": w.mean_child_rv,
-                "mean_spread_bps": w.mean_spread_bps,
+                "mean_child_event_return_std": w.mean_child_event_return_std,
+                "mean_spread_bps_event_weighted": w.mean_spread_bps_event_weighted,
+                "mean_spread_bps_time_weighted": w.mean_spread_bps_time_weighted,
                 "n_trades": w.n_trades,
                 "mid_return": w.mid_return,
             }
@@ -926,12 +1048,18 @@ def analyze_diversity(
         "n_windows_total": len(windows),
         "n_windows_usable": len(usable),
         "feature_definitions": {
-            "mean_child_rv": (
-                "Mean of per-1m realized vol in the window; 1m RV = sqrt(population "
-                "variance of successive mid log-returns within that minute)."
+            "mean_child_event_return_std": (
+                "Mean of per-1m event_return_std; event_return_std = sqrt(population "
+                "variance of successive event-time mid log-returns within that minute). "
+                "NOT conventional realized volatility (which would use sum of squared "
+                "returns on a fixed sampling grid)."
             ),
-            "mean_spread_bps": (
-                "Mean of per-1m mean((ask-bid)/mid*1e4) over received BBO prints."
+            "mean_spread_bps_event_weighted": (
+                "Mean of per-1m event-weighted mean((ask-bid)/mid*1e4) over received BBO prints."
+            ),
+            "mean_spread_bps_time_weighted": (
+                "Mean of per-1m freshness-capped piecewise-constant time-weighted spread_bps "
+                "(carry prior quote at most 2s; never across longer gaps)."
             ),
             "n_trades": "Count of aggTrade receipts in the window (activity proxy).",
             "mid_return": "log(last_mid/first_mid) across the window.",
@@ -947,9 +1075,16 @@ def analyze_diversity(
         ),
         "threshold_basis": edge_basis,
         "deadzone_abs_return": deadzone,
+        "deadzone_population": (
+            "complete valid windows only (quality==valid); "
+            + ("shared_edges override" if shared_edges else "session-internal |mid_return| p25")
+        ),
+        "transition_deadzone_source": (
+            "same deadzone_abs_return used for direction labels on complete windows"
+        ),
         "tertile_thresholds": {
-            "vol_edges_mean_child_rv": {"p33": None if rv_e is None else rv_e[0], "p67": None if rv_e is None else rv_e[1]},
-            "spread_edges_mean_spread_bps": {
+            "vol_edges_mean_child_event_return_std": {"p33": None if rv_e is None else rv_e[0], "p67": None if rv_e is None else rv_e[1]},
+            "spread_edges_mean_spread_bps_event_weighted": {
                 "p33": None if sp_e is None else sp_e[0],
                 "p67": None if sp_e is None else sp_e[1],
             },
@@ -959,9 +1094,13 @@ def analyze_diversity(
             },
             "direction_deadzone_abs_mid_return": deadzone,
         },
+        "n_windows_partial_trailing_excluded": len(partial),
         "distributions": {
-            "mean_child_rv": _dist_summary(rvs),
-            "mean_spread_bps": _dist_summary(spreads),
+            "mean_child_event_return_std": _dist_summary(rvs),
+            "mean_spread_bps_event_weighted": _dist_summary(spreads),
+            "mean_spread_bps_time_weighted": _dist_summary(
+                [w.mean_spread_bps_time_weighted for w in usable if w.mean_spread_bps_time_weighted is not None]
+            ),
             "n_trades": _dist_summary(acts),
             "mid_return": _dist_summary(rets),
             "price_range_bps": _dist_summary(
@@ -1009,7 +1148,7 @@ def nested_stability(minutes: Sequence[MinuteAgg]) -> Dict[str, Any]:
             for w in w5
             if w.start_utc_ms >= h.start_utc_ms and w.end_utc_ms <= h.end_utc_ms
         ]
-        child_rvs = [c.mean_child_rv for c in children if c.mean_child_rv is not None]
+        child_rvs = [c.mean_child_event_return_std for c in children if c.mean_child_event_return_std is not None]
         child_rets = [c.mid_return for c in children if c.mid_return is not None]
         flips = 0
         last = 0
@@ -1024,7 +1163,7 @@ def nested_stability(minutes: Sequence[MinuteAgg]) -> Dict[str, Any]:
                 "hour_start_ist": _ist(h.start_utc_ms),
                 "hour_mid_return_bps": None if h.mid_return is None else h.mid_return * 10_000,
                 "hour_range_bps": h.price_range_bps,
-                "hour_mean_spread_bps": h.mean_spread_bps,
+                "hour_mean_spread_bps": h.mean_spread_bps_event_weighted,
                 "n_5m_children": len(children),
                 "child_rv_min": min(child_rvs) if child_rvs else None,
                 "child_rv_max": max(child_rvs) if child_rvs else None,
@@ -1111,7 +1250,7 @@ def _profile_chunk(
     mins = [m.min_mid for m in chunk if m.min_mid is not None]
     maxs = [m.max_mid for m in chunk if m.max_mid is not None]
     spreads = [m.mean_spread_bps for m in chunk if m.mean_spread_bps is not None]
-    rvs = [m.realized_vol for m in chunk if m.realized_vol is not None]
+    rvs = [m.event_return_std for m in chunk if m.event_return_std is not None]
     bqs = [m.mean_bid_qty for m in chunk if m.mean_bid_qty is not None]
     aqs = [m.mean_ask_qty for m in chunk if m.mean_ask_qty is not None]
     imbs = [m.qty_imbalance for m in chunk if m.qty_imbalance is not None]
@@ -1273,10 +1412,17 @@ def _profile_chunk(
                 "price_range_bps": _metric(
                     value=range_bps, status=market_status, note=market_note
                 ),
+                "mean_child_event_return_std": _metric(
+                    value=statistics.fmean(rvs) if rvs else None,
+                    status="derived" if rvs else "unavailable",
+                    note=(market_note or "")
+                    + " event_return_std ≠ conventional realized volatility.",
+                ),
+                # deprecated alias
                 "mean_child_realized_vol": _metric(
                     value=statistics.fmean(rvs) if rvs else None,
                     status="derived" if rvs else "unavailable",
-                    note=market_note,
+                    note="Alias of mean_child_event_return_std — not conventional RV.",
                 ),
                 "directional_sign_flips": _metric(
                     value=flips if n_bbo > 0 else None,
@@ -1285,10 +1431,15 @@ def _profile_chunk(
                 ),
             },
             "liquidity": {
+                "mean_spread_bps_event_weighted": _metric(
+                    value=statistics.fmean(spreads) if spreads else None,
+                    status="derived" if spreads else "unavailable",
+                    note=(market_note or "") + " Event-weighted over BBO prints.",
+                ),
                 "mean_spread_bps": _metric(
                     value=statistics.fmean(spreads) if spreads else None,
                     status="derived" if spreads else "unavailable",
-                    note=market_note,
+                    note="Alias of event-weighted spread.",
                 ),
                 "spread_min_max_bps": _metric(
                     value=(
@@ -1833,8 +1984,11 @@ def build_sparse_uncertain_section(
             "sparse_uncertain_fraction_of_wall": (sparse_ms / wall_ms) if wall_ms else None,
             "note": (
                 "Full-session event rate averages hide this distribution; "
-                "report both the session totals and these sparse stretches."
+                "report both the session totals and these sparse stretches. "
+                "Zero-BBO percentages are provisional UTC-calendar measurements while "
+                "CLOCK_DIVERGENCE is unresolved — not verified elapsed-time fractions."
             ),
+            "duration_basis": "utc_calendar_stamped_NOT_verified_elapsed",
         },
         "material_sparse_stretches": material,
         "intervals": intervals,
@@ -1850,7 +2004,7 @@ def research_outcome_triad(report: Dict[str, Any]) -> Dict[str, Any]:
     dist = d5.get("distributions", {})
     return {
         "observed_behavioural_diversity": {
-            "status": "present" if dist.get("mean_child_rv", {}).get("n", 0) else "insufficient",
+            "status": "present" if dist.get("mean_child_event_return_std", {}).get("n", 0) else "insufficient",
             "summary": (
                 "Different market conditions were measured on valid analytical windows "
                 "(see multi-scale / 5m measured bands). Not a regime taxonomy."
@@ -1914,9 +2068,12 @@ def coverage_findings(report: Dict[str, Any]) -> List[str]:
     health = report["capture_health"]
     v = report["volume"]
     findings.append(
-        f"Captured {v['n_bookTicker']:,} bookTicker and "
-        f"{v['n_aggTrade']:,} aggTrade over UTC observation window "
-        f"{v['wall_ms']/60000:.1f} min (session_start → endpoint)."
+        f"Immutable journal counts: {v.get('n_bookTicker_immutable_journal', v['n_bookTicker']):,} bookTicker and "
+        f"{v.get('n_aggTrade_immutable_journal', v['n_aggTrade']):,} aggTrade; "
+        f"analysis-window {v.get('n_bookTicker_in_analysis_window', v['n_bookTicker']):,} / "
+        f"{v.get('n_aggTrade_in_analysis_window', v['n_aggTrade']):,}. "
+        f"UTC-stamped observation window {v['wall_ms']/60000:.1f} min "
+        f"(calendar denominator — not verified elapsed under CLOCK_DIVERGENCE)."
     )
     if v.get("monotonic_elapsed_ms") is not None:
         findings.append(
@@ -1986,14 +2143,15 @@ def coverage_findings(report: Dict[str, Any]) -> List[str]:
         )
     d5 = report["diversity_by_resolution"].get("5m", {})
     ddist = d5.get("distributions", {})
-    if ddist.get("mean_child_rv", {}).get("n", 0):
-        rv = ddist["mean_child_rv"]
+    if ddist.get("mean_child_event_return_std", {}).get("n", 0):
+        rv = ddist["mean_child_event_return_std"]
         findings.append(
-            f"5m realized-vol (child mean) on measured windows spanned {rv['min']:.2e} … {rv['max']:.2e} "
+            f"5m event_return_std (child mean; NOT conventional RV) on complete windows "
+            f"spanned {rv['min']:.2e} … {rv['max']:.2e} "
             f"(p50 {rv['p50']:.2e}) — measured spread, not a regime label."
         )
-    if ddist.get("mean_spread_bps", {}).get("n", 0):
-        sp = ddist["mean_spread_bps"]
+    if ddist.get("mean_spread_bps_event_weighted", {}).get("n", 0):
+        sp = ddist["mean_spread_bps_event_weighted"]
         findings.append(
             f"5m mean spread_bps spanned {sp['min']:.4f} … {sp['max']:.4f} (p50 {sp['p50']:.4f})."
         )
@@ -2066,6 +2224,64 @@ def build_report(
         if tmp_health is not None:
             Path(tmp_health.name).unlink(missing_ok=True)
 
+    # Immutable full-journal counts (never silent truncation / progress counters)
+    immutable_n_bt = _count_jsonl_lines(book)
+    immutable_n_tr = _count_jsonl_lines(trade) if trade.exists() else 0
+    last_bbo = _last_jsonl_record(book)
+    last_trade = _last_jsonl_record(trade) if trade.exists() else None
+    last_bbo_utc = int(last_bbo["receive_utc_ms"]) if last_bbo else None
+    last_trade_utc = int(last_trade["receive_utc_ms"]) if last_trade else None
+    last_bbo_mono = int(last_bbo["mono_ns"]) if last_bbo and last_bbo.get("mono_ns") is not None else None
+    last_health_utc = None
+    last_health_mono = None
+    if health.get("last_progress"):
+        last_health_utc = int(health["last_progress"]["receive_utc_ms"])
+        last_health_mono = int(health["last_progress"].get("mono_ns") or 0) or None
+    sigint_ev = _detect_sigint_evidence(out_dir)
+
+    endpoint_reconciliation = {
+        "session_stop_present": health.get("session_stop") is not None,
+        "explicit_endpoint_provided": endpoint_utc_ms is not None,
+        "last_health_progress_utc_ms": last_health_utc,
+        "last_health_progress_ist": _ist(last_health_utc) if last_health_utc else None,
+        "last_bookTicker_utc_ms": last_bbo_utc,
+        "last_bookTicker_ist": _ist(last_bbo_utc) if last_bbo_utc else None,
+        "last_aggTrade_utc_ms": last_trade_utc,
+        "last_aggTrade_ist": _ist(last_trade_utc) if last_trade_utc else None,
+        "sigint_or_process_exit_evidence": sigint_ev,
+        "note": (
+            "Last health progress is not automatically the session endpoint. "
+            "Absent session_stop, precise process-exit wall time may be uncertain."
+        ),
+    }
+
+    # If no session_stop and no explicit snapshot cutoff: do NOT end at last health.
+    # Prefer last market receive as analysis upper bound; mark endpoint uncertain.
+    if (
+        health.get("session_stop") is None
+        and endpoint_utc_ms is None
+        and health.get("endpoint", {}).get("kind") == "uncertain_no_session_stop"
+    ):
+        market_candidates = [x for x in (last_bbo_utc, last_trade_utc) if x is not None]
+        if market_candidates:
+            market_end = max(market_candidates)
+            market_mono = last_bbo_mono if last_bbo_utc == market_end else (
+                int(last_trade["mono_ns"]) if last_trade and last_trade_utc == market_end and last_trade.get("mono_ns") is not None else None
+            )
+            # Always reload from the full health journal (small); last health ≠ endpoint.
+            health = load_health(
+                health_path,
+                endpoint_utc_ms=market_end,
+                endpoint_mono_ns=market_mono,
+                endpoint_kind="uncertain_absent_session_stop_last_market_event",
+            )
+            endpoint_reconciliation["analysis_endpoint_rule"] = (
+                "last_market_event_receive_utc (not last health); precise process-exit uncertain"
+            )
+            endpoint_reconciliation["analysis_endpoint_utc_ms"] = market_end
+            endpoint_reconciliation["analysis_endpoint_ist"] = _ist(market_end)
+            endpoint_reconciliation["precise_process_exit_status"] = "uncertain"
+
     minutes_map = stream_minutes(
         book_path=book,
         trade_path=trade if trade.exists() else None,
@@ -2074,13 +2290,13 @@ def build_report(
         trade_max_bytes=trade_max_bytes,
     )
 
-    # Observation end from health endpoint — never last BBO alone
+    # Observation end from resolved endpoint (session_stop, snapshot, or uncertain last market)
     end_ms = int(health["endpoint"]["utc_ms"])
     start_ms = health["session_start_utc_ms"]
     minutes = _fill_planned_minutes(minutes_map, start_ms, end_ms, health)
 
-    # Coverage denominator: calendar UTC session_start → explicit endpoint.
-    # Mono: runtime diagnostic + short transport-gap durations — NOT connected time.
+    # Coverage denominator: calendar UTC session_start → resolved endpoint.
+    # Under CLOCK_DIVERGENCE these are UTC-stamped calendar durations — NOT verified elapsed.
     calendar_wall_ms = int(health.get("wall_calendar_utc_ms") or (end_ms - start_ms))
     wall_ms = calendar_wall_ms
     health_segment_utc_ms = int(round(health.get("connected_utc_ms") or 0.0))
@@ -2090,7 +2306,6 @@ def build_report(
         else None
     )
     monotonic_segment_ms = int(round(health.get("connected_mono_ms") or 0.0))
-    # Do not publish health-segment UTC as confirmed connected when clock divergence exists
     cd0 = health.get("clock_divergence")
     connected_estimate = {
         "health_journal_utc_segment_ms": health_segment_utc_ms,
@@ -2098,6 +2313,10 @@ def build_report(
         "monotonic_health_segment_ms": monotonic_segment_ms,
         "confirmed_connected_ms": None,
         "status": "uncertain_under_clock_divergence" if cd0 else "health_segments_only",
+        "journal_reported_connection_vs_verified": (
+            "low_connected / connected_fraction come from health-journal segments only — "
+            "not independently verified WebSocket connectivity."
+        ),
         "note": (
             "Journal-derived connected segments are preserved as a separate measurement "
             "only — NOT proof of actual network/WebSocket connectivity under "
@@ -2107,10 +2326,10 @@ def build_report(
             "When clock divergence is present, confirmed_connected_ms remains null."
         ),
     }
-    # For sparse % denominator keep calendar wall; avoid calling it connected
     connected_ms = health_segment_utc_ms
     connected_mono_ms = monotonic_segment_ms
     observation_mono_ms = monotonic_runtime_ms
+    # Analysis-window event counts (may be subset under byte-cap snapshots)
     n_bt = sum(m.n_bbo for m in minutes)
     n_tr = sum(m.n_trades for m in minutes)
 
@@ -2256,18 +2475,35 @@ def build_report(
         },
         "snapshot": snapshot_manifest,
         "volume": {
-            "n_bookTicker": n_bt,
-            "n_aggTrade": n_tr,
+            "n_bookTicker_immutable_journal": immutable_n_bt,
+            "n_aggTrade_immutable_journal": immutable_n_tr,
+            "n_bookTicker_in_analysis_window": n_bt,
+            "n_aggTrade_in_analysis_window": n_tr,
+            # Primary published counts = immutable journal line counts
+            "n_bookTicker": immutable_n_bt,
+            "n_aggTrade": immutable_n_tr,
+            "count_reconciliation": {
+                "immutable_minus_analysis_bookTicker": immutable_n_bt - n_bt,
+                "immutable_minus_analysis_aggTrade": immutable_n_tr - n_tr,
+                "note": (
+                    "Immutable counts are full JSONL line counts. Analysis-window counts "
+                    "follow the resolved observation endpoint / optional byte-cap snapshot. "
+                    "Do not silently replace immutable closeout counts with progress counters."
+                ),
+            },
             "wall_ms": wall_ms,
-            "wall_ms_basis": "calendar_utc_session_start_to_endpoint",
+            "wall_ms_basis": "utc_calendar_stamped_session_start_to_endpoint_NOT_verified_elapsed",
             "utc_elapsed_ms": calendar_wall_ms,
+            "utc_elapsed_qualification": (
+                "UTC-stamped calendar duration — not independently verified physical elapsed "
+                "time while CLOCK_DIVERGENCE is unresolved."
+            ),
             "monotonic_elapsed_ms": observation_mono_ms,
             "utc_minus_monotonic_ms": (
                 (calendar_wall_ms - observation_mono_ms)
                 if observation_mono_ms is not None
                 else None
             ),
-            # retained aliases
             "calendar_wall_utc_ms": calendar_wall_ms,
             "observation_mono_ms": observation_mono_ms,
             "connected_ms": connected_ms,
@@ -2276,10 +2512,12 @@ def build_report(
             "connected_over_wall": (connected_ms / wall_ms) if wall_ms else None,
             "connected_time_estimate": connected_estimate,
             "clock_divergence": health.get("clock_divergence"),
+            "endpoint_reconciliation": endpoint_reconciliation,
             "note": (
-                "Event volume ≠ coverage sufficiency. Coverage denominator = UTC "
-                "session_start → snapshot/session_stop. Monotonic elapsed is diagnostic only. "
-                "Material UTC−mono → CLOCK_DIVERGENCE; HOST_SUSPEND_SUSPECTED is hypothesis only. "
+                "Event volume ≠ coverage sufficiency. Coverage denominator = UTC calendar "
+                "session_start → resolved endpoint (stamped, not verified elapsed under "
+                "CLOCK_DIVERGENCE). Monotonic elapsed is diagnostic only. "
+                "HOST_SUSPEND_SUSPECTED is hypothesis only. "
                 "Session-wide average rate is not diversity."
             ),
         },
@@ -2304,7 +2542,17 @@ def build_report(
                     "Priority: transport_gap_overlap > low_connected_no_gap > "
                     "zero_bbo_receipt > valid_bbo. Mutually exclusive; sums to planned."
                 ),
+                "low_connected_means": (
+                    "Journal-reported connection_fraction < 0.99 from health segments — "
+                    "NOT independently verified WebSocket connectivity."
+                ),
+                "planned_minutes_basis": (
+                    "UTC-derived reporting buckets from session_start → resolved endpoint; "
+                    "not independently verified elapsed observation minutes while "
+                    "CLOCK_DIVERGENCE is unresolved."
+                ),
             },
+            "duration_basis": "utc_calendar_stamped_NOT_verified_elapsed",
             "valid_window_counts_nonoverlapping": {
                 RESOLUTION_LABEL[sec]: {
                     "n_windows": len(wins),
@@ -2351,11 +2599,33 @@ def build_report(
                             if w.price_range_bps is not None and w.quality == "valid"
                         ]
                     ),
+                    "mean_child_event_return_std": _dist_summary(
+                        [
+                            w.mean_child_event_return_std
+                            for w in by_res[sec]
+                            if w.mean_child_event_return_std is not None and w.quality == "valid"
+                        ]
+                    ),
+                    "mean_spread_bps_event_weighted": _dist_summary(
+                        [
+                            w.mean_spread_bps_event_weighted
+                            for w in by_res[sec]
+                            if w.mean_spread_bps_event_weighted is not None and w.quality == "valid"
+                        ]
+                    ),
+                    "mean_spread_bps_time_weighted": _dist_summary(
+                        [
+                            w.mean_spread_bps_time_weighted
+                            for w in by_res[sec]
+                            if w.mean_spread_bps_time_weighted is not None and w.quality == "valid"
+                        ]
+                    ),
+                    # back-compat alias → event-weighted
                     "mean_spread_bps": _dist_summary(
                         [
-                            w.mean_spread_bps
+                            w.mean_spread_bps_event_weighted
                             for w in by_res[sec]
-                            if w.mean_spread_bps is not None and w.quality == "valid"
+                            if w.mean_spread_bps_event_weighted is not None and w.quality == "valid"
                         ]
                     ),
                     "n_trades": _dist_summary(
@@ -2379,7 +2649,10 @@ def build_report(
         "how_much_market_data": report["volume"],
         "what_price_behaviour": report["multi_scale"]["5m"]["summary"],
         "what_liquidity_conditions": {
-            "spread_bps_5m": report["multi_scale"]["5m"]["summary"]["mean_spread_bps"],
+            "spread_bps_5m_event_weighted": report["multi_scale"]["5m"]["summary"].get(
+                "mean_spread_bps_event_weighted",
+                report["multi_scale"]["5m"]["summary"].get("mean_spread_bps"),
+            ),
             "qty_imbalance_5m": _dist_summary(
                 [
                     w.mean_qty_imbalance
