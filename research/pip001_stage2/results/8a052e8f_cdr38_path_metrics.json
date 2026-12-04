@@ -1,0 +1,282 @@
+{
+  "candidate_proposal_version": "pip001_proposal_v0.2.0-candidate_persist_mid",
+  "delta_persist_minus_v1": {
+    "frac_mfe_ge_12bps": 0.0,
+    "frac_touched_target": 0.0,
+    "mean_net": 0.0012004632844288196,
+    "mfe_bps_mean": 0.26692089967800664,
+    "mfe_bps_p50": 0.04234832226556674,
+    "n_filled": -15134,
+    "n_invalidation": -15133,
+    "sum_net": 944.2205421440002
+  },
+  "freeze_policy_version": "pip001_label_spec_freeze_v1.0.0-20261204",
+  "ledger_verify": {
+    "note": "Tick forecast ledgers from compare copies only; authorized Freeze V1 package has no fabricated retrospective ledger.",
+    "ok": true,
+    "source": "artifacts/pip001_t2_offline_package/session_8a052e8f_replacement/compare_persist_mid/compare_summary.json",
+    "summaries": [
+      {
+        "forecast_classes": {
+          "ACTIONABLE_PROPOSAL": 16853,
+          "ACTIVE_ASSOCIATED": 2074270,
+          "ACTIVE_INVALIDATION": 15402,
+          "ENTRY_FILLED": 15403,
+          "ENTRY_INSUFF_LIQ": 16852,
+          "NON_ACTIONABLE": 352832
+        },
+        "forecast_reconcile_ok": true,
+        "label": "v1",
+        "n_forecast_records": 2491612,
+        "n_valid_bbo": 2491612
+      },
+      {
+        "forecast_classes": {
+          "ACTIONABLE_PROPOSAL": 544,
+          "ACTIVE_ASSOCIATED": 44192,
+          "ACTIVE_INVALIDATION": 269,
+          "ENTRY_FILLED": 269,
+          "ENTRY_INSUFF_LIQ": 275,
+          "NON_ACTIONABLE": 2446063
+        },
+        "forecast_reconcile_ok": true,
+        "label": "persist_mid",
+        "n_forecast_records": 2491612,
+        "n_valid_bbo": 2491612
+      }
+    ],
+    "v1_forecast_fabrication": false
+  },
+  "ok": true,
+  "persist_mid": {
+    "all_filled": {
+      "frac_mfe_ge_12bps": 0.0,
+      "frac_mfe_ge_20bps": 0.0,
+      "frac_touched_stop": 0.0,
+      "frac_touched_target": 0.0,
+      "hit": 0,
+      "hold_ms_p50": 8.0,
+      "hold_ms_p90": 1048.4,
+      "mae_bps_mean": 0.9911933175085756,
+      "mae_bps_p50": 0.6577383983426182,
+      "mae_bps_p90": 2.1078857077047375,
+      "mean_gross": 0.0010564684014869434,
+      "mean_net": -0.061172999843866226,
+      "mfe_bps_mean": 0.5498600355929018,
+      "mfe_bps_p50": 0.04234832226556674,
+      "mfe_bps_p90": 1.8396569981830462,
+      "miss": 269,
+      "n_completed_hit_miss": 269,
+      "n_filled": 269,
+      "n_touched_stop": 0,
+      "n_touched_target": 0,
+      "outcomes": {
+        "MISS": 269
+      },
+      "reasons": {
+        "INVALIDATION": 269
+      },
+      "sum_gross": 0.2841899999999878,
+      "sum_net": -16.455536958000014
+    },
+    "long": {
+      "frac_mfe_ge_12bps": 0.0,
+      "frac_mfe_ge_20bps": 0.0,
+      "frac_touched_stop": 0.0,
+      "frac_touched_target": 0.0,
+      "hit": 0,
+      "hold_ms_p50": 9.0,
+      "hold_ms_p90": 928.0000000000002,
+      "mae_bps_mean": 0.8135205915467545,
+      "mae_bps_p50": 0.6577383983426182,
+      "mae_bps_p90": 1.7241294258243518,
+      "mean_gross": 0.0015543410852712773,
+      "mean_net": -0.06073620705426361,
+      "mfe_bps_mean": 0.5478080003595219,
+      "mfe_bps_p50": 0.13329307496157747,
+      "mfe_bps_p90": 1.9849201641681555,
+      "miss": 129,
+      "n_completed_hit_miss": 129,
+      "n_filled": 129,
+      "n_touched_stop": 0,
+      "n_touched_target": 0,
+      "outcomes": {
+        "MISS": 129
+      },
+      "reasons": {
+        "INVALIDATION": 129
+      },
+      "sum_gross": 0.20050999999999478,
+      "sum_net": -7.834970710000006
+    },
+    "meta": {
+      "filled_direction_counts": {
+        "LONG": 129,
+        "SHORT": 140
+      },
+      "freeze_policy_version": "pip001_label_spec_freeze_v1.0.0-20261204",
+      "n_episodes": 544,
+      "n_forecasts": 2491068,
+      "n_non_actionable": 2446063,
+      "n_rejects_insuff_liq": 275,
+      "n_valid_bbo": 2491612,
+      "outcome_digest": "0a70ecaf0a7339b40c39848772c0639c2aed4ae4d6e45157cb190cb72522180b",
+      "outcomes_all_episodes": {
+        "INSUFFICIENT_DISPLAYED_LIQUIDITY": 275,
+        "MISS": 269
+      },
+      "proposal_policy_version": "pip001_proposal_v0.2.0-candidate_persist_mid",
+      "reasons": {
+        "INVALIDATION": 269
+      }
+    },
+    "short": {
+      "frac_mfe_ge_12bps": 0.0,
+      "frac_mfe_ge_20bps": 0.0,
+      "frac_touched_stop": 0.0,
+      "frac_touched_target": 0.0,
+      "hit": 0,
+      "hold_ms_p50": 7.0,
+      "hold_ms_p90": 1085.500000000001,
+      "mae_bps_mean": 1.1549060435733967,
+      "mae_bps_p50": 0.6696982336344691,
+      "mae_bps_p90": 2.350125229467488,
+      "mean_gross": 0.0005977142857142357,
+      "mean_net": -0.06157547320000004,
+      "mfe_bps_mean": 0.551750839486516,
+      "mfe_bps_p50": 0.003886651257474819,
+      "mfe_bps_p90": 1.5934778168317283,
+      "miss": 140,
+      "n_completed_hit_miss": 140,
+      "n_filled": 140,
+      "n_touched_stop": 0,
+      "n_touched_target": 0,
+      "outcomes": {
+        "MISS": 140
+      },
+      "reasons": {
+        "INVALIDATION": 140
+      },
+      "sum_gross": 0.08367999999999301,
+      "sum_net": -8.620566248000006
+    }
+  },
+  "sample_note": "~90m replacement soak; temporally dependent episodes; not i.i.d.",
+  "session": "8a052e8f-6a37-4d3a-9d2e-7eaa7635b06b",
+  "v1": {
+    "all_filled": {
+      "frac_mfe_ge_12bps": 0.0,
+      "frac_mfe_ge_20bps": 0.0,
+      "frac_touched_stop": 0.0,
+      "frac_touched_target": 0.0,
+      "hit": 0,
+      "hold_ms_p50": 5.0,
+      "hold_ms_p90": 927.0,
+      "mae_bps_mean": 0.44850374097784995,
+      "mae_bps_p50": 0.22888399654739952,
+      "mae_bps_p90": 1.0107065135454156,
+      "mean_gross": -0.00016213024282561776,
+      "mean_net": -0.062373463128295045,
+      "mfe_bps_mean": 0.2829391359148951,
+      "mfe_bps_p50": 0.0,
+      "mfe_bps_p90": 1.0365058088697405,
+      "miss": 15402,
+      "n_completed_hit_miss": 15402,
+      "n_filled": 15403,
+      "n_touched_stop": 0,
+      "n_touched_target": 0,
+      "outcomes": {
+        "MISS": 15402,
+        "RIGHT_CENSORED": 1
+      },
+      "reasons": {
+        "INVALIDATION": 15402
+      },
+      "sum_gross": -2.4971300000001646,
+      "sum_net": -960.6760791020002
+    },
+    "long": {
+      "frac_mfe_ge_12bps": 0.0,
+      "frac_mfe_ge_20bps": 0.0,
+      "frac_touched_stop": 0.0,
+      "frac_touched_target": 0.0,
+      "hit": 0,
+      "hold_ms_p50": 5.0,
+      "hold_ms_p90": 1010.0,
+      "mae_bps_mean": 0.4511803439453697,
+      "mae_bps_p50": 0.22862576732528794,
+      "mae_bps_p90": 1.0228371280915496,
+      "mean_gross": -0.00014115360182951416,
+      "mean_net": -0.06236281311904461,
+      "mfe_bps_mean": 0.2971391798766127,
+      "mfe_bps_p50": 0.0,
+      "mfe_bps_p90": 1.0785584691161378,
+      "miss": 7871,
+      "n_completed_hit_miss": 7871,
+      "n_filled": 7871,
+      "n_touched_stop": 0,
+      "n_touched_target": 0,
+      "outcomes": {
+        "MISS": 7871
+      },
+      "reasons": {
+        "INVALIDATION": 7871
+      },
+      "sum_gross": -1.111020000000106,
+      "sum_net": -490.8577020600001
+    },
+    "meta": {
+      "filled_direction_counts": {
+        "LONG": 7871,
+        "SHORT": 7532
+      },
+      "freeze_policy_version": "pip001_label_spec_freeze_v1.0.0-20261204",
+      "n_episodes": 32255,
+      "n_forecasts": 2459357,
+      "n_non_actionable": 352832,
+      "n_rejects_insuff_liq": 16852,
+      "n_valid_bbo": 2491612,
+      "outcome_digest": "c2aa93045a2ea1d6e8b5daa8732733de93070eac4d027c0f9914ae2eb603b0cb",
+      "outcomes_all_episodes": {
+        "INSUFFICIENT_DISPLAYED_LIQUIDITY": 16852,
+        "MISS": 15402,
+        "RIGHT_CENSORED": 1
+      },
+      "proposal_policy_version": "pip001_proposal_v0.1.0",
+      "reasons": {
+        "INVALIDATION": 15402
+      }
+    },
+    "short": {
+      "frac_mfe_ge_12bps": 0.0,
+      "frac_mfe_ge_20bps": 0.0,
+      "frac_touched_stop": 0.0,
+      "frac_touched_target": 0.0,
+      "hit": 0,
+      "hold_ms_p50": 5.0,
+      "hold_ms_p90": 830.0,
+      "mae_bps_mean": 0.44570666955494126,
+      "mae_bps_p50": 0.22942208340489972,
+      "mae_bps_p90": 1.0040751359473052,
+      "mean_gross": -0.00018405391050326102,
+      "mean_net": -0.06238459395060418,
+      "mfe_bps_mean": 0.26809997685718423,
+      "mfe_bps_p50": 0.0,
+      "mfe_bps_p90": 0.97510679735146,
+      "miss": 7531,
+      "n_completed_hit_miss": 7531,
+      "n_filled": 7532,
+      "n_touched_stop": 0,
+      "n_touched_target": 0,
+      "outcomes": {
+        "MISS": 7531,
+        "RIGHT_CENSORED": 1
+      },
+      "reasons": {
+        "INVALIDATION": 7531
+      },
+      "sum_gross": -1.3861100000000588,
+      "sum_net": -469.81837704200007
+    }
+  }
+}
