@@ -11,11 +11,17 @@
 python3 scripts/pip001_stage2_label_generate.py \
   --book-jsonl /path/to/btcusdt_bookTicker_<session>.jsonl \
   --out /tmp/pip001_labels_<session>.json \
+  --forecast-ledger-out /tmp/pip001_forecasts_<session>.jsonl \
   --session-id <uuid> \
   --slice-kind t2 \
   --boundary closed|snapshot_exception_20261203_124213 \
   --termination TERMINATION_UNVERIFIED   # session B only
 ```
+
+`--forecast-ledger-out` writes the Prediction Contract §1a **tick forecast ledger**
+(append-only JSONL; one record per eligible/valid BBO). It is **not** part of
+`outcome_digest`. Historical Freeze V1 runs for `8a052e8f` did **not** retain this
+ledger — do not fabricate it from episodes.
 
 ## Repro check
 

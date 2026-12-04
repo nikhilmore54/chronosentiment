@@ -18,6 +18,13 @@ from enum import Enum
 from typing import Any, Dict, Iterable, Iterator, List, Mapping, Optional, Sequence
 
 from .bbo import BboEvent, normalize_row
+from .forecast_ledger import (
+    ForecastActionability,
+    ForecastRecord,
+    forecast_ledger_digest,
+    make_forecast_record,
+    reconcile_forecast_ledger,
+)
 from .policy import BPS, V1Policy
 
 
@@ -93,8 +100,12 @@ class LabelRunResult:
     dataset_slice_hash: Optional[str]
     versions: Dict[str, Optional[str]]
     slice_meta: Dict[str, Any]
+    # Parallel Prediction-Contract §1a ledger — excluded from outcome_digest / canonical_json
+    # so Freeze V1 opportunity hashes remain stable.
+    forecasts: List[ForecastRecord] = field(default_factory=list)
 
     def canonical_json(self) -> str:
+        """Opportunity outcome ledger only (V1 digest surface)."""
         payload = {
             "versions": self.versions,
             "dataset_slice_hash": self.dataset_slice_hash,
@@ -110,6 +121,18 @@ class LabelRunResult:
 
     def outcome_digest(self) -> str:
         return hashlib.sha256(self.canonical_json().encode("utf-8")).hexdigest()
+
+    def forecast_digest(self) -> str:
+        return forecast_ledger_digest(self.forecasts)
+
+    def reconcile_forecasts(self):
+        return reconcile_forecast_ledger(
+            self.forecasts,
+            n_eligible_bbo=self.n_valid_bbo,
+            n_non_actionable_counter=self.n_non_actionable,
+            n_rejects_insuff_liq=self.n_rejects_insuff_liq,
+            n_episodes_with_oid=len(self.episodes),
+        )
 
 
 def _entry_side_px(direction: Direction, ev: BboEvent) -> float:
@@ -212,17 +235,54 @@ def label_bbo_stream(
     policy = policy or V1Policy()
     versions = policy.version_bundle(dataset_slice_hash)
     episodes: List[EpisodeRecord] = []
+    forecasts: List[ForecastRecord] = []
     active: Optional[OpportunityState] = None
     pending_direction: Optional[Direction] = None
     pending_decision_index: Optional[int] = None
     pending_decision_utc: Optional[int] = None
     prev_mid: Optional[float] = None
     opp_seq = 0
+    forecast_seq = 0
     n_bbo = 0
     n_valid = 0
     n_rejects = 0
     n_forecasts = 0
     n_non_actionable = 0
+    session_id = None
+    if slice_meta is not None:
+        session_id = slice_meta.get("session_id")
+
+    def emit_forecast(
+        ev: BboEvent,
+        *,
+        actionability: ForecastActionability,
+        actionability_reason: str,
+        opportunity_id: Optional[str],
+        notes: Optional[Dict[str, Any]] = None,
+        mid_before: Optional[float] = None,
+    ) -> None:
+        nonlocal forecast_seq
+        forecast_seq += 1
+        forecasts.append(
+            make_forecast_record(
+                forecast_seq=forecast_seq,
+                session_id=session_id if isinstance(session_id, str) else None,
+                event_index=ev.raw_index,
+                receive_utc_ms=ev.receive_utc_ms,
+                quote_age_ms=ev.quote_age_ms,
+                mid=ev.mid,
+                bid=ev.bid,
+                ask=ev.ask,
+                prev_mid=mid_before if mid_before is not None else prev_mid,
+                actionability=actionability,
+                actionability_reason=actionability_reason,
+                opportunity_id=opportunity_id,
+                freeze_policy_version=policy.freeze_policy_version,
+                proposal_policy_version=policy.proposal_policy_version,
+                dataset_slice_hash=dataset_slice_hash,
+                notes=notes,
+            )
+        )
 
     def close_episode(
         state: OpportunityState,
@@ -269,17 +329,19 @@ def label_bbo_stream(
             )
         )
 
-    def try_open(ev: BboEvent, direction: Direction, decision_index: int, decision_utc: int) -> None:
+    def try_open(ev: BboEvent, direction: Direction, decision_index: int, decision_utc: int) -> str:
+        """Return entry status: stale | insuff | filled (V1 episode semantics unchanged)."""
         nonlocal active, n_rejects, opp_seq
         if ev.quote_age_ms > policy.freshness_max_ms:
-            return
+            return "stale"
         q_tob = _entry_side_qty(direction, ev)
         if policy.full_fill_or_reject and q_tob + 1e-18 < policy.q_policy:
             n_rejects += 1
             opp_seq += 1
+            oid = f"opp-{opp_seq:08d}"
             episodes.append(
                 EpisodeRecord(
-                    opportunity_id=f"opp-{opp_seq:08d}",
+                    opportunity_id=oid,
                     direction=direction.value,
                     synthetic_short=(direction is Direction.SHORT),
                     reason=None,
@@ -304,7 +366,7 @@ def label_bbo_stream(
                     },
                 )
             )
-            return
+            return "insuff"
         q = min(policy.q_policy, q_tob)
         entry_px = _entry_side_px(direction, ev)
         target, stop = _levels_for(direction, entry_px, policy)
@@ -323,6 +385,7 @@ def label_bbo_stream(
             peak_fav_px=entry_px,
             synthetic_short=(direction is Direction.SHORT),
         )
+        return "filled"
 
     def evaluate_active(ev: BboEvent) -> bool:
         """Return True if opportunity terminated on this event."""
@@ -450,7 +513,15 @@ def label_bbo_stream(
 
         # 2–3: manage existing
         if active is not None:
+            oid_before = active.opportunity_id
             if evaluate_active(ev):
+                emit_forecast(
+                    ev,
+                    actionability=ForecastActionability.BARRIER_TERMINAL,
+                    actionability_reason="barrier_or_expiry_terminal",
+                    opportunity_id=oid_before,
+                    notes={"path": "evaluate_active"},
+                )
                 prev_mid = ev.mid
                 pending_direction = None
                 pending_decision_index = None
@@ -459,25 +530,56 @@ def label_bbo_stream(
 
         # Complete pending entry on first subsequent eligible BBO
         if pending_direction is not None and active is None:
-            try_open(ev, pending_direction, pending_decision_index or ev.raw_index, pending_decision_utc or ev.receive_utc_ms)
+            status = try_open(
+                ev,
+                pending_direction,
+                pending_decision_index or ev.raw_index,
+                pending_decision_utc or ev.receive_utc_ms,
+            )
+            if status == "stale":
+                emit_forecast(
+                    ev,
+                    actionability=ForecastActionability.ENTRY_STALE_SKIP,
+                    actionability_reason="entry_freshness_exceeded",
+                    opportunity_id=None,
+                    notes={"pending_direction": pending_direction.value},
+                )
+            elif status == "insuff":
+                emit_forecast(
+                    ev,
+                    actionability=ForecastActionability.ENTRY_INSUFF_LIQ,
+                    actionability_reason="displayed_qty_below_q_policy",
+                    opportunity_id=episodes[-1].opportunity_id,
+                    notes={"pending_direction": pending_direction.value},
+                )
+            else:
+                emit_forecast(
+                    ev,
+                    actionability=ForecastActionability.ENTRY_FILLED,
+                    actionability_reason="entry_filled_subsequent_bbo",
+                    opportunity_id=active.opportunity_id if active is not None else None,
+                    notes={"pending_direction": pending_direction.value},
+                )
             pending_direction = None
             pending_decision_index = None
             pending_decision_utc = None
             prev_mid = ev.mid
             continue
 
-        # 4: proposal when idle (naive mid-sign)
+        # 4: proposal when idle (naive mid-sign) — V1 n_forecasts counter unchanged
         n_forecasts += 1
         if active is not None:
             # direction-change invalidation
+            invalidated = False
             if prev_mid is not None:
                 if ev.mid > prev_mid:
-                    new_dir = Direction.LONG
+                    new_dir: Optional[Direction] = Direction.LONG
                 elif ev.mid < prev_mid:
                     new_dir = Direction.SHORT
                 else:
                     new_dir = None
                 if new_dir is not None and new_dir != active.direction:
+                    oid = active.opportunity_id
                     mark = _exit_side_px(active.direction, ev)
                     _, _, _, net = _score_net(
                         direction=active.direction,
@@ -495,27 +597,65 @@ def label_bbo_stream(
                         extra={"invalidation": "direction_change"},
                     )
                     active = None
-                    # new independent proposal may arm on this event's forecast
                     pending_direction = new_dir
                     pending_decision_index = ev.raw_index
                     pending_decision_utc = ev.receive_utc_ms
+                    emit_forecast(
+                        ev,
+                        actionability=ForecastActionability.ACTIVE_INVALIDATION,
+                        actionability_reason="direction_change_invalidation",
+                        opportunity_id=oid,
+                        notes={"new_pending_direction": new_dir.value},
+                    )
+                    invalidated = True
+            if not invalidated:
+                emit_forecast(
+                    ev,
+                    actionability=ForecastActionability.ACTIVE_ASSOCIATED,
+                    actionability_reason="active_opportunity_update",
+                    opportunity_id=active.opportunity_id if active is not None else None,
+                )
             prev_mid = ev.mid
             continue
 
         if prev_mid is None:
             n_non_actionable += 1
+            emit_forecast(
+                ev,
+                actionability=ForecastActionability.NON_ACTIONABLE,
+                actionability_reason="no_prev_mid",
+                opportunity_id=None,
+            )
             prev_mid = ev.mid
             continue
         if ev.mid > prev_mid:
             pending_direction = Direction.LONG
             pending_decision_index = ev.raw_index
             pending_decision_utc = ev.receive_utc_ms
+            emit_forecast(
+                ev,
+                actionability=ForecastActionability.ACTIONABLE_PROPOSAL,
+                actionability_reason="mid_sign_long",
+                opportunity_id=None,
+            )
         elif ev.mid < prev_mid:
             pending_direction = Direction.SHORT
             pending_decision_index = ev.raw_index
             pending_decision_utc = ev.receive_utc_ms
+            emit_forecast(
+                ev,
+                actionability=ForecastActionability.ACTIONABLE_PROPOSAL,
+                actionability_reason="mid_sign_short",
+                opportunity_id=None,
+            )
         else:
             n_non_actionable += 1
+            emit_forecast(
+                ev,
+                actionability=ForecastActionability.NON_ACTIONABLE,
+                actionability_reason="flat_mid",
+                opportunity_id=None,
+            )
         prev_mid = ev.mid
 
     if right_censor_at_end and active is not None:
@@ -537,6 +677,7 @@ def label_bbo_stream(
         n_forecasts=n_forecasts,
         n_non_actionable=n_non_actionable,
         dataset_slice_hash=dataset_slice_hash,
-        versions=versions,
+        versions=versions,  # opportunity digest surface unchanged (no forecast_ledger_version)
         slice_meta=dict(slice_meta or {}),
+        forecasts=forecasts,
     )
