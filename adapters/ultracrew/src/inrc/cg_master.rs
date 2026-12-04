@@ -1453,7 +1453,7 @@ fn solve_subfleet_28d_exact_mip(
             cost: base_c,
         });
 
-        for row in lp_active_cols.get(n).into_iter().flatten().take(8) {
+        for row in lp_active_cols.get(n).into_iter().flatten().take(16) {
             if sh_seens[si].insert(hash_shift_row(&to_shift_row(row))) {
                 if let Some(c) = eval_nurse_horizon(n, row, prob) {
                     pools[si].push(NurseColumn {
@@ -2385,18 +2385,35 @@ pub fn polish_horizon_closed_loop_cg_mip(
         } else {
             single_skill[n] as u8
         };
-        let mut active_pairs: Vec<(f64, usize)> = Vec::new();
-        for (p_idx, &ci) in lp_col_indices[n].iter().enumerate() {
-            if ci != usize::MAX {
-                let w = last_col_vals.get(ci).copied().unwrap_or(0.0);
+        let mut ranked_pool: Vec<(f64, bool, f64, usize)> = (0..pools[n].len())
+            .map(|p_idx| {
+                let ci = lp_col_indices[n].get(p_idx).copied().unwrap_or(usize::MAX);
+                let w = if ci != usize::MAX {
+                    last_col_vals.get(ci).copied().unwrap_or(0.0)
+                } else {
+                    0.0
+                };
                 if w > 1e-5 {
                     lp_frac_score[n] += w * (1.0 - w);
-                    active_pairs.push((w, p_idx));
                 }
-            }
-        }
-        active_pairs.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
-        for (_, p_idx) in active_pairs {
+                let ea = ever_active[n].get(p_idx).copied().unwrap_or(false);
+                let mut dual_sum = 0.0;
+                for (d, cell) in pools[n][p_idx].shifts.iter().enumerate() {
+                    if let Some(s_u8) = *cell {
+                        dual_sum += ds_duals[n][d * ns + s_u8 as usize];
+                    }
+                }
+                let rc = (pools[n][p_idx].cost as f64) - last_alpha[n] - dual_sum;
+                (w, ea, rc, p_idx)
+            })
+            .collect();
+        ranked_pool.sort_by(|a, b| {
+            b.0.partial_cmp(&a.0)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| b.1.cmp(&a.1))
+                .then_with(|| a.2.partial_cmp(&b.2).unwrap_or(std::cmp::Ordering::Equal))
+        });
+        for &(_, _, _, p_idx) in ranked_pool.iter().take(16) {
             let row: Vec<Option<SlotAssign>> = pools[n][p_idx]
                 .shifts
                 .iter()
@@ -2419,9 +2436,9 @@ pub fn polish_horizon_closed_loop_cg_mip(
             basis_sub.truncate(basis_k);
         }
         let basis_ms = if num_n <= 50 {
-            mip_budget_ms.min(5_000)
+            mip_budget_ms.min(7_500)
         } else {
-            mip_budget_ms.min(2_500)
+            mip_budget_ms.min(3_000)
         };
         let empty_bridge = vec![Vec::new(); num_n];
         if let Some((b_cand, b_status)) = solve_subfleet_28d_exact_mip(
@@ -2442,6 +2459,12 @@ pub fn polish_horizon_closed_loop_cg_mip(
                 b_status,
                 state.total_cost()
             );
+        } else {
+            eprintln!(
+                "  [STEP2-LPBASIS] k={} cost={} (no improvement)",
+                basis_sub.len(),
+                state.total_cost()
+            );
         }
     }
 
@@ -2460,48 +2483,82 @@ pub fn polish_horizon_closed_loop_cg_mip(
         nurse_mask_idx[n] = pos;
     }
 
-    let mut windows_even: Vec<(usize, usize)> = Vec::new();
-    let mut windows_odd: Vec<(usize, usize)> = Vec::new();
+    struct ActiveWin {
+        label: String,
+        days: Vec<usize>,
+    }
+    let make_range = |s: usize, e: usize| ActiveWin {
+        label: format!("{}..{}", s, e),
+        days: (s..e).collect(),
+    };
+
+    let mut windows_even: Vec<ActiveWin> = Vec::new();
+    let mut windows_odd: Vec<ActiveWin> = Vec::new();
     if td >= 28 {
-        windows_even.extend_from_slice(&[
-            (0, 10),
-            (5, 15),
-            (10, 20),
-            (15, 25),
-            (18, 28),
-            (4, 16),
-            (11, 23),
-            (0, 14),
-            (14, 28),
-            (0, 18),
-            (10, 28),
-        ]);
-        windows_odd.extend_from_slice(&[
-            (0, 10),
-            (3, 13),
-            (6, 16),
-            (9, 19),
-            (12, 22),
-            (15, 25),
-            (18, 28),
-            (4, 16),
-            (11, 23),
-            (0, 18),
-            (10, 28),
-        ]);
+        let all_wends = ActiveWin {
+            label: "wends".to_string(),
+            days: vec![5, 6, 12, 13, 19, 20, 26, 27],
+        };
+        let w0_w3 = ActiveWin {
+            label: "w0+w3".to_string(),
+            days: (0..7).chain(21..28).collect(),
+        };
+        let w0_w2 = ActiveWin {
+            label: "w0+w2".to_string(),
+            days: (0..7).chain(14..21).collect(),
+        };
+        let w1_w3 = ActiveWin {
+            label: "w1+w3".to_string(),
+            days: (7..14).chain(21..28).collect(),
+        };
+        windows_even.push(ActiveWin {
+            label: all_wends.label.clone(),
+            days: all_wends.days.clone(),
+        });
+        windows_even.push(ActiveWin {
+            label: w0_w3.label.clone(),
+            days: w0_w3.days.clone(),
+        });
+        windows_even.push(make_range(0, 10));
+        windows_even.push(make_range(5, 15));
+        windows_even.push(make_range(10, 20));
+        windows_even.push(make_range(15, 25));
+        windows_even.push(make_range(18, 28));
+        windows_even.push(make_range(4, 16));
+        windows_even.push(make_range(11, 23));
+        windows_even.push(w0_w2);
+        windows_even.push(make_range(0, 14));
+        windows_even.push(make_range(14, 28));
+        windows_even.push(make_range(0, 18));
+        windows_even.push(make_range(10, 28));
+
+        windows_odd.push(all_wends);
+        windows_odd.push(w0_w3);
+        windows_odd.push(w1_w3);
+        windows_odd.push(make_range(0, 10));
+        windows_odd.push(make_range(3, 13));
+        windows_odd.push(make_range(6, 16));
+        windows_odd.push(make_range(9, 19));
+        windows_odd.push(make_range(12, 22));
+        windows_odd.push(make_range(15, 25));
+        windows_odd.push(make_range(18, 28));
+        windows_odd.push(make_range(4, 16));
+        windows_odd.push(make_range(11, 23));
+        windows_odd.push(make_range(0, 18));
+        windows_odd.push(make_range(10, 28));
     } else if td >= 10 {
         let mut ws = 0usize;
         while ws + 10 <= td {
-            windows_even.push((ws, ws + 10));
-            windows_odd.push((ws, ws + 10));
+            windows_even.push(make_range(ws, ws + 10));
+            windows_odd.push(make_range(ws, ws + 10));
             if ws + 10 == td {
                 break;
             }
             ws = (ws + 5).min(td - 10);
         }
     } else {
-        windows_even.push((0, td));
-        windows_odd.push((0, td));
+        windows_even.push(make_range(0, td));
+        windows_odd.push(make_range(0, td));
     }
 
     #[derive(Clone)]
@@ -2542,12 +2599,17 @@ pub fn polish_horizon_closed_loop_cg_mip(
         let rot = (cycle / 2) % active_windows.len().max(1);
 
         for w_idx in 0..active_windows.len() {
-            let &(w_start, w_end) = &active_windows[(rot + w_idx) % active_windows.len()];
+            let win = &active_windows[(rot + w_idx) % active_windows.len()];
+            let win_days = &win.days;
             let rem_sweep_ms = win_sweep_ms.saturating_sub(sweep_start.elapsed().as_millis() as u64);
             if rem_sweep_ms < 250 {
                 break;
             }
-            let w_len = w_end - w_start;
+            let w_len = win_days.len();
+            let mut is_active_day = vec![false; td];
+            for &d in win_days {
+                is_active_day[d] = true;
+            }
 
             // Cohort-scoped WIN18 (K = 28 coupled nurses when N > 40 and w_len >= 16)
             let win_active: Vec<usize> = if num_n > 40 && w_len >= 16 {
@@ -2623,8 +2685,8 @@ pub fn polish_horizon_closed_loop_cg_mip(
                     if in_win_active[n] {
                         continue;
                     }
-                    for i in 0..w_len {
-                        if let Some(a) = state.get(n, w_start + i) {
+                    for (i, &d) in win_days.iter().enumerate() {
+                        if let Some(a) = state.get(n, d) {
                             win_fixed_cov[(i * ns + a.shift as usize) * nk + a.skill as usize] += 1;
                         }
                     }
@@ -2644,7 +2706,10 @@ pub fn polish_horizon_closed_loop_cg_mip(
                     prob.nurse_primary_skill[n]
                 };
 
-                let base_sh = to_shift_row(&state.nurse_row(n)[w_start..w_end]);
+                let base_sh: Vec<Option<u8>> = win_days
+                    .iter()
+                    .map(|&d| state.get(n, d).map(|a| a.shift))
+                    .collect();
                 pat_seen.insert(hash_shift_row(&base_sh));
                 let base_cost =
                     eval_nurse_horizon(n, &full_row, prob).unwrap_or(state.nurse_penalties[n]);
@@ -2674,9 +2739,12 @@ pub fn polish_horizon_closed_loop_cg_mip(
                     if pats.len() >= 9 {
                         break;
                     }
-                    let slice = pools[n][p_idx].shifts[w_start..w_end].to_vec();
+                    let slice: Vec<Option<u8>> = win_days
+                        .iter()
+                        .map(|&d| pools[n][p_idx].shifts[d])
+                        .collect();
                     if pat_seen.insert(hash_shift_row(&slice)) {
-                        for (i, d) in (w_start..w_end).enumerate() {
+                        for (i, &d) in win_days.iter().enumerate() {
                             full_row[d] = slice[i].map(|s| SlotAssign { shift: s, skill: pk });
                         }
                         if let Some(c) = eval_nurse_horizon(n, &full_row, prob) {
@@ -2694,13 +2762,13 @@ pub fn polish_horizon_closed_loop_cg_mip(
                     if base_sh[i].is_some() {
                         let mut c1 = base_sh.clone();
                         c1[i] = None;
-                        for (j, dj) in (w_start..w_end).enumerate() {
+                        for (j, &dj) in win_days.iter().enumerate() {
                             full_row[dj] = c1[j].map(|s| SlotAssign { shift: s, skill: pk });
                         }
                         if let Some(cost) = eval_nurse_horizon(n, &full_row, prob) {
                             let d_sum: f64 = (0..w_len)
                                 .filter_map(|j| {
-                                    c1[j].map(|s| ds_duals[n][(w_start + j) * ns + s as usize])
+                                    c1[j].map(|s| ds_duals[n][win_days[j] * ns + s as usize])
                                 })
                                 .sum();
                             local_cands.push((cost as f64 - d_sum, c1));
@@ -2712,7 +2780,7 @@ pub fn polish_horizon_closed_loop_cg_mip(
                         }
                         let mut c1 = base_sh.clone();
                         c1[i] = Some(s as u8);
-                        for (j, dj) in (w_start..w_end).enumerate() {
+                        for (j, &dj) in win_days.iter().enumerate() {
                             full_row[dj] = c1[j].map(|sh| SlotAssign {
                                 shift: sh,
                                 skill: pk,
@@ -2721,7 +2789,7 @@ pub fn polish_horizon_closed_loop_cg_mip(
                         if let Some(cost) = eval_nurse_horizon(n, &full_row, prob) {
                             let d_sum: f64 = (0..w_len)
                                 .filter_map(|j| {
-                                    c1[j].map(|sh| ds_duals[n][(w_start + j) * ns + sh as usize])
+                                    c1[j].map(|sh| ds_duals[n][win_days[j] * ns + sh as usize])
                                 })
                                 .sum();
                             local_cands.push((cost as f64 - d_sum, c1));
@@ -2730,7 +2798,7 @@ pub fn polish_horizon_closed_loop_cg_mip(
                     if i + 1 < w_len && base_sh[i] != base_sh[i + 1] {
                         let mut c1 = base_sh.clone();
                         c1.swap(i, i + 1);
-                        for (j, dj) in (w_start..w_end).enumerate() {
+                        for (j, &dj) in win_days.iter().enumerate() {
                             full_row[dj] = c1[j].map(|sh| SlotAssign {
                                 shift: sh,
                                 skill: pk,
@@ -2739,7 +2807,7 @@ pub fn polish_horizon_closed_loop_cg_mip(
                         if let Some(cost) = eval_nurse_horizon(n, &full_row, prob) {
                             let d_sum: f64 = (0..w_len)
                                 .filter_map(|j| {
-                                    c1[j].map(|sh| ds_duals[n][(w_start + j) * ns + sh as usize])
+                                    c1[j].map(|sh| ds_duals[n][win_days[j] * ns + sh as usize])
                                 })
                                 .sum();
                             local_cands.push((cost as f64 - d_sum, c1));
@@ -2753,7 +2821,7 @@ pub fn polish_horizon_closed_loop_cg_mip(
                         break;
                     }
                     if pat_seen.insert(hash_shift_row(&c_sh)) {
-                        for (j, dj) in (w_start..w_end).enumerate() {
+                        for (j, &dj) in win_days.iter().enumerate() {
                             full_row[dj] = c_sh[j].map(|sh| SlotAssign {
                                 shift: sh,
                                 skill: pk,
@@ -2777,8 +2845,7 @@ pub fn polish_horizon_closed_loop_cg_mip(
             let mut w_opt_slots: Vec<(usize, usize, usize, u16)> = Vec::new();
             let mut w_slot_to_min = vec![usize::MAX; w_len * ns * nk];
             let mut w_slot_to_opt = vec![usize::MAX; w_len * ns * nk];
-            for i in 0..w_len {
-                let d = w_start + i;
+            for (i, &d) in win_days.iter().enumerate() {
                 for s in 0..ns {
                     for k in 0..nk {
                         let g_slot = prob.req_idx(d, s, k);
@@ -2910,8 +2977,7 @@ pub fn polish_horizon_closed_loop_cg_mip(
                 }
                 for (ai, &n) in win_active.iter().enumerate() {
                     let m_group = nurse_mask_idx[n];
-                    for i in 0..w_len {
-                        let d = w_start + i;
+                    for (i, &d) in win_days.iter().enumerate() {
                         for s in 0..ns {
                             if m_group != usize::MAX {
                                 let raw = lp_link_idx[(m_group * w_len + i) * ns + s];
@@ -2937,7 +3003,7 @@ pub fn polish_horizon_closed_loop_cg_mip(
                         let n = win_active[ai];
                         let mut arc_masks = vec![[ArcMask::Free; 4]; td];
                         for d in 0..td {
-                            if d < w_start || d >= w_end {
+                            if !is_active_day[d] {
                                 if let Some(a) = state.get(n, d) {
                                     for s in 0..ns.min(4) {
                                         arc_masks[d][s] = if s == a.shift as usize {
@@ -2977,9 +3043,12 @@ pub fn polish_horizon_closed_loop_cg_mip(
                         prob.nurse_primary_skill[n]
                     };
                     for sched in &rcsp_priced[ai] {
-                        let slice = to_shift_row(&sched[w_start..w_end]);
+                        let slice: Vec<Option<u8>> = win_days
+                            .iter()
+                            .map(|&d| sched[d].map(|a| a.shift))
+                            .collect();
                         if pat_seens[ai].insert(hash_shift_row(&slice)) {
-                            for (i, d) in (w_start..w_end).enumerate() {
+                            for (i, &d) in win_days.iter().enumerate() {
                                 full_row[d] = slice[i].map(|s| SlotAssign { shift: s, skill: pk });
                             }
                             if let Some(cost) = eval_nurse_horizon(n, &full_row, prob) {
@@ -3027,7 +3096,7 @@ pub fn polish_horizon_closed_loop_cg_mip(
                             if (mask & (1u32 << k)) == 0 {
                                 continue;
                             }
-                            let g_slot = prob.req_idx(w_start + i, s, k);
+                            let g_slot = prob.req_idx(win_days[i], s, k);
                             let opt_def =
                                 prob.opt_req[g_slot].saturating_sub(state.coverage[g_slot]) as f64;
                             let sc = win_pi[(i * ns + s) * nk + k] + opt_def * 0.1;
@@ -3193,7 +3262,7 @@ pub fn polish_horizon_closed_loop_cg_mip(
             mip_model.set_option("mip_rel_gap", 0.0);
             mip_model.set_sense(Sense::Minimise);
             let mip_solved = mip_model.solve();
-            mip_status = format!("{:?}(c{},w={}..{})", mip_solved.status(), cycle, w_start, w_end);
+            mip_status = format!("{:?}(c{},w={})", mip_solved.status(), cycle, win.label);
 
             if matches!(
                 mip_solved.status(),
@@ -3221,7 +3290,7 @@ pub fn polish_horizon_closed_loop_cg_mip(
                             prob.nurse_primary_skill[n]
                         };
                         let pat = &win_pools[ai][chosen_p];
-                        for (i, d) in (w_start..w_end).enumerate() {
+                        for (i, &d) in win_days.iter().enumerate() {
                             cand.nurse_row_mut(n)[d] = pat.shifts[i].map(|s| {
                                 let sk = pat
                                     .skills
@@ -3237,7 +3306,7 @@ pub fn polish_horizon_closed_loop_cg_mip(
                     }
                     if valid {
                         let mut hc2_ok = true;
-                        for d in w_start..w_end {
+                        for &d in win_days {
                             for s in 0..ns {
                                 if !reassign_day_shift_skills_exact_pub(&mut cand, prob, d, s) {
                                     hc2_ok = false;
@@ -3258,8 +3327,8 @@ pub fn polish_horizon_closed_loop_cg_mip(
                                     improved = true;
                                     cycle_improved = true;
                                     eprintln!(
-                                        "  [STEP2-WIN] c={} w={}..{} status={} cols={} cost={} (improved)",
-                                        cycle, w_start, w_end, mip_status, total_win_cols, c_cost
+                                        "  [STEP2-WIN] c={} w={} status={} cols={} cost={} (improved)",
+                                        cycle, win.label, mip_status, total_win_cols, c_cost
                                     );
                                 }
                                 if out_rosters.iter().all(|r| r.total_cost() != c_cost) {

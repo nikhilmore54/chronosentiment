@@ -1,57 +1,59 @@
 [
   {
-    "instance_code": "n120w4_1_4-6-2-6",
-    "scenario": "n120w4",
-    "num_nurses": 120,
+    "instance_code": "n100w4_0_1-1-0-8",
+    "scenario": "n100w4",
+    "num_nurses": 100,
     "num_weeks": 4,
-    "history_idx": 1,
+    "history_idx": 0,
     "week_indices": [
-      4,
-      6,
-      2,
-      6
+      1,
+      1,
+      0,
+      8
     ],
-    "best_known_lb": 2020,
-    "best_known_ub": 2020,
-    "schedule_nurse_iii": 2020,
-    "romer_mellouli_bks": 2020,
-    "legrain_et_al_bks": 2020,
+    "best_known_lb": 1170,
+    "best_known_ub": 1170,
+    "schedule_nurse_iii": 1170,
+    "romer_mellouli_bks": 1170,
+    "legrain_et_al_bks": 1170,
     "lit_source": "Ceschia et al. (2019, Annals of OR) / Römer & Mellouli / Legrain et al.",
-    "coralys_penalty": 2355,
-    "optimality_gap_pct": 16.584158415841586,
+    "coralys_penalty": 1260,
+    "optimality_gap_pct": 7.6923076923076925,
     "is_feasible": true,
-    "total_hard_violations": 0,
-    "hard_violations_by_type": {},
+    "total_hard_violations": 3,
+    "hard_violations_by_type": {
+      "H2_SkillRequirements": 3
+    },
     "weekly_breakdown": [
       {
         "week_idx": 0,
-        "week_data_idx": 4,
-        "hard_violations": 0,
-        "soft_penalty": 450,
-        "solve_time_ms": 66999.14973974999
+        "week_data_idx": 1,
+        "hard_violations": 2,
+        "soft_penalty": 175,
+        "solve_time_ms": 48721.5563335
       },
       {
         "week_idx": 1,
-        "week_data_idx": 6,
-        "hard_violations": 0,
-        "soft_penalty": 290,
-        "solve_time_ms": 66999.14973974999
+        "week_data_idx": 1,
+        "hard_violations": 1,
+        "soft_penalty": 45,
+        "solve_time_ms": 48721.5563335
       },
       {
         "week_idx": 2,
-        "week_data_idx": 2,
+        "week_data_idx": 0,
         "hard_violations": 0,
-        "soft_penalty": 515,
-        "solve_time_ms": 66999.14973974999
+        "soft_penalty": 60,
+        "solve_time_ms": 48721.5563335
       },
       {
         "week_idx": 3,
-        "week_data_idx": 6,
+        "week_data_idx": 8,
         "hard_violations": 0,
-        "soft_penalty": 1100,
-        "solve_time_ms": 66999.14973974999
+        "soft_penalty": 980,
+        "solve_time_ms": 48721.5563335
       }
     ],
-    "total_solve_time_ms": 268943.704
+    "total_solve_time_ms": 195628.53929100002
   }
 ]
