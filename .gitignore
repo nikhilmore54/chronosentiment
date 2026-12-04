@@ -59,3 +59,6 @@ scripts/validate_schema_conformance.py
 
 # SCI-ADAPTER-REC P1 working extracts
 artifacts/rp608_sci_adapter_rec_p1/BTCUSDT.jsonl
+
+# PIP-001 live T2 journals (persistent capture; do not commit)
+data/pip001_t2_live/
