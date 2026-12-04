@@ -1,0 +1,55 @@
+{
+  "cdr": "CDR-42",
+  "scope": "independent_session_replication_not_broad_market_validation",
+  "baseline_session": "8a052e8f-6a37-4d3a-9d2e-7eaa7635b06b",
+  "replication_session": "c0a4a337-7d27-4a9d-a7a3-2cf4d73388ed",
+  "primary_horizon": "1m",
+  "disposition_overall": "REPRODUCE",
+  "reopen_directional_research_new_hypothesis": "NO",
+  "sessions": {
+    "baseline": {
+      "id": "8a052e8f-6a37-4d3a-9d2e-7eaa7635b06b",
+      "span_min": 89.61,
+      "n_bbo": 2491612
+    },
+    "replication": {
+      "id": "c0a4a337-7d27-4a9d-a7a3-2cf4d73388ed",
+      "span_min": 70.32,
+      "n_bbo": 2584494,
+      "n_reconnect": 0
+    }
+  },
+  "primary_1m": {
+    "p_either_ge12": {
+      "8a052e8f": 0.713,
+      "c0a4a337": 0.76
+    },
+    "best_dense_dir_acc": {
+      "8a052e8f": {
+        "signal": "trade_flow_1s_sign",
+        "acc": 0.518
+      },
+      "c0a4a337": {
+        "signal": "qi_sign",
+        "acc": 0.518
+      }
+    },
+    "last_mid_acc": {
+      "8a052e8f": 0.512,
+      "c0a4a337": 0.507
+    },
+    "last_mid_mean_net_followed": {
+      "8a052e8f": -11.72,
+      "c0a4a337": -12.3
+    }
+  },
+  "rq_disposition": {
+    "1_cost_clearing_availability": "REPRODUCE",
+    "2_first_passage_selection_chance": "REPRODUCE",
+    "3_directional_info_stable_absence": "REPRODUCE",
+    "4_after_cost_nets_negative": "REPRODUCE",
+    "5_LS_asymmetry_durable": "CONTRADICTED_as_durable_pattern"
+  },
+  "immutable_priors_unchanged": true,
+  "no_h6": true
+}
