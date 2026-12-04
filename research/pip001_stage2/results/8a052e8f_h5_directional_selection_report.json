@@ -1,0 +1,1764 @@
+{
+  "cdr": "CDR-41",
+  "constraints": {
+    "freeze_untouched": true,
+    "no_eval_based_feature_selection": true,
+    "no_future_leak": true,
+    "no_labels_training": true,
+    "no_new_indicators": true,
+    "no_opportunity_engine": true,
+    "no_threshold_tune": true,
+    "no_v1_v02_h3_h4_reopen": true,
+    "oracle_conditioned_is_diagnostic_only": true,
+    "path_mfe_method": "full_path_every_bbo_mark_executable_side",
+    "sample_note": "~90m soak; temporally dependent; overlapping horizons; exploratory single session"
+  },
+  "h5": {
+    "causal_features_only": true,
+    "chrono_tertiles_1m": {
+      "block_0": {
+        "frac_long_first_among_ordered_winners": 0.45102074415541654,
+        "mean_net_long": -13.899633833489789,
+        "mean_net_short": -10.10954678614955,
+        "n": 16721,
+        "p_either_ge12": 0.7265115722743855,
+        "p_long_first": 0.327671789964715,
+        "p_short_first": 0.3988397823096705
+      },
+      "block_1": {
+        "frac_long_first_among_ordered_winners": 0.6069908814589665,
+        "mean_net_long": -9.191416937378323,
+        "mean_net_short": -14.817529739675159,
+        "n": 16623,
+        "p_either_ge12": 0.5937556397762137,
+        "p_long_first": 0.3604042591589966,
+        "p_short_first": 0.2333513806172171
+      },
+      "block_2": {
+        "frac_long_first_among_ordered_winners": 0.5056701030927835,
+        "mean_net_long": -15.76151248115941,
+        "mean_net_short": -8.257640350936166,
+        "n": 16572,
+        "p_either_ge12": 0.8194545015689114,
+        "p_long_first": 0.41437364228819695,
+        "p_short_first": 0.40508085928071447
+      }
+    },
+    "common_sample_sign_compare_1m": {
+      "last_mid_and_micro_disp_sign": {
+        "last_nonzero_mid_sign": {
+          "directional_selection_accuracy_full": 0.5123644129713932,
+          "directional_selection_accuracy_oracle_ordered_DIAGNOSTIC_ONLY": 0.5123644129713932,
+          "mean_net_bps_followed_full": -11.717418518038206,
+          "mean_net_bps_followed_oracle_ordered_DIAGNOSTIC_ONLY": -11.756577168283574,
+          "n_actionable": 49904,
+          "n_mask": 49904,
+          "n_with_clear_winner": 35586,
+          "oracle_ordered_n": 35586,
+          "signal": "last_nonzero_mid_sign"
+        },
+        "micro_disp_sign": {
+          "directional_selection_accuracy_full": 0.5055077839599843,
+          "directional_selection_accuracy_oracle_ordered_DIAGNOSTIC_ONLY": 0.5055077839599843,
+          "mean_net_bps_followed_full": -12.07334793080097,
+          "mean_net_bps_followed_oracle_ordered_DIAGNOSTIC_ONLY": -12.193777992199585,
+          "n_actionable": 49904,
+          "n_mask": 49904,
+          "n_with_clear_winner": 35586,
+          "oracle_ordered_n": 35586,
+          "signal": "micro_disp_sign"
+        },
+        "n_mask": 49904,
+        "sign_agree": 0.6661389868547611
+      },
+      "last_mid_and_ofi_sign": {
+        "last_nonzero_mid_sign": {
+          "directional_selection_accuracy_full": 0.5123644129713932,
+          "directional_selection_accuracy_oracle_ordered_DIAGNOSTIC_ONLY": 0.5123644129713932,
+          "mean_net_bps_followed_full": -11.717418518038206,
+          "mean_net_bps_followed_oracle_ordered_DIAGNOSTIC_ONLY": -11.756577168283574,
+          "n_actionable": 49904,
+          "n_mask": 49904,
+          "n_with_clear_winner": 35586,
+          "oracle_ordered_n": 35586,
+          "signal": "last_nonzero_mid_sign"
+        },
+        "n_mask": 49904,
+        "ofi_sign": {
+          "directional_selection_accuracy_full": 0.5073624459056932,
+          "directional_selection_accuracy_oracle_ordered_DIAGNOSTIC_ONLY": 0.5073624459056932,
+          "mean_net_bps_followed_full": -11.95528581474062,
+          "mean_net_bps_followed_oracle_ordered_DIAGNOSTIC_ONLY": -11.97346509637275,
+          "n_actionable": 49904,
+          "n_mask": 49904,
+          "n_with_clear_winner": 35586,
+          "oracle_ordered_n": 35586,
+          "signal": "ofi_sign"
+        },
+        "sign_agree": 0.523465052901571
+      },
+      "last_mid_and_persist_mid_n5_v0_2": {
+        "last_nonzero_mid_sign": {
+          "directional_selection_accuracy_full": null,
+          "directional_selection_accuracy_oracle_ordered_DIAGNOSTIC_ONLY": null,
+          "mean_net_bps_followed_full": null,
+          "mean_net_bps_followed_oracle_ordered_DIAGNOSTIC_ONLY": null,
+          "n_actionable": 0,
+          "n_mask": 0,
+          "n_with_clear_winner": 0,
+          "oracle_ordered_n": 0,
+          "signal": "last_nonzero_mid_sign"
+        },
+        "n_mask": 0,
+        "persist_mid_n5_v0_2": {
+          "directional_selection_accuracy_full": null,
+          "directional_selection_accuracy_oracle_ordered_DIAGNOSTIC_ONLY": null,
+          "mean_net_bps_followed_full": null,
+          "mean_net_bps_followed_oracle_ordered_DIAGNOSTIC_ONLY": null,
+          "n_actionable": 0,
+          "n_mask": 0,
+          "n_with_clear_winner": 0,
+          "oracle_ordered_n": 0,
+          "signal": "persist_mid_n5_v0_2"
+        },
+        "sign_agree": null
+      },
+      "last_mid_and_qi_sign": {
+        "last_nonzero_mid_sign": {
+          "directional_selection_accuracy_full": 0.5123644129713932,
+          "directional_selection_accuracy_oracle_ordered_DIAGNOSTIC_ONLY": 0.5123644129713932,
+          "mean_net_bps_followed_full": -11.717418518038206,
+          "mean_net_bps_followed_oracle_ordered_DIAGNOSTIC_ONLY": -11.756577168283574,
+          "n_actionable": 49904,
+          "n_mask": 49904,
+          "n_with_clear_winner": 35586,
+          "oracle_ordered_n": 35586,
+          "signal": "last_nonzero_mid_sign"
+        },
+        "n_mask": 49904,
+        "qi_sign": {
+          "directional_selection_accuracy_full": 0.5055077839599843,
+          "directional_selection_accuracy_oracle_ordered_DIAGNOSTIC_ONLY": 0.5055077839599843,
+          "mean_net_bps_followed_full": -12.07334793080097,
+          "mean_net_bps_followed_oracle_ordered_DIAGNOSTIC_ONLY": -12.193777992199585,
+          "n_actionable": 49904,
+          "n_mask": 49904,
+          "n_with_clear_winner": 35586,
+          "oracle_ordered_n": 35586,
+          "signal": "qi_sign"
+        },
+        "sign_agree": 0.6661389868547611
+      },
+      "last_mid_and_trade_flow_1s_sign": {
+        "last_nonzero_mid_sign": {
+          "directional_selection_accuracy_full": 0.5126806963732924,
+          "directional_selection_accuracy_oracle_ordered_DIAGNOSTIC_ONLY": 0.5126806963732924,
+          "mean_net_bps_followed_full": -11.694437241122658,
+          "mean_net_bps_followed_oracle_ordered_DIAGNOSTIC_ONLY": -11.731148315747218,
+          "n_actionable": 49271,
+          "n_mask": 49271,
+          "n_with_clear_winner": 35211,
+          "oracle_ordered_n": 35211,
+          "signal": "last_nonzero_mid_sign"
+        },
+        "n_mask": 49271,
+        "sign_agree": 0.6445982423738101,
+        "trade_flow_1s_sign": {
+          "directional_selection_accuracy_full": 0.5180199369515208,
+          "directional_selection_accuracy_oracle_ordered_DIAGNOSTIC_ONLY": 0.5180199369515208,
+          "mean_net_bps_followed_full": -11.666886518066892,
+          "mean_net_bps_followed_oracle_ordered_DIAGNOSTIC_ONLY": -11.594342699862121,
+          "n_actionable": 49271,
+          "n_mask": 49271,
+          "n_with_clear_winner": 35211,
+          "oracle_ordered_n": 35211,
+          "signal": "trade_flow_1s_sign"
+        }
+      },
+      "note": "Fair overlap on decision-grid rows vs last_nonzero_mid_sign; not i.i.d. Raw event mid_sign is reported separately (sparse on 100ms grid)."
+    },
+    "decision_stride_ms": 100,
+    "feature_tertile_association_1m": {
+      "depth": {
+        "bands": {
+          "high": {
+            "frac_long_first_among_ordered_winners": 0.5033347403967919,
+            "n": 16639,
+            "oracle_frac_long_first_among_ordered": 0.5033347403967919,
+            "oracle_n": 11845,
+            "p_either_ge12": 0.7118817236612777,
+            "p_long_first": 0.35831480257226994,
+            "p_short_first": 0.3535669210890078
+          },
+          "low": {
+            "frac_long_first_among_ordered_winners": 0.48871936373965263,
+            "n": 16639,
+            "oracle_frac_long_first_among_ordered": 0.48871936373965263,
+            "oracle_n": 12322,
+            "p_either_ge12": 0.7405493118576838,
+            "p_long_first": 0.36192078850892484,
+            "p_short_first": 0.37862852334875896
+          },
+          "mid": {
+            "frac_long_first_among_ordered_winners": 0.5557693990027119,
+            "n": 16638,
+            "oracle_frac_long_first_among_ordered": 0.5557693990027119,
+            "oracle_n": 11431,
+            "p_either_ge12": 0.6870417117442,
+            "p_long_first": 0.3818367592258685,
+            "p_short_first": 0.3052049525183315
+          }
+        },
+        "delta_frac_long_first_high_minus_low": 0.0146153766571393,
+        "edges": [
+          2.8633933333333337,
+          6.249273333333335
+        ]
+      },
+      "micro_disp_bps": {
+        "bands": {
+          "high": {
+            "frac_long_first_among_ordered_winners": 0.5108092437670836,
+            "n": 16639,
+            "oracle_frac_long_first_among_ordered": 0.5108092437670836,
+            "oracle_n": 12073,
+            "p_either_ge12": 0.7255844702205662,
+            "p_long_first": 0.37063525452250734,
+            "p_short_first": 0.35494921569805876
+          },
+          "low": {
+            "frac_long_first_among_ordered_winners": 0.5205618547977661,
+            "n": 16639,
+            "oracle_frac_long_first_among_ordered": 0.5205618547977661,
+            "oracle_n": 11818,
+            "p_either_ge12": 0.7102590299897831,
+            "p_long_first": 0.36973375803834363,
+            "p_short_first": 0.3405252719514394
+          },
+          "mid": {
+            "frac_long_first_among_ordered_winners": 0.5140514222260186,
+            "n": 16638,
+            "oracle_frac_long_first_among_ordered": 0.5140514222260186,
+            "oracle_n": 11707,
+            "p_either_ge12": 0.7036302440197139,
+            "p_long_first": 0.3617021276595745,
+            "p_short_first": 0.3419281163601394
+          }
+        },
+        "delta_frac_long_first_high_minus_low": -0.009752611030682479,
+        "edges": [
+          -0.0004993485369670791,
+          0.0006373310879328276
+        ]
+      },
+      "ofi": {
+        "bands": {
+          "high": {
+            "frac_long_first_among_ordered_winners": 0.5162224303840586,
+            "n": 16632,
+            "oracle_frac_long_first_among_ordered": 0.5162224303840586,
+            "oracle_n": 11743,
+            "p_either_ge12": 0.706048581048581,
+            "p_long_first": 0.36447811447811446,
+            "p_short_first": 0.3415704665704666
+          },
+          "low": {
+            "frac_long_first_among_ordered_winners": 0.49799539367056217,
+            "n": 16695,
+            "oracle_frac_long_first_among_ordered": 0.49799539367056217,
+            "oracle_n": 11723,
+            "p_either_ge12": 0.7021862833183588,
+            "p_long_first": 0.34968553459119495,
+            "p_short_first": 0.3525007487271638
+          },
+          "mid": {
+            "frac_long_first_among_ordered_winners": 0.5305802835476426,
+            "n": 16589,
+            "oracle_frac_long_first_among_ordered": 0.5305802835476426,
+            "oracle_n": 12132,
+            "p_either_ge12": 0.7313279884260655,
+            "p_long_first": 0.3880282114654289,
+            "p_short_first": 0.34329977696063657
+          }
+        },
+        "delta_frac_long_first_high_minus_low": 0.018227036713496403,
+        "edges": [
+          -0.000280000000000058,
+          0.00029000000000001247
+        ]
+      },
+      "qi": {
+        "bands": {
+          "high": {
+            "frac_long_first_among_ordered_winners": 0.5108920732212374,
+            "n": 16639,
+            "oracle_frac_long_first_among_ordered": 0.5108920732212374,
+            "oracle_n": 12073,
+            "p_either_ge12": 0.7255844702205662,
+            "p_long_first": 0.3706953542881183,
+            "p_short_first": 0.3548891159324479
+          },
+          "low": {
+            "frac_long_first_among_ordered_winners": 0.5201862039779941,
+            "n": 16639,
+            "oracle_frac_long_first_among_ordered": 0.5201862039779941,
+            "oracle_n": 11815,
+            "p_either_ge12": 0.7100787306929502,
+            "p_long_first": 0.3693731594446782,
+            "p_short_first": 0.3407055712482721
+          },
+          "mid": {
+            "frac_long_first_among_ordered_winners": 0.5143467122117849,
+            "n": 16638,
+            "oracle_frac_long_first_among_ordered": 0.5143467122117849,
+            "oracle_n": 11710,
+            "p_either_ge12": 0.7038105541531434,
+            "p_long_first": 0.36200264454862363,
+            "p_short_first": 0.3418079096045198
+          }
+        },
+        "delta_frac_long_first_high_minus_low": -0.009294130756756669,
+        "edges": [
+          -0.5168164285190576,
+          0.6600281315082408
+        ]
+      },
+      "spread_bps": {
+        "bands": {
+          "high": {
+            "frac_long_first_among_ordered_winners": 0.5679358110665355,
+            "n": 16629,
+            "oracle_frac_long_first_among_ordered": 0.5679358110665355,
+            "oracle_n": 13211,
+            "p_either_ge12": 0.7944554693607553,
+            "p_long_first": 0.4511997113476457,
+            "p_short_first": 0.34325575801310965
+          },
+          "low": {
+            "frac_long_first_among_ordered_winners": 0.532641331388865,
+            "n": 16689,
+            "oracle_frac_long_first_among_ordered": 0.532641331388865,
+            "oracle_n": 11657,
+            "p_either_ge12": 0.6984840313979268,
+            "p_long_first": 0.37204146443765357,
+            "p_short_first": 0.32644256696027324
+          },
+          "mid": {
+            "frac_long_first_among_ordered_winners": 0.43103448275862066,
+            "n": 16598,
+            "oracle_frac_long_first_among_ordered": 0.43103448275862066,
+            "oracle_n": 10730,
+            "p_either_ge12": 0.6464634293288348,
+            "p_long_first": 0.27864802988311843,
+            "p_short_first": 0.36781539944571634
+          }
+        },
+        "delta_frac_long_first_high_minus_low": 0.03529447967767041,
+        "edges": [
+          0.0019260220690853157,
+          0.0019325294079352688
+        ]
+      },
+      "trade_count_1s": {
+        "bands": {
+          "high": {
+            "frac_long_first_among_ordered_winners": 0.5095313741064337,
+            "n": 16632,
+            "oracle_frac_long_first_among_ordered": 0.5095313741064337,
+            "oracle_n": 12590,
+            "p_either_ge12": 0.756974506974507,
+            "p_long_first": 0.3857022607022607,
+            "p_short_first": 0.37127224627224625
+          },
+          "low": {
+            "frac_long_first_among_ordered_winners": 0.5257212374000695,
+            "n": 17348,
+            "oracle_frac_long_first_among_ordered": 0.5257212374000695,
+            "oracle_n": 11508,
+            "p_either_ge12": 0.6633617708093152,
+            "p_long_first": 0.3487433709937745,
+            "p_short_first": 0.3146183998155407
+          },
+          "mid": {
+            "frac_long_first_among_ordered_winners": 0.5106086956521739,
+            "n": 15936,
+            "oracle_frac_long_first_among_ordered": 0.5106086956521739,
+            "oracle_n": 11500,
+            "p_either_ge12": 0.7216365461847389,
+            "p_long_first": 0.3684738955823293,
+            "p_short_first": 0.35316265060240964
+          }
+        },
+        "delta_frac_long_first_high_minus_low": -0.01618986329363581,
+        "edges": [
+          10.0,
+          38.0
+        ]
+      },
+      "trade_flow_1s": {
+        "bands": {
+          "high": {
+            "frac_long_first_among_ordered_winners": 0.5229478532653397,
+            "n": 16639,
+            "oracle_frac_long_first_among_ordered": 0.5229478532653397,
+            "oracle_n": 12158,
+            "p_either_ge12": 0.7306929502974938,
+            "p_long_first": 0.38211430975419197,
+            "p_short_first": 0.3485786405433019
+          },
+          "low": {
+            "frac_long_first_among_ordered_winners": 0.49732312000658924,
+            "n": 16640,
+            "oracle_frac_long_first_among_ordered": 0.49732312000658924,
+            "oracle_n": 12141,
+            "p_either_ge12": 0.7296274038461539,
+            "p_long_first": 0.36286057692307694,
+            "p_short_first": 0.36676682692307694
+          },
+          "mid": {
+            "frac_long_first_among_ordered_winners": 0.5257987432516152,
+            "n": 16637,
+            "oracle_frac_long_first_among_ordered": 0.5257987432516152,
+            "oracle_n": 11299,
+            "p_either_ge12": 0.6791488850153273,
+            "p_long_first": 0.3570956302217948,
+            "p_short_first": 0.3220532547935325
+          }
+        },
+        "delta_frac_long_first_high_minus_low": 0.02562473325875042,
+        "edges": [
+          -0.0009099999999993003,
+          0.18940666666668454
+        ]
+      },
+      "vol_5s_bps": {
+        "bands": {
+          "high": {
+            "frac_long_first_among_ordered_winners": 0.5017445388349514,
+            "n": 16639,
+            "oracle_frac_long_first_among_ordered": 0.5017445388349514,
+            "oracle_n": 13184,
+            "p_either_ge12": 0.7923553098142917,
+            "p_long_first": 0.3975599495161969,
+            "p_short_first": 0.3947953602980948
+          },
+          "low": {
+            "frac_long_first_among_ordered_winners": 0.5210911136107986,
+            "n": 16639,
+            "oracle_frac_long_first_among_ordered": 0.5210911136107986,
+            "oracle_n": 10668,
+            "p_either_ge12": 0.6411442995372318,
+            "p_long_first": 0.3340945970310716,
+            "p_short_first": 0.3070497025061602
+          },
+          "mid": {
+            "frac_long_first_among_ordered_winners": 0.5246892559169078,
+            "n": 16638,
+            "oracle_frac_long_first_among_ordered": 0.5246892559169078,
+            "oracle_n": 11746,
+            "p_either_ge12": 0.7059742757542974,
+            "p_long_first": 0.37041711744200023,
+            "p_short_first": 0.33555715831229715
+          }
+        },
+        "delta_frac_long_first_high_minus_low": -0.019346574775847225,
+        "edges": [
+          2.7378371225196445,
+          4.979674405600191
+        ]
+      }
+    },
+    "freshness_max_ms": 2000,
+    "horizons": {
+      "15m": {
+        "LONG": {
+          "mean_gross_bps": -0.16788563778329024,
+          "mean_mae_bps": 58.23926024212069,
+          "mean_mfe_bps": 61.88831936957555,
+          "mean_net_bps": -12.167885637783288,
+          "median_time_to_mfe12_ms": 71242.0,
+          "median_time_to_mfe20_ms": 133823.0,
+          "p_mfe_ge_12": 0.884214268784072,
+          "p_mfe_ge_20": 0.8045271391324958,
+          "positive_net_forward_return_rate": 0.5466698269732164
+        },
+        "SHORT": {
+          "mean_gross_bps": 0.15590286351525326,
+          "mean_mae_bps": 61.918329611269336,
+          "mean_mfe_bps": 58.20039909598463,
+          "mean_net_bps": -11.844097136484748,
+          "median_time_to_mfe12_ms": 74633.0,
+          "median_time_to_mfe20_ms": 157044.0,
+          "p_mfe_ge_12": 0.7269258118037449,
+          "p_mfe_ge_20": 0.6336809670538042,
+          "positive_net_forward_return_rate": 0.3360511969661057
+        },
+        "ls_asymmetry": {
+          "delta_mean_mfe_long_minus_short": 3.687920273590919,
+          "delta_mean_net_long_minus_short": -0.3237885012985391,
+          "delta_p_mfe12_long_minus_short": 0.15728845698032712,
+          "frac_long_first_among_directional": 0.5615785731215928
+        },
+        "mean_n_marks": 409757.51720786915,
+        "n": 42190,
+        "outcome_counts": {
+          "both_tie": 0,
+          "long_first": 23693,
+          "neither": 0,
+          "short_first": 18497
+        },
+        "outcome_fracs": {
+          "both_tie": 0.0,
+          "long_first": 0.5615785731215928,
+          "neither": 0.0,
+          "short_first": 0.4384214268784072
+        },
+        "p_both_sides_mfe_ge_12": 0.611140080587817,
+        "p_either_side_mfe_ge_12": 1.0,
+        "p_long_first_incl_both_ordered": 0.5615785731215928,
+        "p_neither": 0.0,
+        "p_short_first_incl_both_ordered": 0.4384214268784072,
+        "p_tie_both_same_index": 0.0,
+        "path_method": "full_path_every_bbo_mark_executable_side"
+      },
+      "15s": {
+        "LONG": {
+          "mean_gross_bps": -0.13893267233946222,
+          "mean_mae_bps": 4.970415977650248,
+          "mean_mfe_bps": 4.894569790298059,
+          "mean_net_bps": -12.138932672339465,
+          "median_time_to_mfe12_ms": 9012.0,
+          "median_time_to_mfe20_ms": 11230.0,
+          "p_mfe_ge_12": 0.0912132382402436,
+          "p_mfe_ge_20": 0.02223735876272137,
+          "positive_net_forward_return_rate": 0.05553329593717445
+        },
+        "SHORT": {
+          "mean_gross_bps": 0.12638893957000297,
+          "mean_mae_bps": 4.93789761044188,
+          "mean_mfe_bps": 4.903040733237898,
+          "mean_net_bps": -11.873611060429996,
+          "median_time_to_mfe12_ms": 8195.5,
+          "median_time_to_mfe20_ms": 9661.0,
+          "p_mfe_ge_12": 0.0984453882522638,
+          "p_mfe_ge_20": 0.039686673611667604,
+          "positive_net_forward_return_rate": 0.06450837406843497
+        },
+        "ls_asymmetry": {
+          "delta_mean_mfe_long_minus_short": -0.008470942939839077,
+          "delta_mean_net_long_minus_short": -0.265321611909469,
+          "delta_p_mfe12_long_minus_short": -0.007232150012020197,
+          "frac_long_first_among_directional": 0.48439019120665444
+        },
+        "mean_n_marks": 6913.636469268371,
+        "n": 49916,
+        "outcome_counts": {
+          "both_tie": 0,
+          "long_first": 4484,
+          "neither": 40659,
+          "short_first": 4773
+        },
+        "outcome_fracs": {
+          "both_tie": 0.0,
+          "long_first": 0.08983091593877715,
+          "neither": 0.8145484413815209,
+          "short_first": 0.0956206426797019
+        },
+        "p_both_sides_mfe_ge_12": 0.004207067874028368,
+        "p_either_side_mfe_ge_12": 0.18545155861847903,
+        "p_long_first_incl_both_ordered": 0.08983091593877715,
+        "p_neither": 0.8145484413815209,
+        "p_short_first_incl_both_ordered": 0.0956206426797019,
+        "p_tie_both_same_index": 0.0,
+        "path_method": "full_path_every_bbo_mark_executable_side"
+      },
+      "1m": {
+        "LONG": {
+          "mean_gross_bps": -0.9498454587225816,
+          "mean_mae_bps": 12.28550974829611,
+          "mean_mfe_bps": 11.252826599158334,
+          "mean_net_bps": -12.94984545872258,
+          "median_time_to_mfe12_ms": 27036.5,
+          "median_time_to_mfe20_ms": 35517.0,
+          "p_mfe_ge_12": 0.38392499398990304,
+          "p_mfe_ge_20": 0.19965542110746054,
+          "positive_net_forward_return_rate": 0.23184950717204905
+        },
+        "SHORT": {
+          "mean_gross_bps": 0.9374319943597055,
+          "mean_mae_bps": 11.310067685404956,
+          "mean_mfe_bps": 12.20840669953152,
+          "mean_net_bps": -11.062568005640292,
+          "median_time_to_mfe12_ms": 27412.5,
+          "median_time_to_mfe20_ms": 32811.0,
+          "p_mfe_ge_12": 0.3723455405080535,
+          "p_mfe_ge_20": 0.1936052568314769,
+          "positive_net_forward_return_rate": 0.22129177017389215
+        },
+        "ls_asymmetry": {
+          "delta_mean_mfe_long_minus_short": -0.9555801003731865,
+          "delta_mean_net_long_minus_short": -1.8872774530822873,
+          "delta_p_mfe12_long_minus_short": 0.011579453481849522,
+          "frac_long_first_among_directional": 0.5151132086072251
+        },
+        "mean_n_marks": 27703.880198733874,
+        "n": 49916,
+        "outcome_counts": {
+          "both_tie": 0,
+          "long_first": 18337,
+          "neither": 14318,
+          "short_first": 17261
+        },
+        "outcome_fracs": {
+          "both_tie": 0.0,
+          "long_first": 0.36735716002884844,
+          "neither": 0.2868418943825627,
+          "short_first": 0.3458009455885888
+        },
+        "p_both_sides_mfe_ge_12": 0.04311242888051927,
+        "p_either_side_mfe_ge_12": 0.7131581056174373,
+        "p_long_first_incl_both_ordered": 0.36735716002884844,
+        "p_neither": 0.2868418943825627,
+        "p_short_first_incl_both_ordered": 0.3458009455885888,
+        "p_tie_both_same_index": 0.0,
+        "path_method": "full_path_every_bbo_mark_executable_side"
+      },
+      "1s": {
+        "LONG": {
+          "mean_gross_bps": -0.009067895723484048,
+          "mean_mae_bps": 0.6739426253009488,
+          "mean_mfe_bps": 0.6443520085516969,
+          "mean_net_bps": -12.009067895723483,
+          "median_time_to_mfe12_ms": 610.5,
+          "median_time_to_mfe20_ms": 781.0,
+          "p_mfe_ge_12": 0.001161952079493549,
+          "p_mfe_ge_20": 0.00010016828271496114,
+          "positive_net_forward_return_rate": 0.0010217164836926035
+        },
+        "SHORT": {
+          "mean_gross_bps": -0.0031451189437762777,
+          "mean_mae_bps": 0.6668275568901757,
+          "mean_mfe_bps": 0.6431316850568533,
+          "mean_net_bps": -12.003145118943776,
+          "median_time_to_mfe12_ms": 566.0,
+          "median_time_to_mfe20_ms": 699.0,
+          "p_mfe_ge_12": 0.002143601250100168,
+          "p_mfe_ge_20": 0.0009015145444346502,
+          "positive_net_forward_return_rate": 0.0015225578972674091
+        },
+        "ls_asymmetry": {
+          "delta_mean_mfe_long_minus_short": 0.0012203234948436892,
+          "delta_mean_net_long_minus_short": -0.005922776779707206,
+          "delta_p_mfe12_long_minus_short": -0.0009816491706066191,
+          "frac_long_first_among_directional": 0.3515151515151515
+        },
+        "mean_n_marks": 462.4447471752544,
+        "n": 49916,
+        "outcome_counts": {
+          "both_tie": 0,
+          "long_first": 58,
+          "neither": 49751,
+          "short_first": 107
+        },
+        "outcome_fracs": {
+          "both_tie": 0.0,
+          "long_first": 0.001161952079493549,
+          "neither": 0.9966944466704063,
+          "short_first": 0.002143601250100168
+        },
+        "p_both_sides_mfe_ge_12": 0.0,
+        "p_either_side_mfe_ge_12": 0.0033055533295937175,
+        "p_long_first_incl_both_ordered": 0.001161952079493549,
+        "p_neither": 0.9966944466704063,
+        "p_short_first_incl_both_ordered": 0.002143601250100168,
+        "p_tie_both_same_index": 0.0,
+        "path_method": "full_path_every_bbo_mark_executable_side"
+      },
+      "5m": {
+        "LONG": {
+          "mean_gross_bps": -3.1936887989576634,
+          "mean_mae_bps": 32.806940042202136,
+          "mean_mfe_bps": 29.84495475115599,
+          "mean_net_bps": -15.193688798957664,
+          "median_time_to_mfe12_ms": 53020.0,
+          "median_time_to_mfe20_ms": 83812.0,
+          "p_mfe_ge_12": 0.699331054585107,
+          "p_mfe_ge_20": 0.5633191435821083,
+          "positive_net_forward_return_rate": 0.3941325728185879
+        },
+        "SHORT": {
+          "mean_gross_bps": 3.1808952307667084,
+          "mean_mae_bps": 29.884424676628413,
+          "mean_mfe_bps": 32.750263283535524,
+          "mean_net_bps": -8.819104769233293,
+          "median_time_to_mfe12_ms": 49783.0,
+          "median_time_to_mfe20_ms": 80651.0,
+          "p_mfe_ge_12": 0.6357288149810221,
+          "p_mfe_ge_20": 0.499989514962149,
+          "positive_net_forward_return_rate": 0.3366535953194791
+        },
+        "ls_asymmetry": {
+          "delta_mean_mfe_long_minus_short": -2.905308532379536,
+          "delta_mean_net_long_minus_short": -6.374584029724371,
+          "delta_p_mfe12_long_minus_short": 0.06360223960408495,
+          "frac_long_first_among_directional": 0.5266581338257202
+        },
+        "mean_n_marks": 138398.89380753663,
+        "n": 47687,
+        "outcome_counts": {
+          "both_tie": 0,
+          "long_first": 25100,
+          "neither": 28,
+          "short_first": 22559
+        },
+        "outcome_fracs": {
+          "both_tie": 0.0,
+          "long_first": 0.5263489001195294,
+          "neither": 0.000587162119655252,
+          "short_first": 0.4730639377608153
+        },
+        "p_both_sides_mfe_ge_12": 0.33564703168578436,
+        "p_either_side_mfe_ge_12": 0.9994128378803447,
+        "p_long_first_incl_both_ordered": 0.5263489001195294,
+        "p_neither": 0.000587162119655252,
+        "p_short_first_incl_both_ordered": 0.4730639377608153,
+        "p_tie_both_same_index": 0.0,
+        "path_method": "full_path_every_bbo_mark_executable_side"
+      },
+      "5s": {
+        "LONG": {
+          "mean_gross_bps": -0.046835297458465035,
+          "mean_mae_bps": 2.3927392989706204,
+          "mean_mfe_bps": 2.3461924914947603,
+          "mean_net_bps": -12.046835297458463,
+          "median_time_to_mfe12_ms": 3600.0,
+          "median_time_to_mfe20_ms": 2763.0,
+          "p_mfe_ge_12": 0.016487699334882602,
+          "p_mfe_ge_20": 0.0015425915538104015,
+          "positive_net_forward_return_rate": 0.010718006250500841
+        },
+        "SHORT": {
+          "mean_gross_bps": 0.03457090095126119,
+          "mean_mae_bps": 2.3815648984062245,
+          "mean_mfe_bps": 2.338230537679439,
+          "mean_net_bps": -11.965429099048738,
+          "median_time_to_mfe12_ms": 3140.0,
+          "median_time_to_mfe20_ms": 3048.0,
+          "p_mfe_ge_12": 0.024000320538504687,
+          "p_mfe_ge_20": 0.006711274941902396,
+          "positive_net_forward_return_rate": 0.016788204183027487
+        },
+        "ls_asymmetry": {
+          "delta_mean_mfe_long_minus_short": 0.007961953815321277,
+          "delta_mean_net_long_minus_short": -0.0814061984097254,
+          "delta_p_mfe12_long_minus_short": -0.007512621203622085,
+          "frac_long_first_among_directional": 0.408295852073963
+        },
+        "mean_n_marks": 2306.068074364933,
+        "n": 49916,
+        "outcome_counts": {
+          "both_tie": 0,
+          "long_first": 817,
+          "neither": 47915,
+          "short_first": 1184
+        },
+        "outcome_fracs": {
+          "both_tie": 0.0,
+          "long_first": 0.01636749739562465,
+          "neither": 0.9599126532574725,
+          "short_first": 0.023719849346902796
+        },
+        "p_both_sides_mfe_ge_12": 0.00040067313085984454,
+        "p_either_side_mfe_ge_12": 0.040087346742527445,
+        "p_long_first_incl_both_ordered": 0.01636749739562465,
+        "p_neither": 0.9599126532574725,
+        "p_short_first_incl_both_ordered": 0.023719849346902796,
+        "p_tie_both_same_index": 0.0,
+        "path_method": "full_path_every_bbo_mark_executable_side"
+      }
+    },
+    "n_decision_grid": 52433,
+    "no_gap_carry": true,
+    "persist_n": 5,
+    "q_policy": 0.001,
+    "rt_cost_bps": 12.0,
+    "sign_selectors_1m": {
+      "last_nonzero_mid_sign": {
+        "agreement_with_mid_sign": null,
+        "coverage_full": 0.9997595961214841,
+        "full_population": {
+          "coverage_of_population": 0.9997595961214841,
+          "directional_selection_accuracy": 0.5123644129713932,
+          "frac_pred_long": 0.5239660147483167,
+          "mean_gross_bps_followed": 0.28258148196179106,
+          "mean_net_bps_followed": -11.717418518038206,
+          "median_net_bps_followed": -11.225692937237868,
+          "n": 49904,
+          "n_with_clear_winner": 35586,
+          "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). Full eligible population (includes neither when no winner \u2014 those excluded from accuracy denom).",
+          "population": "full_eligible",
+          "positive_net_forward_return_rate": 0.23298733568451427
+        },
+        "n_actionable_full": 49904,
+        "oracle_conditioned_either_ge12": {
+          "coverage_of_population": 0.9996629024102478,
+          "directional_selection_accuracy": 0.5123644129713932,
+          "frac_pred_long": 0.5279042320013488,
+          "mean_gross_bps_followed": 0.24342283171642595,
+          "mean_net_bps_followed": -11.756577168283574,
+          "median_net_bps_followed": -10.408349454517198,
+          "n": 35586,
+          "n_with_clear_winner": 35586,
+          "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). ORACLE-CONDITIONED \u2014 diagnostic only; NOT achievable ex-ante.",
+          "population": "oracle_either_ge12_DIAGNOSTIC_ONLY",
+          "positive_net_forward_return_rate": 0.3267296127690665
+        },
+        "oracle_ordered_winner": {
+          "coverage_of_population": 0.9996629024102478,
+          "directional_selection_accuracy": 0.5123644129713932,
+          "frac_pred_long": 0.5279042320013488,
+          "mean_gross_bps_followed": 0.24342283171642595,
+          "mean_net_bps_followed": -11.756577168283574,
+          "median_net_bps_followed": -10.408349454517198,
+          "n": 35586,
+          "n_with_clear_winner": 35586,
+          "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). ORACLE-CONDITIONED \u2014 diagnostic only; NOT achievable ex-ante.",
+          "population": "oracle_ordered_winner_DIAGNOSTIC_ONLY",
+          "positive_net_forward_return_rate": 0.3267296127690665
+        },
+        "signal": "last_nonzero_mid_sign"
+      },
+      "micro_disp_sign": {
+        "agreement_with_last_nonzero_mid_sign": 0.6661389868547611,
+        "agreement_with_mid_sign": null,
+        "coverage_full": 1.0,
+        "full_population": {
+          "coverage_of_population": 1.0,
+          "directional_selection_accuracy": 0.5056744760941626,
+          "frac_pred_long": 0.5245011619520795,
+          "mean_gross_bps_followed": -0.06944182606072175,
+          "mean_net_bps_followed": -12.069441826060721,
+          "median_net_bps_followed": -11.791962349808038,
+          "n": 49916,
+          "n_with_clear_winner": 35598,
+          "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). Full eligible population (includes neither when no winner \u2014 those excluded from accuracy denom).",
+          "population": "full_eligible",
+          "positive_net_forward_return_rate": 0.22427678499879797
+        },
+        "n_actionable_full": 49916,
+        "oracle_conditioned_either_ge12": {
+          "coverage_of_population": 1.0,
+          "directional_selection_accuracy": 0.5056744760941626,
+          "frac_pred_long": 0.5310410697230181,
+          "mean_gross_bps_followed": -0.18826020229703577,
+          "mean_net_bps_followed": -12.188260202297034,
+          "median_net_bps_followed": -12.270103680949532,
+          "n": 35598,
+          "n_with_clear_winner": 35598,
+          "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). ORACLE-CONDITIONED \u2014 diagnostic only; NOT achievable ex-ante.",
+          "population": "oracle_either_ge12_DIAGNOSTIC_ONLY",
+          "positive_net_forward_return_rate": 0.31448395977302096
+        },
+        "oracle_ordered_winner": {
+          "coverage_of_population": 1.0,
+          "directional_selection_accuracy": 0.5056744760941626,
+          "frac_pred_long": 0.5310410697230181,
+          "mean_gross_bps_followed": -0.18826020229703577,
+          "mean_net_bps_followed": -12.188260202297034,
+          "median_net_bps_followed": -12.270103680949532,
+          "n": 35598,
+          "n_with_clear_winner": 35598,
+          "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). ORACLE-CONDITIONED \u2014 diagnostic only; NOT achievable ex-ante.",
+          "population": "oracle_ordered_winner_DIAGNOSTIC_ONLY",
+          "positive_net_forward_return_rate": 0.31448395977302096
+        },
+        "signal": "micro_disp_sign"
+      },
+      "mid_sign_v1_raw_event": {
+        "agreement_with_mid_sign": null,
+        "coverage_full": 0.005228784357720971,
+        "full_population": {
+          "coverage_of_population": 0.005228784357720971,
+          "directional_selection_accuracy": 0.5706806282722513,
+          "frac_pred_long": 0.5708812260536399,
+          "mean_gross_bps_followed": 1.1526387892862726,
+          "mean_net_bps_followed": -10.847361210713727,
+          "median_net_bps_followed": -8.778131015742268,
+          "n": 261,
+          "n_with_clear_winner": 191,
+          "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). Full eligible population (includes neither when no winner \u2014 those excluded from accuracy denom).",
+          "population": "full_eligible",
+          "positive_net_forward_return_rate": 0.24521072796934865
+        },
+        "n_actionable_full": 261,
+        "oracle_conditioned_either_ge12": {
+          "coverage_of_population": 0.005365469970223046,
+          "directional_selection_accuracy": 0.5706806282722513,
+          "frac_pred_long": 0.6073298429319371,
+          "mean_gross_bps_followed": 1.3580473129962571,
+          "mean_net_bps_followed": -10.641952687003743,
+          "median_net_bps_followed": -6.64496922021467,
+          "n": 191,
+          "n_with_clear_winner": 191,
+          "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). ORACLE-CONDITIONED \u2014 diagnostic only; NOT achievable ex-ante.",
+          "population": "oracle_either_ge12_DIAGNOSTIC_ONLY",
+          "positive_net_forward_return_rate": 0.33507853403141363
+        },
+        "oracle_ordered_winner": {
+          "coverage_of_population": 0.005365469970223046,
+          "directional_selection_accuracy": 0.5706806282722513,
+          "frac_pred_long": 0.6073298429319371,
+          "mean_gross_bps_followed": 1.3580473129962571,
+          "mean_net_bps_followed": -10.641952687003743,
+          "median_net_bps_followed": -6.64496922021467,
+          "n": 191,
+          "n_with_clear_winner": 191,
+          "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). ORACLE-CONDITIONED \u2014 diagnostic only; NOT achievable ex-ante.",
+          "population": "oracle_ordered_winner_DIAGNOSTIC_ONLY",
+          "positive_net_forward_return_rate": 0.33507853403141363
+        },
+        "signal": "mid_sign_v1_raw_event"
+      },
+      "ofi_sign": {
+        "agreement_with_last_nonzero_mid_sign": 0.523465052901571,
+        "agreement_with_mid_sign": null,
+        "coverage_full": 1.0,
+        "full_population": {
+          "coverage_of_population": 1.0,
+          "directional_selection_accuracy": 0.5073599640429237,
+          "frac_pred_long": 0.505068515105377,
+          "mean_gross_bps_followed": 0.044639886541156734,
+          "mean_net_bps_followed": -11.955360113458841,
+          "median_net_bps_followed": -11.84786029954942,
+          "n": 49916,
+          "n_with_clear_winner": 35598,
+          "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). Full eligible population (includes neither when no winner \u2014 those excluded from accuracy denom).",
+          "population": "full_eligible",
+          "positive_net_forward_return_rate": 0.22726179982370381
+        },
+        "n_actionable_full": 49916,
+        "oracle_conditioned_either_ge12": {
+          "coverage_of_population": 1.0,
+          "directional_selection_accuracy": 0.5073599640429237,
+          "frac_pred_long": 0.5068262261924827,
+          "mean_gross_bps_followed": 0.026436849145560437,
+          "mean_net_bps_followed": -11.973563150854439,
+          "median_net_bps_followed": -11.695679222787511,
+          "n": 35598,
+          "n_with_clear_winner": 35598,
+          "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). ORACLE-CONDITIONED \u2014 diagnostic only; NOT achievable ex-ante.",
+          "population": "oracle_either_ge12_DIAGNOSTIC_ONLY",
+          "positive_net_forward_return_rate": 0.3186695881791112
+        },
+        "oracle_ordered_winner": {
+          "coverage_of_population": 1.0,
+          "directional_selection_accuracy": 0.5073599640429237,
+          "frac_pred_long": 0.5068262261924827,
+          "mean_gross_bps_followed": 0.026436849145560437,
+          "mean_net_bps_followed": -11.973563150854439,
+          "median_net_bps_followed": -11.695679222787511,
+          "n": 35598,
+          "n_with_clear_winner": 35598,
+          "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). ORACLE-CONDITIONED \u2014 diagnostic only; NOT achievable ex-ante.",
+          "population": "oracle_ordered_winner_DIAGNOSTIC_ONLY",
+          "positive_net_forward_return_rate": 0.3186695881791112
+        },
+        "signal": "ofi_sign"
+      },
+      "persist_mid_n5_v0_2": {
+        "agreement_with_last_nonzero_mid_sign": null,
+        "agreement_with_mid_sign": null,
+        "coverage_full": 0.0,
+        "full_population": {
+          "coverage": 0.0,
+          "n": 0,
+          "population": "full_eligible"
+        },
+        "n_actionable_full": 0,
+        "oracle_conditioned_either_ge12": {
+          "coverage": 0.0,
+          "n": 0,
+          "population": "oracle_either_ge12_DIAGNOSTIC_ONLY"
+        },
+        "oracle_ordered_winner": {
+          "coverage": 0.0,
+          "n": 0,
+          "population": "oracle_ordered_winner_DIAGNOSTIC_ONLY"
+        },
+        "signal": "persist_mid_n5_v0_2"
+      },
+      "qi_sign": {
+        "agreement_with_last_nonzero_mid_sign": 0.6661389868547611,
+        "agreement_with_mid_sign": null,
+        "coverage_full": 1.0,
+        "full_population": {
+          "coverage_of_population": 1.0,
+          "directional_selection_accuracy": 0.5056744760941626,
+          "frac_pred_long": 0.5245011619520795,
+          "mean_gross_bps_followed": -0.06944182606072175,
+          "mean_net_bps_followed": -12.069441826060721,
+          "median_net_bps_followed": -11.791962349808038,
+          "n": 49916,
+          "n_with_clear_winner": 35598,
+          "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). Full eligible population (includes neither when no winner \u2014 those excluded from accuracy denom).",
+          "population": "full_eligible",
+          "positive_net_forward_return_rate": 0.22427678499879797
+        },
+        "n_actionable_full": 49916,
+        "oracle_conditioned_either_ge12": {
+          "coverage_of_population": 1.0,
+          "directional_selection_accuracy": 0.5056744760941626,
+          "frac_pred_long": 0.5310410697230181,
+          "mean_gross_bps_followed": -0.18826020229703577,
+          "mean_net_bps_followed": -12.188260202297034,
+          "median_net_bps_followed": -12.270103680949532,
+          "n": 35598,
+          "n_with_clear_winner": 35598,
+          "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). ORACLE-CONDITIONED \u2014 diagnostic only; NOT achievable ex-ante.",
+          "population": "oracle_either_ge12_DIAGNOSTIC_ONLY",
+          "positive_net_forward_return_rate": 0.31448395977302096
+        },
+        "oracle_ordered_winner": {
+          "coverage_of_population": 1.0,
+          "directional_selection_accuracy": 0.5056744760941626,
+          "frac_pred_long": 0.5310410697230181,
+          "mean_gross_bps_followed": -0.18826020229703577,
+          "mean_net_bps_followed": -12.188260202297034,
+          "median_net_bps_followed": -12.270103680949532,
+          "n": 35598,
+          "n_with_clear_winner": 35598,
+          "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). ORACLE-CONDITIONED \u2014 diagnostic only; NOT achievable ex-ante.",
+          "population": "oracle_ordered_winner_DIAGNOSTIC_ONLY",
+          "positive_net_forward_return_rate": 0.31448395977302096
+        },
+        "signal": "qi_sign"
+      },
+      "trade_flow_1s_sign": {
+        "agreement_with_last_nonzero_mid_sign": 0.6445982423738101,
+        "agreement_with_mid_sign": null,
+        "coverage_full": 0.9873186954082859,
+        "full_population": {
+          "coverage_of_population": 0.9873186954082859,
+          "directional_selection_accuracy": 0.5181841410442041,
+          "frac_pred_long": 0.6534301889089544,
+          "mean_gross_bps_followed": 0.33697078743929293,
+          "mean_net_bps_followed": -11.663029212560708,
+          "median_net_bps_followed": -11.127688327853848,
+          "n": 49283,
+          "n_with_clear_winner": 35223,
+          "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). Full eligible population (includes neither when no winner \u2014 those excluded from accuracy denom).",
+          "population": "full_eligible",
+          "positive_net_forward_return_rate": 0.24036686078363736
+        },
+        "n_actionable_full": 49283,
+        "oracle_conditioned_either_ge12": {
+          "coverage_of_population": 0.9894657003202427,
+          "directional_selection_accuracy": 0.5181841410442041,
+          "frac_pred_long": 0.6467932884762797,
+          "mean_gross_bps_followed": 0.4110296154274032,
+          "mean_net_bps_followed": -11.588970384572596,
+          "median_net_bps_followed": -9.661943936061597,
+          "n": 35223,
+          "n_with_clear_winner": 35223,
+          "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). ORACLE-CONDITIONED \u2014 diagnostic only; NOT achievable ex-ante.",
+          "population": "oracle_either_ge12_DIAGNOSTIC_ONLY",
+          "positive_net_forward_return_rate": 0.33631434006189137
+        },
+        "oracle_ordered_winner": {
+          "coverage_of_population": 0.9894657003202427,
+          "directional_selection_accuracy": 0.5181841410442041,
+          "frac_pred_long": 0.6467932884762797,
+          "mean_gross_bps_followed": 0.4110296154274032,
+          "mean_net_bps_followed": -11.588970384572596,
+          "median_net_bps_followed": -9.661943936061597,
+          "n": 35223,
+          "n_with_clear_winner": 35223,
+          "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). ORACLE-CONDITIONED \u2014 diagnostic only; NOT achievable ex-ante.",
+          "population": "oracle_ordered_winner_DIAGNOSTIC_ONLY",
+          "positive_net_forward_return_rate": 0.33631434006189137
+        },
+        "signal": "trade_flow_1s_sign"
+      }
+    },
+    "sign_selectors_aux_horizons": {
+      "15s": {
+        "last_nonzero_mid_sign": {
+          "agreement_with_mid_sign": null,
+          "coverage_full": 0.9997595961214841,
+          "full_population": {
+            "coverage_of_population": 0.9997595961214841,
+            "directional_selection_accuracy": 0.5084800691368694,
+            "frac_pred_long": 0.5239660147483167,
+            "mean_gross_bps_followed": 0.1342197180928912,
+            "mean_net_bps_followed": -11.865780281907108,
+            "median_net_bps_followed": -11.683477205019157,
+            "n": 49904,
+            "n_with_clear_winner": 9257,
+            "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). Full eligible population (includes neither when no winner \u2014 those excluded from accuracy denom).",
+            "population": "full_eligible",
+            "positive_net_forward_return_rate": 0.06081676819493428
+          },
+          "n_actionable_full": 49904,
+          "oracle_conditioned_either_ge12": {
+            "coverage_of_population": 1.0,
+            "directional_selection_accuracy": 0.5084800691368694,
+            "frac_pred_long": 0.5163659933023658,
+            "mean_gross_bps_followed": -0.4391116151553558,
+            "mean_net_bps_followed": -12.439111615155356,
+            "median_net_bps_followed": -11.14098754702758,
+            "n": 9257,
+            "n_with_clear_winner": 9257,
+            "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). ORACLE-CONDITIONED \u2014 diagnostic only; NOT achievable ex-ante.",
+            "population": "oracle_either_ge12_DIAGNOSTIC_ONLY",
+            "positive_net_forward_return_rate": 0.32785999783947284
+          },
+          "oracle_ordered_winner": {
+            "coverage_of_population": 1.0,
+            "directional_selection_accuracy": 0.5084800691368694,
+            "frac_pred_long": 0.5163659933023658,
+            "mean_gross_bps_followed": -0.4391116151553558,
+            "mean_net_bps_followed": -12.439111615155356,
+            "median_net_bps_followed": -11.14098754702758,
+            "n": 9257,
+            "n_with_clear_winner": 9257,
+            "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). ORACLE-CONDITIONED \u2014 diagnostic only; NOT achievable ex-ante.",
+            "population": "oracle_ordered_winner_DIAGNOSTIC_ONLY",
+            "positive_net_forward_return_rate": 0.32785999783947284
+          },
+          "signal": "last_nonzero_mid_sign"
+        },
+        "ofi_sign": {
+          "agreement_with_mid_sign": null,
+          "coverage_full": 1.0,
+          "full_population": {
+            "coverage_of_population": 1.0,
+            "directional_selection_accuracy": 0.5149616506427568,
+            "frac_pred_long": 0.505068515105377,
+            "mean_gross_bps_followed": 0.1447793630339189,
+            "mean_net_bps_followed": -11.85522063696608,
+            "median_net_bps_followed": -11.857083980156064,
+            "n": 49916,
+            "n_with_clear_winner": 9257,
+            "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). Full eligible population (includes neither when no winner \u2014 those excluded from accuracy denom).",
+            "population": "full_eligible",
+            "positive_net_forward_return_rate": 0.06136308999118519
+          },
+          "n_actionable_full": 49916,
+          "oracle_conditioned_either_ge12": {
+            "coverage_of_population": 1.0,
+            "directional_selection_accuracy": 0.5149616506427568,
+            "frac_pred_long": 0.5113967808145188,
+            "mean_gross_bps_followed": 0.29039804924556323,
+            "mean_net_bps_followed": -11.709601950754436,
+            "median_net_bps_followed": -10.557559398267307,
+            "n": 9257,
+            "n_with_clear_winner": 9257,
+            "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). ORACLE-CONDITIONED \u2014 diagnostic only; NOT achievable ex-ante.",
+            "population": "oracle_either_ge12_DIAGNOSTIC_ONLY",
+            "positive_net_forward_return_rate": 0.3308847358755536
+          },
+          "oracle_ordered_winner": {
+            "coverage_of_population": 1.0,
+            "directional_selection_accuracy": 0.5149616506427568,
+            "frac_pred_long": 0.5113967808145188,
+            "mean_gross_bps_followed": 0.29039804924556323,
+            "mean_net_bps_followed": -11.709601950754436,
+            "median_net_bps_followed": -10.557559398267307,
+            "n": 9257,
+            "n_with_clear_winner": 9257,
+            "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). ORACLE-CONDITIONED \u2014 diagnostic only; NOT achievable ex-ante.",
+            "population": "oracle_ordered_winner_DIAGNOSTIC_ONLY",
+            "positive_net_forward_return_rate": 0.3308847358755536
+          },
+          "signal": "ofi_sign"
+        },
+        "persist_mid_n5_v0_2": {
+          "agreement_with_mid_sign": null,
+          "coverage_full": 0.0,
+          "full_population": {
+            "coverage": 0.0,
+            "n": 0,
+            "population": "full_eligible"
+          },
+          "n_actionable_full": 0,
+          "oracle_conditioned_either_ge12": {
+            "coverage": 0.0,
+            "n": 0,
+            "population": "oracle_either_ge12_DIAGNOSTIC_ONLY"
+          },
+          "oracle_ordered_winner": {
+            "coverage": 0.0,
+            "n": 0,
+            "population": "oracle_ordered_winner_DIAGNOSTIC_ONLY"
+          },
+          "signal": "persist_mid_n5_v0_2"
+        },
+        "trade_flow_1s_sign": {
+          "agreement_with_mid_sign": null,
+          "coverage_full": 0.9873186954082859,
+          "full_population": {
+            "coverage_of_population": 0.9873186954082859,
+            "directional_selection_accuracy": 0.5274353659866914,
+            "frac_pred_long": 0.6534301889089544,
+            "mean_gross_bps_followed": 0.2419023595729533,
+            "mean_net_bps_followed": -11.758097640427046,
+            "median_net_bps_followed": -11.68707963398311,
+            "n": 49283,
+            "n_with_clear_winner": 9167,
+            "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). Full eligible population (includes neither when no winner \u2014 those excluded from accuracy denom).",
+            "population": "full_eligible",
+            "positive_net_forward_return_rate": 0.06300346975630541
+          },
+          "n_actionable_full": 49283,
+          "oracle_conditioned_either_ge12": {
+            "coverage_of_population": 0.9902776277411689,
+            "directional_selection_accuracy": 0.5274353659866914,
+            "frac_pred_long": 0.623322788262245,
+            "mean_gross_bps_followed": 0.577205548035223,
+            "mean_net_bps_followed": -11.422794451964776,
+            "median_net_bps_followed": -8.458072015062026,
+            "n": 9167,
+            "n_with_clear_winner": 9167,
+            "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). ORACLE-CONDITIONED \u2014 diagnostic only; NOT achievable ex-ante.",
+            "population": "oracle_either_ge12_DIAGNOSTIC_ONLY",
+            "positive_net_forward_return_rate": 0.3387149558197884
+          },
+          "oracle_ordered_winner": {
+            "coverage_of_population": 0.9902776277411689,
+            "directional_selection_accuracy": 0.5274353659866914,
+            "frac_pred_long": 0.623322788262245,
+            "mean_gross_bps_followed": 0.577205548035223,
+            "mean_net_bps_followed": -11.422794451964776,
+            "median_net_bps_followed": -8.458072015062026,
+            "n": 9167,
+            "n_with_clear_winner": 9167,
+            "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). ORACLE-CONDITIONED \u2014 diagnostic only; NOT achievable ex-ante.",
+            "population": "oracle_ordered_winner_DIAGNOSTIC_ONLY",
+            "positive_net_forward_return_rate": 0.3387149558197884
+          },
+          "signal": "trade_flow_1s_sign"
+        }
+      },
+      "1m": {
+        "last_nonzero_mid_sign": {
+          "agreement_with_mid_sign": null,
+          "coverage_full": 0.9997595961214841,
+          "full_population": {
+            "coverage_of_population": 0.9997595961214841,
+            "directional_selection_accuracy": 0.5123644129713932,
+            "frac_pred_long": 0.5239660147483167,
+            "mean_gross_bps_followed": 0.28258148196179106,
+            "mean_net_bps_followed": -11.717418518038206,
+            "median_net_bps_followed": -11.225692937237868,
+            "n": 49904,
+            "n_with_clear_winner": 35586,
+            "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). Full eligible population (includes neither when no winner \u2014 those excluded from accuracy denom).",
+            "population": "full_eligible",
+            "positive_net_forward_return_rate": 0.23298733568451427
+          },
+          "n_actionable_full": 49904,
+          "oracle_conditioned_either_ge12": {
+            "coverage_of_population": 0.9996629024102478,
+            "directional_selection_accuracy": 0.5123644129713932,
+            "frac_pred_long": 0.5279042320013488,
+            "mean_gross_bps_followed": 0.24342283171642595,
+            "mean_net_bps_followed": -11.756577168283574,
+            "median_net_bps_followed": -10.408349454517198,
+            "n": 35586,
+            "n_with_clear_winner": 35586,
+            "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). ORACLE-CONDITIONED \u2014 diagnostic only; NOT achievable ex-ante.",
+            "population": "oracle_either_ge12_DIAGNOSTIC_ONLY",
+            "positive_net_forward_return_rate": 0.3267296127690665
+          },
+          "oracle_ordered_winner": {
+            "coverage_of_population": 0.9996629024102478,
+            "directional_selection_accuracy": 0.5123644129713932,
+            "frac_pred_long": 0.5279042320013488,
+            "mean_gross_bps_followed": 0.24342283171642595,
+            "mean_net_bps_followed": -11.756577168283574,
+            "median_net_bps_followed": -10.408349454517198,
+            "n": 35586,
+            "n_with_clear_winner": 35586,
+            "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). ORACLE-CONDITIONED \u2014 diagnostic only; NOT achievable ex-ante.",
+            "population": "oracle_ordered_winner_DIAGNOSTIC_ONLY",
+            "positive_net_forward_return_rate": 0.3267296127690665
+          },
+          "signal": "last_nonzero_mid_sign"
+        },
+        "micro_disp_sign": {
+          "agreement_with_last_nonzero_mid_sign": 0.6661389868547611,
+          "agreement_with_mid_sign": null,
+          "coverage_full": 1.0,
+          "full_population": {
+            "coverage_of_population": 1.0,
+            "directional_selection_accuracy": 0.5056744760941626,
+            "frac_pred_long": 0.5245011619520795,
+            "mean_gross_bps_followed": -0.06944182606072175,
+            "mean_net_bps_followed": -12.069441826060721,
+            "median_net_bps_followed": -11.791962349808038,
+            "n": 49916,
+            "n_with_clear_winner": 35598,
+            "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). Full eligible population (includes neither when no winner \u2014 those excluded from accuracy denom).",
+            "population": "full_eligible",
+            "positive_net_forward_return_rate": 0.22427678499879797
+          },
+          "n_actionable_full": 49916,
+          "oracle_conditioned_either_ge12": {
+            "coverage_of_population": 1.0,
+            "directional_selection_accuracy": 0.5056744760941626,
+            "frac_pred_long": 0.5310410697230181,
+            "mean_gross_bps_followed": -0.18826020229703577,
+            "mean_net_bps_followed": -12.188260202297034,
+            "median_net_bps_followed": -12.270103680949532,
+            "n": 35598,
+            "n_with_clear_winner": 35598,
+            "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). ORACLE-CONDITIONED \u2014 diagnostic only; NOT achievable ex-ante.",
+            "population": "oracle_either_ge12_DIAGNOSTIC_ONLY",
+            "positive_net_forward_return_rate": 0.31448395977302096
+          },
+          "oracle_ordered_winner": {
+            "coverage_of_population": 1.0,
+            "directional_selection_accuracy": 0.5056744760941626,
+            "frac_pred_long": 0.5310410697230181,
+            "mean_gross_bps_followed": -0.18826020229703577,
+            "mean_net_bps_followed": -12.188260202297034,
+            "median_net_bps_followed": -12.270103680949532,
+            "n": 35598,
+            "n_with_clear_winner": 35598,
+            "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). ORACLE-CONDITIONED \u2014 diagnostic only; NOT achievable ex-ante.",
+            "population": "oracle_ordered_winner_DIAGNOSTIC_ONLY",
+            "positive_net_forward_return_rate": 0.31448395977302096
+          },
+          "signal": "micro_disp_sign"
+        },
+        "mid_sign_v1_raw_event": {
+          "agreement_with_mid_sign": null,
+          "coverage_full": 0.005228784357720971,
+          "full_population": {
+            "coverage_of_population": 0.005228784357720971,
+            "directional_selection_accuracy": 0.5706806282722513,
+            "frac_pred_long": 0.5708812260536399,
+            "mean_gross_bps_followed": 1.1526387892862726,
+            "mean_net_bps_followed": -10.847361210713727,
+            "median_net_bps_followed": -8.778131015742268,
+            "n": 261,
+            "n_with_clear_winner": 191,
+            "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). Full eligible population (includes neither when no winner \u2014 those excluded from accuracy denom).",
+            "population": "full_eligible",
+            "positive_net_forward_return_rate": 0.24521072796934865
+          },
+          "n_actionable_full": 261,
+          "oracle_conditioned_either_ge12": {
+            "coverage_of_population": 0.005365469970223046,
+            "directional_selection_accuracy": 0.5706806282722513,
+            "frac_pred_long": 0.6073298429319371,
+            "mean_gross_bps_followed": 1.3580473129962571,
+            "mean_net_bps_followed": -10.641952687003743,
+            "median_net_bps_followed": -6.64496922021467,
+            "n": 191,
+            "n_with_clear_winner": 191,
+            "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). ORACLE-CONDITIONED \u2014 diagnostic only; NOT achievable ex-ante.",
+            "population": "oracle_either_ge12_DIAGNOSTIC_ONLY",
+            "positive_net_forward_return_rate": 0.33507853403141363
+          },
+          "oracle_ordered_winner": {
+            "coverage_of_population": 0.005365469970223046,
+            "directional_selection_accuracy": 0.5706806282722513,
+            "frac_pred_long": 0.6073298429319371,
+            "mean_gross_bps_followed": 1.3580473129962571,
+            "mean_net_bps_followed": -10.641952687003743,
+            "median_net_bps_followed": -6.64496922021467,
+            "n": 191,
+            "n_with_clear_winner": 191,
+            "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). ORACLE-CONDITIONED \u2014 diagnostic only; NOT achievable ex-ante.",
+            "population": "oracle_ordered_winner_DIAGNOSTIC_ONLY",
+            "positive_net_forward_return_rate": 0.33507853403141363
+          },
+          "signal": "mid_sign_v1_raw_event"
+        },
+        "ofi_sign": {
+          "agreement_with_last_nonzero_mid_sign": 0.523465052901571,
+          "agreement_with_mid_sign": null,
+          "coverage_full": 1.0,
+          "full_population": {
+            "coverage_of_population": 1.0,
+            "directional_selection_accuracy": 0.5073599640429237,
+            "frac_pred_long": 0.505068515105377,
+            "mean_gross_bps_followed": 0.044639886541156734,
+            "mean_net_bps_followed": -11.955360113458841,
+            "median_net_bps_followed": -11.84786029954942,
+            "n": 49916,
+            "n_with_clear_winner": 35598,
+            "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). Full eligible population (includes neither when no winner \u2014 those excluded from accuracy denom).",
+            "population": "full_eligible",
+            "positive_net_forward_return_rate": 0.22726179982370381
+          },
+          "n_actionable_full": 49916,
+          "oracle_conditioned_either_ge12": {
+            "coverage_of_population": 1.0,
+            "directional_selection_accuracy": 0.5073599640429237,
+            "frac_pred_long": 0.5068262261924827,
+            "mean_gross_bps_followed": 0.026436849145560437,
+            "mean_net_bps_followed": -11.973563150854439,
+            "median_net_bps_followed": -11.695679222787511,
+            "n": 35598,
+            "n_with_clear_winner": 35598,
+            "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). ORACLE-CONDITIONED \u2014 diagnostic only; NOT achievable ex-ante.",
+            "population": "oracle_either_ge12_DIAGNOSTIC_ONLY",
+            "positive_net_forward_return_rate": 0.3186695881791112
+          },
+          "oracle_ordered_winner": {
+            "coverage_of_population": 1.0,
+            "directional_selection_accuracy": 0.5073599640429237,
+            "frac_pred_long": 0.5068262261924827,
+            "mean_gross_bps_followed": 0.026436849145560437,
+            "mean_net_bps_followed": -11.973563150854439,
+            "median_net_bps_followed": -11.695679222787511,
+            "n": 35598,
+            "n_with_clear_winner": 35598,
+            "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). ORACLE-CONDITIONED \u2014 diagnostic only; NOT achievable ex-ante.",
+            "population": "oracle_ordered_winner_DIAGNOSTIC_ONLY",
+            "positive_net_forward_return_rate": 0.3186695881791112
+          },
+          "signal": "ofi_sign"
+        },
+        "persist_mid_n5_v0_2": {
+          "agreement_with_last_nonzero_mid_sign": null,
+          "agreement_with_mid_sign": null,
+          "coverage_full": 0.0,
+          "full_population": {
+            "coverage": 0.0,
+            "n": 0,
+            "population": "full_eligible"
+          },
+          "n_actionable_full": 0,
+          "oracle_conditioned_either_ge12": {
+            "coverage": 0.0,
+            "n": 0,
+            "population": "oracle_either_ge12_DIAGNOSTIC_ONLY"
+          },
+          "oracle_ordered_winner": {
+            "coverage": 0.0,
+            "n": 0,
+            "population": "oracle_ordered_winner_DIAGNOSTIC_ONLY"
+          },
+          "signal": "persist_mid_n5_v0_2"
+        },
+        "qi_sign": {
+          "agreement_with_last_nonzero_mid_sign": 0.6661389868547611,
+          "agreement_with_mid_sign": null,
+          "coverage_full": 1.0,
+          "full_population": {
+            "coverage_of_population": 1.0,
+            "directional_selection_accuracy": 0.5056744760941626,
+            "frac_pred_long": 0.5245011619520795,
+            "mean_gross_bps_followed": -0.06944182606072175,
+            "mean_net_bps_followed": -12.069441826060721,
+            "median_net_bps_followed": -11.791962349808038,
+            "n": 49916,
+            "n_with_clear_winner": 35598,
+            "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). Full eligible population (includes neither when no winner \u2014 those excluded from accuracy denom).",
+            "population": "full_eligible",
+            "positive_net_forward_return_rate": 0.22427678499879797
+          },
+          "n_actionable_full": 49916,
+          "oracle_conditioned_either_ge12": {
+            "coverage_of_population": 1.0,
+            "directional_selection_accuracy": 0.5056744760941626,
+            "frac_pred_long": 0.5310410697230181,
+            "mean_gross_bps_followed": -0.18826020229703577,
+            "mean_net_bps_followed": -12.188260202297034,
+            "median_net_bps_followed": -12.270103680949532,
+            "n": 35598,
+            "n_with_clear_winner": 35598,
+            "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). ORACLE-CONDITIONED \u2014 diagnostic only; NOT achievable ex-ante.",
+            "population": "oracle_either_ge12_DIAGNOSTIC_ONLY",
+            "positive_net_forward_return_rate": 0.31448395977302096
+          },
+          "oracle_ordered_winner": {
+            "coverage_of_population": 1.0,
+            "directional_selection_accuracy": 0.5056744760941626,
+            "frac_pred_long": 0.5310410697230181,
+            "mean_gross_bps_followed": -0.18826020229703577,
+            "mean_net_bps_followed": -12.188260202297034,
+            "median_net_bps_followed": -12.270103680949532,
+            "n": 35598,
+            "n_with_clear_winner": 35598,
+            "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). ORACLE-CONDITIONED \u2014 diagnostic only; NOT achievable ex-ante.",
+            "population": "oracle_ordered_winner_DIAGNOSTIC_ONLY",
+            "positive_net_forward_return_rate": 0.31448395977302096
+          },
+          "signal": "qi_sign"
+        },
+        "trade_flow_1s_sign": {
+          "agreement_with_last_nonzero_mid_sign": 0.6445982423738101,
+          "agreement_with_mid_sign": null,
+          "coverage_full": 0.9873186954082859,
+          "full_population": {
+            "coverage_of_population": 0.9873186954082859,
+            "directional_selection_accuracy": 0.5181841410442041,
+            "frac_pred_long": 0.6534301889089544,
+            "mean_gross_bps_followed": 0.33697078743929293,
+            "mean_net_bps_followed": -11.663029212560708,
+            "median_net_bps_followed": -11.127688327853848,
+            "n": 49283,
+            "n_with_clear_winner": 35223,
+            "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). Full eligible population (includes neither when no winner \u2014 those excluded from accuracy denom).",
+            "population": "full_eligible",
+            "positive_net_forward_return_rate": 0.24036686078363736
+          },
+          "n_actionable_full": 49283,
+          "oracle_conditioned_either_ge12": {
+            "coverage_of_population": 0.9894657003202427,
+            "directional_selection_accuracy": 0.5181841410442041,
+            "frac_pred_long": 0.6467932884762797,
+            "mean_gross_bps_followed": 0.4110296154274032,
+            "mean_net_bps_followed": -11.588970384572596,
+            "median_net_bps_followed": -9.661943936061597,
+            "n": 35223,
+            "n_with_clear_winner": 35223,
+            "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). ORACLE-CONDITIONED \u2014 diagnostic only; NOT achievable ex-ante.",
+            "population": "oracle_either_ge12_DIAGNOSTIC_ONLY",
+            "positive_net_forward_return_rate": 0.33631434006189137
+          },
+          "oracle_ordered_winner": {
+            "coverage_of_population": 0.9894657003202427,
+            "directional_selection_accuracy": 0.5181841410442041,
+            "frac_pred_long": 0.6467932884762797,
+            "mean_gross_bps_followed": 0.4110296154274032,
+            "mean_net_bps_followed": -11.588970384572596,
+            "median_net_bps_followed": -9.661943936061597,
+            "n": 35223,
+            "n_with_clear_winner": 35223,
+            "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). ORACLE-CONDITIONED \u2014 diagnostic only; NOT achievable ex-ante.",
+            "population": "oracle_ordered_winner_DIAGNOSTIC_ONLY",
+            "positive_net_forward_return_rate": 0.33631434006189137
+          },
+          "signal": "trade_flow_1s_sign"
+        }
+      },
+      "5m": {
+        "last_nonzero_mid_sign": {
+          "agreement_with_mid_sign": null,
+          "coverage_full": 0.9997483590915763,
+          "full_population": {
+            "coverage_of_population": 0.9997483590915763,
+            "directional_selection_accuracy": 0.5182697756416983,
+            "frac_pred_long": 0.5237755637126377,
+            "mean_gross_bps_followed": 0.5217494648249845,
+            "mean_net_bps_followed": -11.478250535175016,
+            "median_net_bps_followed": -12.001941347241022,
+            "n": 47675,
+            "n_with_clear_winner": 47647,
+            "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). Full eligible population (includes neither when no winner \u2014 those excluded from accuracy denom).",
+            "population": "full_eligible",
+            "positive_net_forward_return_rate": 0.36927110644992134
+          },
+          "n_actionable_full": 47675,
+          "oracle_conditioned_either_ge12": {
+            "coverage_of_population": 0.9997482112507606,
+            "directional_selection_accuracy": 0.5182697756416983,
+            "frac_pred_long": 0.5239154616240267,
+            "mean_gross_bps_followed": 0.5217733236992805,
+            "mean_net_bps_followed": -11.47822667630072,
+            "median_net_bps_followed": -12.015428943927697,
+            "n": 47647,
+            "n_with_clear_winner": 47647,
+            "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). ORACLE-CONDITIONED \u2014 diagnostic only; NOT achievable ex-ante.",
+            "population": "oracle_either_ge12_DIAGNOSTIC_ONLY",
+            "positive_net_forward_return_rate": 0.36948811047914876
+          },
+          "oracle_ordered_winner": {
+            "coverage_of_population": 0.9997482112507606,
+            "directional_selection_accuracy": 0.5182697756416983,
+            "frac_pred_long": 0.5239154616240267,
+            "mean_gross_bps_followed": 0.5217733236992805,
+            "mean_net_bps_followed": -11.47822667630072,
+            "median_net_bps_followed": -12.015428943927697,
+            "n": 47647,
+            "n_with_clear_winner": 47647,
+            "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). ORACLE-CONDITIONED \u2014 diagnostic only; NOT achievable ex-ante.",
+            "population": "oracle_ordered_winner_DIAGNOSTIC_ONLY",
+            "positive_net_forward_return_rate": 0.36948811047914876
+          },
+          "signal": "last_nonzero_mid_sign"
+        },
+        "ofi_sign": {
+          "agreement_with_mid_sign": null,
+          "coverage_full": 1.0,
+          "full_population": {
+            "coverage_of_population": 1.0,
+            "directional_selection_accuracy": 0.5052560901403722,
+            "frac_pred_long": 0.5034076373015707,
+            "mean_gross_bps_followed": 0.287658117286236,
+            "mean_net_bps_followed": -11.712341882713764,
+            "median_net_bps_followed": -11.9323975741162,
+            "n": 47687,
+            "n_with_clear_winner": 47659,
+            "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). Full eligible population (includes neither when no winner \u2014 those excluded from accuracy denom).",
+            "population": "full_eligible",
+            "positive_net_forward_return_rate": 0.3636630528236207
+          },
+          "n_actionable_full": 47687,
+          "oracle_conditioned_either_ge12": {
+            "coverage_of_population": 1.0,
+            "directional_selection_accuracy": 0.5052560901403722,
+            "frac_pred_long": 0.5034306217083867,
+            "mean_gross_bps_followed": 0.2872842344160734,
+            "mean_net_bps_followed": -11.712715765583926,
+            "median_net_bps_followed": -11.9323975741162,
+            "n": 47659,
+            "n_with_clear_winner": 47659,
+            "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). ORACLE-CONDITIONED \u2014 diagnostic only; NOT achievable ex-ante.",
+            "population": "oracle_either_ge12_DIAGNOSTIC_ONLY",
+            "positive_net_forward_return_rate": 0.36387670744245576
+          },
+          "oracle_ordered_winner": {
+            "coverage_of_population": 1.0,
+            "directional_selection_accuracy": 0.5052560901403722,
+            "frac_pred_long": 0.5034306217083867,
+            "mean_gross_bps_followed": 0.2872842344160734,
+            "mean_net_bps_followed": -11.712715765583926,
+            "median_net_bps_followed": -11.9323975741162,
+            "n": 47659,
+            "n_with_clear_winner": 47659,
+            "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). ORACLE-CONDITIONED \u2014 diagnostic only; NOT achievable ex-ante.",
+            "population": "oracle_ordered_winner_DIAGNOSTIC_ONLY",
+            "positive_net_forward_return_rate": 0.36387670744245576
+          },
+          "signal": "ofi_sign"
+        },
+        "persist_mid_n5_v0_2": {
+          "agreement_with_mid_sign": null,
+          "coverage_full": 0.0,
+          "full_population": {
+            "coverage": 0.0,
+            "n": 0,
+            "population": "full_eligible"
+          },
+          "n_actionable_full": 0,
+          "oracle_conditioned_either_ge12": {
+            "coverage": 0.0,
+            "n": 0,
+            "population": "oracle_either_ge12_DIAGNOSTIC_ONLY"
+          },
+          "oracle_ordered_winner": {
+            "coverage": 0.0,
+            "n": 0,
+            "population": "oracle_ordered_winner_DIAGNOSTIC_ONLY"
+          },
+          "signal": "persist_mid_n5_v0_2"
+        },
+        "trade_flow_1s_sign": {
+          "agreement_with_mid_sign": null,
+          "coverage_full": 0.9869566129133727,
+          "full_population": {
+            "coverage_of_population": 0.9869566129133727,
+            "directional_selection_accuracy": 0.5226736399005039,
+            "frac_pred_long": 0.653649208541379,
+            "mean_gross_bps_followed": 1.0290715696685837,
+            "mean_net_bps_followed": -10.970928430331417,
+            "median_net_bps_followed": -10.086224531372249,
+            "n": 47065,
+            "n_with_clear_winner": 47037,
+            "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). Full eligible population (includes neither when no winner \u2014 those excluded from accuracy denom).",
+            "population": "full_eligible",
+            "positive_net_forward_return_rate": 0.38606182938489325
+          },
+          "n_actionable_full": 47065,
+          "oracle_conditioned_either_ge12": {
+            "coverage_of_population": 0.9869489498310917,
+            "directional_selection_accuracy": 0.5226736399005039,
+            "frac_pred_long": 0.6537619320960095,
+            "mean_gross_bps_followed": 1.0302105681514466,
+            "mean_net_bps_followed": -10.969789431848554,
+            "median_net_bps_followed": -10.088720331858147,
+            "n": 47037,
+            "n_with_clear_winner": 47037,
+            "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). ORACLE-CONDITIONED \u2014 diagnostic only; NOT achievable ex-ante.",
+            "population": "oracle_either_ge12_DIAGNOSTIC_ONLY",
+            "positive_net_forward_return_rate": 0.386291642749325
+          },
+          "oracle_ordered_winner": {
+            "coverage_of_population": 0.9869489498310917,
+            "directional_selection_accuracy": 0.5226736399005039,
+            "frac_pred_long": 0.6537619320960095,
+            "mean_gross_bps_followed": 1.0302105681514466,
+            "mean_net_bps_followed": -10.969789431848554,
+            "median_net_bps_followed": -10.088720331858147,
+            "n": 47037,
+            "n_with_clear_winner": 47037,
+            "note_accuracy": "P(predicted side == first-passage winner | actionable & clear winner). ORACLE-CONDITIONED \u2014 diagnostic only; NOT achievable ex-ante.",
+            "population": "oracle_ordered_winner_DIAGNOSTIC_ONLY",
+            "positive_net_forward_return_rate": 0.386291642749325
+          },
+          "signal": "trade_flow_1s_sign"
+        }
+      }
+    },
+    "temporal_dependence": {
+      "decision_stride_ms": 100,
+      "interpretation": "First-passage labels and mid-sign are serially dependent on the 100ms grid; prefer chrono blocks + disclosed dependence over raw-n significance claims.",
+      "mean_decision_gap_ms": 106.49570269458079,
+      "median_decision_gap_ms": 100.0,
+      "mid_sign_lag1_agree_both_nonzero_on_grid": 0.9374386309440315,
+      "n_decisions": 49916,
+      "outcome_lag1_agree_both_clear_winners": 0.9965836580269919,
+      "overlapping_horizons": "Horizons 1s/5s/15s/1m/5m/15m share the same decision grid filtered only by forward room; path windows overlap heavily across adjacent decisions and across nested horizons. Counts are not independent trials.",
+      "session_span_ms": 5376432
+    }
+  },
+  "hypothesis": "H5_directional_first_passage_selection",
+  "n_agg_trades": 211573,
+  "n_bbo": 2491612,
+  "ok": true,
+  "priors": {
+    "H3": "REJECT (CDR-39 accepted)",
+    "H4": "HOLD (CDR-40 accepted)",
+    "V0_2": "HOLD",
+    "V1": "preserved"
+  },
+  "rt_cost_bps": 12.0,
+  "rules_ref": ".cursor/rules/chronosentiment-core.mdc",
+  "session_id": "8a052e8f-6a37-4d3a-9d2e-7eaa7635b06b",
+  "session_span_ms": 5376432,
+  "verdict": {
+    "decision": "REJECT",
+    "headline_1m": {
+      "best_other_dir_acc_full": 0.5181841410442041,
+      "best_other_mean_net_followed_full": -11.663029212560708,
+      "best_other_n_with_clear_winner": 35223,
+      "best_other_sign": "trade_flow_1s_sign",
+      "chance_baseline": 0.5,
+      "last_nonzero_mid_dir_acc_full": 0.5123644129713932,
+      "last_nonzero_mid_dir_acc_full_min_n_gated": 0.5123644129713932,
+      "last_nonzero_mid_dir_acc_oracle_ordered_DIAGNOSTIC_ONLY": 0.5123644129713932,
+      "last_nonzero_mid_mean_net_followed_full": -11.717418518038206,
+      "last_nonzero_mid_mean_net_followed_oracle_DIAGNOSTIC_ONLY": -11.756577168283574,
+      "last_nonzero_mid_n_with_clear_winner_full": 35586,
+      "material_acc_bar_predeclared": 0.58,
+      "min_n_with_clear_winner": 100,
+      "outcome_fracs": {
+        "both_tie": 0.0,
+        "long_first": 0.36735716002884844,
+        "neither": 0.2868418943825627,
+        "short_first": 0.3458009455885888
+      },
+      "p_both_sides_mfe_ge_12": 0.04311242888051927,
+      "p_either_side_mfe_ge_12": 0.7131581056174373
+    },
+    "immutable": {
+      "Freeze": "untouched",
+      "H3": "REJECT",
+      "H4": "HOLD",
+      "V0_2": "HOLD",
+      "V1": "preserved",
+      "no_new_indicators": true,
+      "no_opportunity_engine": true
+    },
+    "reasons": [
+      "pre-decision signs do not materially distinguish which executable side reaches 12bps first beyond ~chance (last_mid full acc=0.5123644129713932, best other=trade_flow_1s_sign:0.5181841410442041; oracle-ordered last_mid acc=0.5123644129713932 DIAGNOSTIC ONLY; min_n_win=100)",
+      "followed mean net (last_nonzero_mid, full)=-11.72 bps \u2248 \u2212RT cost"
+    ]
+  }
+}
