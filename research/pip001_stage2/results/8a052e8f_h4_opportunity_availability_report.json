@@ -1,0 +1,1873 @@
+{
+  "cdr": "CDR-40",
+  "common_sample": {
+    "note": "Raw n differs because signals fire at different rates. Fair compare uses intersection masks below. Sample is one ~90m soak \u2014 temporally dependent, not i.i.d.",
+    "overlaps": {
+      "all_pressure_and_mid": {
+        "micro_disp_sign": {
+          "15s": {
+            "dir_acc_gross": 0.5395031364854782,
+            "mean_gross_bps": 0.781523853334492,
+            "mean_net_bps": -11.218476146665509,
+            "median_net_bps": -11.23261674995591,
+            "n": 36214,
+            "n_long": 18713,
+            "n_short": 17501,
+            "positive_net_forward_return_rate": 0.11335395151046557
+          },
+          "1m": {
+            "dir_acc_gross": 0.5257458688173255,
+            "mean_gross_bps": 0.506794899290596,
+            "mean_net_bps": -11.493205100709403,
+            "median_net_bps": -10.732363720404718,
+            "n": 35473,
+            "n_long": 18365,
+            "n_short": 17108,
+            "positive_net_forward_return_rate": 0.2503312378428664
+          },
+          "5m": {
+            "dir_acc_gross": 0.5043517406962785,
+            "mean_gross_bps": 1.3227926586856364,
+            "mean_net_bps": -10.677207341314363,
+            "median_net_bps": -11.710822762509375,
+            "n": 33325,
+            "n_long": 17191,
+            "n_short": 16134,
+            "positive_net_forward_return_rate": 0.371072768192048
+          }
+        },
+        "mid_ofi_agree": 0.9999679822408163,
+        "mid_sign_v1": {
+          "15s": {
+            "dir_acc_gross": 0.5214258795362344,
+            "mean_gross_bps": 0.4182368022584982,
+            "mean_net_bps": -11.581763197741502,
+            "median_net_bps": -11.576895981991854,
+            "n": 45137,
+            "n_long": 24465,
+            "n_short": 20672,
+            "positive_net_forward_return_rate": 0.10709617387066044
+          },
+          "1m": {
+            "dir_acc_gross": 0.5144521723421552,
+            "mean_gross_bps": 0.15081078305661924,
+            "mean_net_bps": -11.849189216943381,
+            "median_net_bps": -11.293399536361502,
+            "n": 44296,
+            "n_long": 24055,
+            "n_short": 20241,
+            "positive_net_forward_return_rate": 0.24417554632472457
+          },
+          "5m": {
+            "dir_acc_gross": 0.5008525251554958,
+            "mean_gross_bps": 0.24482015453906047,
+            "mean_net_bps": -11.75517984546094,
+            "median_net_bps": -11.938107020723695,
+            "n": 41646,
+            "n_long": 22634,
+            "n_short": 19012,
+            "positive_net_forward_return_rate": 0.3675262930413485
+          }
+        },
+        "n_mask": 93698,
+        "ofi_sign": {
+          "15s": {
+            "dir_acc_gross": 0.5213805945334841,
+            "mean_gross_bps": 0.4180518074064896,
+            "mean_net_bps": -11.58194819259351,
+            "median_net_bps": -11.576895981991854,
+            "n": 45139,
+            "n_long": 24465,
+            "n_short": 20674,
+            "positive_net_forward_return_rate": 0.10709142869802167
+          },
+          "1m": {
+            "dir_acc_gross": 0.514451519667615,
+            "mean_gross_bps": 0.1512963257243504,
+            "mean_net_bps": -11.848703674275649,
+            "median_net_bps": -11.293399536361502,
+            "n": 44298,
+            "n_long": 24055,
+            "n_short": 20243,
+            "positive_net_forward_return_rate": 0.2441870964829112
+          },
+          "5m": {
+            "dir_acc_gross": 0.5009005114905266,
+            "mean_gross_bps": 0.24833208643392943,
+            "mean_net_bps": -11.75166791356607,
+            "median_net_bps": -11.924626451593191,
+            "n": 41648,
+            "n_long": 22634,
+            "n_short": 19014,
+            "positive_net_forward_return_rate": 0.367580676142912
+          }
+        },
+        "persist_mid_n5_v0_2": {
+          "15s": {
+            "dir_acc_gross": 0.604040404040404,
+            "mean_gross_bps": 2.6992435975516917,
+            "mean_net_bps": -9.30075640244831,
+            "median_net_bps": -9.6856806491466,
+            "n": 496,
+            "n_long": 235,
+            "n_short": 261,
+            "positive_net_forward_return_rate": 0.18548387096774194
+          },
+          "1m": {
+            "dir_acc_gross": 0.6024340770791075,
+            "mean_gross_bps": 4.313302673280793,
+            "mean_net_bps": -7.686697326719208,
+            "median_net_bps": -7.058759786647331,
+            "n": 494,
+            "n_long": 235,
+            "n_short": 259,
+            "positive_net_forward_return_rate": 0.3441295546558704
+          },
+          "5m": {
+            "dir_acc_gross": 0.5438972162740899,
+            "mean_gross_bps": 5.009499801539567,
+            "mean_net_bps": -6.990500198460434,
+            "median_net_bps": -7.420123063669344,
+            "n": 467,
+            "n_long": 231,
+            "n_short": 236,
+            "positive_net_forward_return_rate": 0.4197002141327623
+          }
+        },
+        "qi_sign": {
+          "15s": {
+            "dir_acc_gross": 0.5395031364854782,
+            "mean_gross_bps": 0.781523853334492,
+            "mean_net_bps": -11.218476146665509,
+            "median_net_bps": -11.23261674995591,
+            "n": 36214,
+            "n_long": 18713,
+            "n_short": 17501,
+            "positive_net_forward_return_rate": 0.11335395151046557
+          },
+          "1m": {
+            "dir_acc_gross": 0.5257458688173255,
+            "mean_gross_bps": 0.506794899290596,
+            "mean_net_bps": -11.493205100709403,
+            "median_net_bps": -10.732363720404718,
+            "n": 35473,
+            "n_long": 18365,
+            "n_short": 17108,
+            "positive_net_forward_return_rate": 0.2503312378428664
+          },
+          "5m": {
+            "dir_acc_gross": 0.5043517406962785,
+            "mean_gross_bps": 1.3227926586856364,
+            "mean_net_bps": -10.677207341314363,
+            "median_net_bps": -11.710822762509375,
+            "n": 33325,
+            "n_long": 17191,
+            "n_short": 16134,
+            "positive_net_forward_return_rate": 0.371072768192048
+          }
+        },
+        "trade_flow_1s_sign": {
+          "15s": {
+            "dir_acc_gross": 0.5160421762275708,
+            "mean_gross_bps": 0.5159426741385588,
+            "mean_net_bps": -11.48405732586144,
+            "median_net_bps": -11.691544627271131,
+            "n": 48684,
+            "n_long": 27102,
+            "n_short": 21582,
+            "positive_net_forward_return_rate": 0.11404157423383453
+          },
+          "1m": {
+            "dir_acc_gross": 0.5264283916435942,
+            "mean_gross_bps": 0.8870170148129751,
+            "mean_net_bps": -11.112982985187024,
+            "median_net_bps": -10.712856403211674,
+            "n": 47690,
+            "n_long": 26617,
+            "n_short": 21073,
+            "positive_net_forward_return_rate": 0.2533235479136087
+          },
+          "5m": {
+            "dir_acc_gross": 0.5316543231908628,
+            "mean_gross_bps": 4.068086929090341,
+            "mean_net_bps": -7.931913070909659,
+            "median_net_bps": -9.660089370616879,
+            "n": 44833,
+            "n_long": 25048,
+            "n_short": 19785,
+            "positive_net_forward_return_rate": 0.3946869493453483
+          }
+        }
+      },
+      "mid_and_ofi_both_nonzero": {
+        "micro_disp_sign": {
+          "15s": {
+            "dir_acc_gross": 0.5395114942528736,
+            "mean_gross_bps": 0.781822044495218,
+            "mean_net_bps": -11.21817795550478,
+            "median_net_bps": -11.23261674995591,
+            "n": 36219,
+            "n_long": 18715,
+            "n_short": 17504,
+            "positive_net_forward_return_rate": 0.11333830310058257
+          },
+          "1m": {
+            "dir_acc_gross": 0.5257845321002622,
+            "mean_gross_bps": 0.5069577146653703,
+            "mean_net_bps": -11.49304228533463,
+            "median_net_bps": -10.732363720404718,
+            "n": 35478,
+            "n_long": 18367,
+            "n_short": 17111,
+            "positive_net_forward_return_rate": 0.25032414454027846
+          },
+          "5m": {
+            "dir_acc_gross": 0.5043060765191297,
+            "mean_gross_bps": 1.3209475339180807,
+            "mean_net_bps": -10.67905246608192,
+            "median_net_bps": -11.717836161860175,
+            "n": 33330,
+            "n_long": 17193,
+            "n_short": 16137,
+            "positive_net_forward_return_rate": 0.37104710471047103
+          }
+        },
+        "mid_ofi_agree": 0.9999679959034756,
+        "mid_sign_v1": {
+          "15s": {
+            "dir_acc_gross": 0.5214298377803386,
+            "mean_gross_bps": 0.4181322723732374,
+            "mean_net_bps": -11.581867727626763,
+            "median_net_bps": -11.576821072824778,
+            "n": 45152,
+            "n_long": 24476,
+            "n_short": 20676,
+            "positive_net_forward_return_rate": 0.10708274273564848
+          },
+          "1m": {
+            "dir_acc_gross": 0.5145037134021084,
+            "mean_gross_bps": 0.15272922223570765,
+            "mean_net_bps": -11.84727077776429,
+            "median_net_bps": -11.292347417758343,
+            "n": 44311,
+            "n_long": 24066,
+            "n_short": 20245,
+            "positive_net_forward_return_rate": 0.24420572769741147
+          },
+          "5m": {
+            "dir_acc_gross": 0.5008402150950644,
+            "mean_gross_bps": 0.24687367924537035,
+            "mean_net_bps": -11.75312632075463,
+            "median_net_bps": -11.944845067893654,
+            "n": 41661,
+            "n_long": 22645,
+            "n_short": 19016,
+            "positive_net_forward_return_rate": 0.36756198843042653
+          }
+        },
+        "n_mask": 93738,
+        "ofi_sign": {
+          "15s": {
+            "dir_acc_gross": 0.5213845676550104,
+            "mean_gross_bps": 0.4179473436057961,
+            "mean_net_bps": -11.582052656394204,
+            "median_net_bps": -11.576895981991854,
+            "n": 45154,
+            "n_long": 24476,
+            "n_short": 20678,
+            "positive_net_forward_return_rate": 0.10707799973424281
+          },
+          "1m": {
+            "dir_acc_gross": 0.5145030586217015,
+            "mean_gross_bps": 0.15321451396086264,
+            "mean_net_bps": -11.846785486039138,
+            "median_net_bps": -11.292347417758343,
+            "n": 44313,
+            "n_long": 24066,
+            "n_short": 20247,
+            "positive_net_forward_return_rate": 0.24421727258366618
+          },
+          "5m": {
+            "dir_acc_gross": 0.5008881847424265,
+            "mean_gross_bps": 0.25038424815562815,
+            "mean_net_bps": -11.749615751844372,
+            "median_net_bps": -11.924626451593191,
+            "n": 41663,
+            "n_long": 22645,
+            "n_short": 19018,
+            "positive_net_forward_return_rate": 0.367616350238821
+          }
+        },
+        "persist_mid_n5_v0_2": {
+          "15s": {
+            "dir_acc_gross": 0.604040404040404,
+            "mean_gross_bps": 2.6992435975516917,
+            "mean_net_bps": -9.30075640244831,
+            "median_net_bps": -9.6856806491466,
+            "n": 496,
+            "n_long": 235,
+            "n_short": 261,
+            "positive_net_forward_return_rate": 0.18548387096774194
+          },
+          "1m": {
+            "dir_acc_gross": 0.6024340770791075,
+            "mean_gross_bps": 4.313302673280793,
+            "mean_net_bps": -7.686697326719208,
+            "median_net_bps": -7.058759786647331,
+            "n": 494,
+            "n_long": 235,
+            "n_short": 259,
+            "positive_net_forward_return_rate": 0.3441295546558704
+          },
+          "5m": {
+            "dir_acc_gross": 0.5438972162740899,
+            "mean_gross_bps": 5.009499801539567,
+            "mean_net_bps": -6.990500198460434,
+            "median_net_bps": -7.420123063669344,
+            "n": 467,
+            "n_long": 231,
+            "n_short": 236,
+            "positive_net_forward_return_rate": 0.4197002141327623
+          }
+        },
+        "qi_sign": {
+          "15s": {
+            "dir_acc_gross": 0.5395031364854782,
+            "mean_gross_bps": 0.781523853334492,
+            "mean_net_bps": -11.218476146665509,
+            "median_net_bps": -11.23261674995591,
+            "n": 36214,
+            "n_long": 18713,
+            "n_short": 17501,
+            "positive_net_forward_return_rate": 0.11335395151046557
+          },
+          "1m": {
+            "dir_acc_gross": 0.5257458688173255,
+            "mean_gross_bps": 0.506794899290596,
+            "mean_net_bps": -11.493205100709403,
+            "median_net_bps": -10.732363720404718,
+            "n": 35473,
+            "n_long": 18365,
+            "n_short": 17108,
+            "positive_net_forward_return_rate": 0.2503312378428664
+          },
+          "5m": {
+            "dir_acc_gross": 0.5043517406962785,
+            "mean_gross_bps": 1.3227926586856364,
+            "mean_net_bps": -10.677207341314363,
+            "median_net_bps": -11.710822762509375,
+            "n": 33325,
+            "n_long": 17191,
+            "n_short": 16134,
+            "positive_net_forward_return_rate": 0.371072768192048
+          }
+        },
+        "trade_flow_1s_sign": {
+          "15s": {
+            "dir_acc_gross": 0.5160064107832663,
+            "mean_gross_bps": 0.515707005402293,
+            "mean_net_bps": -11.484292994597707,
+            "median_net_bps": -11.69175813262481,
+            "n": 48699,
+            "n_long": 27111,
+            "n_short": 21588,
+            "positive_net_forward_return_rate": 0.11402698207355387
+          },
+          "1m": {
+            "dir_acc_gross": 0.5264305634186743,
+            "mean_gross_bps": 0.8879986969869207,
+            "mean_net_bps": -11.112001303013079,
+            "median_net_bps": -10.712856403211674,
+            "n": 47705,
+            "n_long": 26626,
+            "n_short": 21079,
+            "positive_net_forward_return_rate": 0.25334870558641653
+          },
+          "5m": {
+            "dir_acc_gross": 0.5316771848449033,
+            "mean_gross_bps": 4.068650643696105,
+            "mean_net_bps": -7.931349356303895,
+            "median_net_bps": -9.6587301682078,
+            "n": 44848,
+            "n_long": 25057,
+            "n_short": 19791,
+            "positive_net_forward_return_rate": 0.3947333214413129
+          }
+        }
+      },
+      "mid_ofi_persist_all_nonzero": {
+        "micro_disp_sign": {
+          "15s": {
+            "dir_acc_gross": 0.5546558704453441,
+            "mean_gross_bps": 0.8077858444742142,
+            "mean_net_bps": -11.192214155525786,
+            "median_net_bps": -10.971600408899647,
+            "n": 495,
+            "n_long": 231,
+            "n_short": 264,
+            "positive_net_forward_return_rate": 0.1595959595959596
+          },
+          "1m": {
+            "dir_acc_gross": 0.5691056910569106,
+            "mean_gross_bps": 2.515429467200464,
+            "mean_net_bps": -9.484570532799536,
+            "median_net_bps": -8.012041537675705,
+            "n": 493,
+            "n_long": 231,
+            "n_short": 262,
+            "positive_net_forward_return_rate": 0.3144016227180527
+          },
+          "5m": {
+            "dir_acc_gross": 0.5643776824034334,
+            "mean_gross_bps": 5.20786753218302,
+            "mean_net_bps": -6.792132467816983,
+            "median_net_bps": -5.919665771865874,
+            "n": 466,
+            "n_long": 222,
+            "n_short": 244,
+            "positive_net_forward_return_rate": 0.4270386266094421
+          }
+        },
+        "mid_ofi_agree": 1.0,
+        "mid_sign_v1": {
+          "15s": {
+            "dir_acc_gross": 0.604040404040404,
+            "mean_gross_bps": 2.6992435975516917,
+            "mean_net_bps": -9.30075640244831,
+            "median_net_bps": -9.6856806491466,
+            "n": 496,
+            "n_long": 235,
+            "n_short": 261,
+            "positive_net_forward_return_rate": 0.18548387096774194
+          },
+          "1m": {
+            "dir_acc_gross": 0.6024340770791075,
+            "mean_gross_bps": 4.313302673280793,
+            "mean_net_bps": -7.686697326719208,
+            "median_net_bps": -7.058759786647331,
+            "n": 494,
+            "n_long": 235,
+            "n_short": 259,
+            "positive_net_forward_return_rate": 0.3441295546558704
+          },
+          "5m": {
+            "dir_acc_gross": 0.5438972162740899,
+            "mean_gross_bps": 5.009499801539567,
+            "mean_net_bps": -6.990500198460434,
+            "median_net_bps": -7.420123063669344,
+            "n": 467,
+            "n_long": 231,
+            "n_short": 236,
+            "positive_net_forward_return_rate": 0.4197002141327623
+          }
+        },
+        "n_mask": 1061,
+        "ofi_sign": {
+          "15s": {
+            "dir_acc_gross": 0.604040404040404,
+            "mean_gross_bps": 2.6992435975516917,
+            "mean_net_bps": -9.30075640244831,
+            "median_net_bps": -9.6856806491466,
+            "n": 496,
+            "n_long": 235,
+            "n_short": 261,
+            "positive_net_forward_return_rate": 0.18548387096774194
+          },
+          "1m": {
+            "dir_acc_gross": 0.6024340770791075,
+            "mean_gross_bps": 4.313302673280793,
+            "mean_net_bps": -7.686697326719208,
+            "median_net_bps": -7.058759786647331,
+            "n": 494,
+            "n_long": 235,
+            "n_short": 259,
+            "positive_net_forward_return_rate": 0.3441295546558704
+          },
+          "5m": {
+            "dir_acc_gross": 0.5438972162740899,
+            "mean_gross_bps": 5.009499801539567,
+            "mean_net_bps": -6.990500198460434,
+            "median_net_bps": -7.420123063669344,
+            "n": 467,
+            "n_long": 231,
+            "n_short": 236,
+            "positive_net_forward_return_rate": 0.4197002141327623
+          }
+        },
+        "persist_mid_n5_v0_2": {
+          "15s": {
+            "dir_acc_gross": 0.604040404040404,
+            "mean_gross_bps": 2.6992435975516917,
+            "mean_net_bps": -9.30075640244831,
+            "median_net_bps": -9.6856806491466,
+            "n": 496,
+            "n_long": 235,
+            "n_short": 261,
+            "positive_net_forward_return_rate": 0.18548387096774194
+          },
+          "1m": {
+            "dir_acc_gross": 0.6024340770791075,
+            "mean_gross_bps": 4.313302673280793,
+            "mean_net_bps": -7.686697326719208,
+            "median_net_bps": -7.058759786647331,
+            "n": 494,
+            "n_long": 235,
+            "n_short": 259,
+            "positive_net_forward_return_rate": 0.3441295546558704
+          },
+          "5m": {
+            "dir_acc_gross": 0.5438972162740899,
+            "mean_gross_bps": 5.009499801539567,
+            "mean_net_bps": -6.990500198460434,
+            "median_net_bps": -7.420123063669344,
+            "n": 467,
+            "n_long": 231,
+            "n_short": 236,
+            "positive_net_forward_return_rate": 0.4197002141327623
+          }
+        },
+        "qi_sign": {
+          "15s": {
+            "dir_acc_gross": 0.5546558704453441,
+            "mean_gross_bps": 0.8077858444742142,
+            "mean_net_bps": -11.192214155525786,
+            "median_net_bps": -10.971600408899647,
+            "n": 495,
+            "n_long": 231,
+            "n_short": 264,
+            "positive_net_forward_return_rate": 0.1595959595959596
+          },
+          "1m": {
+            "dir_acc_gross": 0.5691056910569106,
+            "mean_gross_bps": 2.515429467200464,
+            "mean_net_bps": -9.484570532799536,
+            "median_net_bps": -8.012041537675705,
+            "n": 493,
+            "n_long": 231,
+            "n_short": 262,
+            "positive_net_forward_return_rate": 0.3144016227180527
+          },
+          "5m": {
+            "dir_acc_gross": 0.5643776824034334,
+            "mean_gross_bps": 5.20786753218302,
+            "mean_net_bps": -6.792132467816983,
+            "median_net_bps": -5.919665771865874,
+            "n": 466,
+            "n_long": 222,
+            "n_short": 244,
+            "positive_net_forward_return_rate": 0.4270386266094421
+          }
+        },
+        "trade_flow_1s_sign": {
+          "15s": {
+            "dir_acc_gross": 0.576271186440678,
+            "mean_gross_bps": 2.639865806981526,
+            "mean_net_bps": -9.360134193018473,
+            "median_net_bps": -10.098746797558167,
+            "n": 591,
+            "n_long": 261,
+            "n_short": 330,
+            "positive_net_forward_return_rate": 0.20812182741116753
+          },
+          "1m": {
+            "dir_acc_gross": 0.5821917808219178,
+            "mean_gross_bps": 3.6721746796875365,
+            "mean_net_bps": -8.327825320312463,
+            "median_net_bps": -7.184867056675136,
+            "n": 585,
+            "n_long": 260,
+            "n_short": 325,
+            "positive_net_forward_return_rate": 0.3162393162393162
+          },
+          "5m": {
+            "dir_acc_gross": 0.5605786618444847,
+            "mean_gross_bps": 8.649038869766423,
+            "mean_net_bps": -3.3509611302335776,
+            "median_net_bps": -5.41727828634276,
+            "n": 553,
+            "n_long": 250,
+            "n_short": 303,
+            "positive_net_forward_return_rate": 0.4593128390596745
+          }
+        }
+      },
+      "persist_subset_of_mid": {
+        "micro_disp_sign": {
+          "15s": {
+            "dir_acc_gross": 0.5546558704453441,
+            "mean_gross_bps": 0.8077858444742142,
+            "mean_net_bps": -11.192214155525786,
+            "median_net_bps": -10.971600408899647,
+            "n": 495,
+            "n_long": 231,
+            "n_short": 264,
+            "positive_net_forward_return_rate": 0.1595959595959596
+          },
+          "1m": {
+            "dir_acc_gross": 0.5691056910569106,
+            "mean_gross_bps": 2.515429467200464,
+            "mean_net_bps": -9.484570532799536,
+            "median_net_bps": -8.012041537675705,
+            "n": 493,
+            "n_long": 231,
+            "n_short": 262,
+            "positive_net_forward_return_rate": 0.3144016227180527
+          },
+          "5m": {
+            "dir_acc_gross": 0.5643776824034334,
+            "mean_gross_bps": 5.20786753218302,
+            "mean_net_bps": -6.792132467816983,
+            "median_net_bps": -5.919665771865874,
+            "n": 466,
+            "n_long": 222,
+            "n_short": 244,
+            "positive_net_forward_return_rate": 0.4270386266094421
+          }
+        },
+        "mid_ofi_agree": 1.0,
+        "mid_sign_v1": {
+          "15s": {
+            "dir_acc_gross": 0.604040404040404,
+            "mean_gross_bps": 2.6992435975516917,
+            "mean_net_bps": -9.30075640244831,
+            "median_net_bps": -9.6856806491466,
+            "n": 496,
+            "n_long": 235,
+            "n_short": 261,
+            "positive_net_forward_return_rate": 0.18548387096774194
+          },
+          "1m": {
+            "dir_acc_gross": 0.6024340770791075,
+            "mean_gross_bps": 4.313302673280793,
+            "mean_net_bps": -7.686697326719208,
+            "median_net_bps": -7.058759786647331,
+            "n": 494,
+            "n_long": 235,
+            "n_short": 259,
+            "positive_net_forward_return_rate": 0.3441295546558704
+          },
+          "5m": {
+            "dir_acc_gross": 0.5438972162740899,
+            "mean_gross_bps": 5.009499801539567,
+            "mean_net_bps": -6.990500198460434,
+            "median_net_bps": -7.420123063669344,
+            "n": 467,
+            "n_long": 231,
+            "n_short": 236,
+            "positive_net_forward_return_rate": 0.4197002141327623
+          }
+        },
+        "n_mask": 1061,
+        "ofi_sign": {
+          "15s": {
+            "dir_acc_gross": 0.604040404040404,
+            "mean_gross_bps": 2.6992435975516917,
+            "mean_net_bps": -9.30075640244831,
+            "median_net_bps": -9.6856806491466,
+            "n": 496,
+            "n_long": 235,
+            "n_short": 261,
+            "positive_net_forward_return_rate": 0.18548387096774194
+          },
+          "1m": {
+            "dir_acc_gross": 0.6024340770791075,
+            "mean_gross_bps": 4.313302673280793,
+            "mean_net_bps": -7.686697326719208,
+            "median_net_bps": -7.058759786647331,
+            "n": 494,
+            "n_long": 235,
+            "n_short": 259,
+            "positive_net_forward_return_rate": 0.3441295546558704
+          },
+          "5m": {
+            "dir_acc_gross": 0.5438972162740899,
+            "mean_gross_bps": 5.009499801539567,
+            "mean_net_bps": -6.990500198460434,
+            "median_net_bps": -7.420123063669344,
+            "n": 467,
+            "n_long": 231,
+            "n_short": 236,
+            "positive_net_forward_return_rate": 0.4197002141327623
+          }
+        },
+        "persist_mid_n5_v0_2": {
+          "15s": {
+            "dir_acc_gross": 0.604040404040404,
+            "mean_gross_bps": 2.6992435975516917,
+            "mean_net_bps": -9.30075640244831,
+            "median_net_bps": -9.6856806491466,
+            "n": 496,
+            "n_long": 235,
+            "n_short": 261,
+            "positive_net_forward_return_rate": 0.18548387096774194
+          },
+          "1m": {
+            "dir_acc_gross": 0.6024340770791075,
+            "mean_gross_bps": 4.313302673280793,
+            "mean_net_bps": -7.686697326719208,
+            "median_net_bps": -7.058759786647331,
+            "n": 494,
+            "n_long": 235,
+            "n_short": 259,
+            "positive_net_forward_return_rate": 0.3441295546558704
+          },
+          "5m": {
+            "dir_acc_gross": 0.5438972162740899,
+            "mean_gross_bps": 5.009499801539567,
+            "mean_net_bps": -6.990500198460434,
+            "median_net_bps": -7.420123063669344,
+            "n": 467,
+            "n_long": 231,
+            "n_short": 236,
+            "positive_net_forward_return_rate": 0.4197002141327623
+          }
+        },
+        "qi_sign": {
+          "15s": {
+            "dir_acc_gross": 0.5546558704453441,
+            "mean_gross_bps": 0.8077858444742142,
+            "mean_net_bps": -11.192214155525786,
+            "median_net_bps": -10.971600408899647,
+            "n": 495,
+            "n_long": 231,
+            "n_short": 264,
+            "positive_net_forward_return_rate": 0.1595959595959596
+          },
+          "1m": {
+            "dir_acc_gross": 0.5691056910569106,
+            "mean_gross_bps": 2.515429467200464,
+            "mean_net_bps": -9.484570532799536,
+            "median_net_bps": -8.012041537675705,
+            "n": 493,
+            "n_long": 231,
+            "n_short": 262,
+            "positive_net_forward_return_rate": 0.3144016227180527
+          },
+          "5m": {
+            "dir_acc_gross": 0.5643776824034334,
+            "mean_gross_bps": 5.20786753218302,
+            "mean_net_bps": -6.792132467816983,
+            "median_net_bps": -5.919665771865874,
+            "n": 466,
+            "n_long": 222,
+            "n_short": 244,
+            "positive_net_forward_return_rate": 0.4270386266094421
+          }
+        },
+        "trade_flow_1s_sign": {
+          "15s": {
+            "dir_acc_gross": 0.576271186440678,
+            "mean_gross_bps": 2.639865806981526,
+            "mean_net_bps": -9.360134193018473,
+            "median_net_bps": -10.098746797558167,
+            "n": 591,
+            "n_long": 261,
+            "n_short": 330,
+            "positive_net_forward_return_rate": 0.20812182741116753
+          },
+          "1m": {
+            "dir_acc_gross": 0.5821917808219178,
+            "mean_gross_bps": 3.6721746796875365,
+            "mean_net_bps": -8.327825320312463,
+            "median_net_bps": -7.184867056675136,
+            "n": 585,
+            "n_long": 260,
+            "n_short": 325,
+            "positive_net_forward_return_rate": 0.3162393162393162
+          },
+          "5m": {
+            "dir_acc_gross": 0.5605786618444847,
+            "mean_gross_bps": 8.649038869766423,
+            "mean_net_bps": -3.3509611302335776,
+            "median_net_bps": -5.41727828634276,
+            "n": 553,
+            "n_long": 250,
+            "n_short": 303,
+            "positive_net_forward_return_rate": 0.4593128390596745
+          }
+        }
+      }
+    },
+    "raw_actionable_n": {
+      "micro_disp_sign": 2491581,
+      "mid_sign_v1": 93738,
+      "ofi_sign": 2491611,
+      "persist_mid_n5_v0_2": 1061,
+      "qi_sign": 2491560,
+      "trade_flow_1s_sign": 2479201
+    },
+    "temporal_dependence": {
+      "interpretation": "Consecutive mid-sign events are strongly serially dependent; raw n is not an effective independent-trial count. Prefer overlap tables + chrono blocks.",
+      "mid_sign_lag1_agree_both_nonzero": 0.8373760740251157,
+      "mid_sign_mean_run_length": 1.3704586324361467,
+      "mid_sign_p90_run_length": 2.0,
+      "session_span_ms": 5376432
+    }
+  },
+  "constraints": {
+    "freeze_untouched": true,
+    "no_cherry_pick_subgroups": true,
+    "no_labels_relabel_training": true,
+    "no_opportunity_engine": true,
+    "no_threshold_tune": true,
+    "no_v1_v02_h3_reopen": true,
+    "path_mfe_method": "full_path_every_bbo_mark_executable_side",
+    "sample_note": "~90m soak; temporally dependent; exploratory single session"
+  },
+  "h4": {
+    "causal_features_only": true,
+    "conditionals_1m": {
+      "chrono_tertiles": {
+        "block_0": {
+          "LONG": {
+            "mean_gross_bps": -2.0228843265675076,
+            "mean_mae_bps": 11.986175132871335,
+            "mean_mfe_bps": 9.467097850513582,
+            "mean_net_bps": -14.022884326567507,
+            "median_mae_bps": 9.428870914107712,
+            "median_mfe_bps": 6.6270530181612095,
+            "n": 17140,
+            "p_mfe_ge_12": 0.3265460910151692,
+            "p_mfe_ge_20": 0.15046674445740957,
+            "path_method": "full_path_every_bbo_mark_executable_side",
+            "positive_net_forward_return_rate": 0.18949824970828472,
+            "side": "LONG"
+          },
+          "SHORT": {
+            "mean_gross_bps": 1.8492371266245766,
+            "mean_mae_bps": 9.614977492819413,
+            "mean_mfe_bps": 11.83363672458041,
+            "mean_net_bps": -10.150762873375424,
+            "median_mae_bps": 6.800755767931663,
+            "median_mfe_bps": 9.242361874282759,
+            "n": 17080,
+            "p_mfe_ge_12": 0.4117096018735363,
+            "p_mfe_ge_20": 0.21785714285714286,
+            "path_method": "full_path_every_bbo_mark_executable_side",
+            "positive_net_forward_return_rate": 0.25971896955503515,
+            "side": "SHORT"
+          },
+          "n_grid": 17497,
+          "undirected": {
+            "mean_best_side_mfe_bps": 18.337008625440284,
+            "median_best_side_mfe_bps": 16.82338392606286,
+            "n": 16723,
+            "note": "best_side is an oracle upper bound \u2014 not a tradable signal",
+            "p_best_side_mfe_ge_12": 0.7265442803324762,
+            "p_best_side_mfe_ge_20": 0.370866471326915
+          }
+        },
+        "block_1": {
+          "LONG": {
+            "mean_gross_bps": 2.7092567966330283,
+            "mean_mae_bps": 8.075196623205848,
+            "mean_mfe_bps": 11.026458036490762,
+            "mean_net_bps": -9.290743203366972,
+            "median_mae_bps": 6.69029389340208,
+            "median_mfe_bps": 8.480068763132886,
+            "n": 17168,
+            "p_mfe_ge_12": 0.3666123019571295,
+            "p_mfe_ge_20": 0.1946062441752097,
+            "path_method": "full_path_every_bbo_mark_executable_side",
+            "positive_net_forward_return_rate": 0.24598089468779125,
+            "side": "LONG"
+          },
+          "SHORT": {
+            "mean_gross_bps": -2.8551842760404313,
+            "mean_mae_bps": 11.162178717470232,
+            "mean_mfe_bps": 7.959597990846672,
+            "mean_net_bps": -14.855184276040431,
+            "median_mae_bps": 8.63856221026984,
+            "median_mfe_bps": 6.357250916648156,
+            "n": 16880,
+            "p_mfe_ge_12": 0.24804502369668247,
+            "p_mfe_ge_20": 0.07482227488151659,
+            "path_method": "full_path_every_bbo_mark_executable_side",
+            "positive_net_forward_return_rate": 0.13406398104265402,
+            "side": "SHORT"
+          },
+          "n_grid": 17426,
+          "undirected": {
+            "mean_best_side_mfe_bps": 15.756666104609641,
+            "median_best_side_mfe_bps": 13.3371646786427,
+            "n": 16625,
+            "note": "best_side is an oracle upper bound \u2014 not a tradable signal",
+            "p_best_side_mfe_ge_12": 0.5938045112781954,
+            "p_best_side_mfe_ge_20": 0.2717593984962406
+          }
+        },
+        "block_2": {
+          "LONG": {
+            "mean_gross_bps": -3.6756593492178005,
+            "mean_mae_bps": 16.921720823903893,
+            "mean_mfe_bps": 13.159888643905724,
+            "mean_net_bps": -15.675659349217803,
+            "median_mae_bps": 10.228771415216753,
+            "median_mfe_bps": 10.182031250152455,
+            "n": 16905,
+            "p_mfe_ge_12": 0.4538893818396924,
+            "p_mfe_ge_20": 0.25075421472937,
+            "path_method": "full_path_every_bbo_mark_executable_side",
+            "positive_net_forward_return_rate": 0.25625554569653947,
+            "side": "LONG"
+          },
+          "SHORT": {
+            "mean_gross_bps": 3.8430104442161395,
+            "mean_mae_bps": 13.208903409453654,
+            "mean_mfe_bps": 16.97798722697414,
+            "mean_net_bps": -8.156989555783863,
+            "median_mae_bps": 10.216151124369851,
+            "median_mfe_bps": 10.272735418280103,
+            "n": 17170,
+            "p_mfe_ge_12": 0.45934769947582993,
+            "p_mfe_ge_20": 0.2926033779848573,
+            "path_method": "full_path_every_bbo_mark_executable_side",
+            "positive_net_forward_return_rate": 0.2712288875946418,
+            "side": "SHORT"
+          },
+          "n_grid": 17510,
+          "undirected": {
+            "mean_best_side_mfe_bps": 25.35673332141681,
+            "median_best_side_mfe_bps": 21.435974246649447,
+            "n": 16568,
+            "note": "best_side is an oracle upper bound \u2014 not a tradable signal",
+            "p_best_side_mfe_ge_12": 0.8194109126026075,
+            "p_best_side_mfe_ge_20": 0.5376026074360213
+          }
+        }
+      },
+      "depth": {
+        "edges": [
+          2.8918566666666674,
+          6.410550000000006
+        ],
+        "high": {
+          "LONG": {
+            "mean_gross_bps": -1.512440889423535,
+            "mean_mae_bps": 12.666260771625176,
+            "mean_mfe_bps": 10.931950289015667,
+            "mean_net_bps": -13.512440889423532,
+            "median_mae_bps": 8.920326638370087,
+            "median_mfe_bps": 8.15759862388808,
+            "n": 16788,
+            "p_mfe_ge_12": 0.36996664284012387,
+            "p_mfe_ge_20": 0.19073147486299738,
+            "path_method": "full_path_every_bbo_mark_executable_side",
+            "positive_net_forward_return_rate": 0.22802001429592567,
+            "side": "LONG"
+          },
+          "SHORT": {
+            "mean_gross_bps": 1.5676692887201316,
+            "mean_mae_bps": 11.089121057908425,
+            "mean_mfe_bps": 12.75835677856768,
+            "mean_net_bps": -10.432330711279867,
+            "median_mae_bps": 8.3858752131548,
+            "median_mfe_bps": 8.702463978612975,
+            "n": 16698,
+            "p_mfe_ge_12": 0.38669301712779974,
+            "p_mfe_ge_20": 0.2063720206012696,
+            "path_method": "full_path_every_bbo_mark_executable_side",
+            "positive_net_forward_return_rate": 0.23062642232602706,
+            "side": "SHORT"
+          },
+          "n_grid": 17478,
+          "undirected": {
+            "mean_best_side_mfe_bps": 19.984744321960484,
+            "median_best_side_mfe_bps": 16.527569279187244,
+            "n": 16008,
+            "note": "best_side is an oracle upper bound \u2014 not a tradable signal",
+            "p_best_side_mfe_ge_12": 0.7095827086456772,
+            "p_best_side_mfe_ge_20": 0.39511494252873564
+          }
+        },
+        "low": {
+          "LONG": {
+            "mean_gross_bps": -1.8775089733552115,
+            "mean_mae_bps": 13.4526630034373,
+            "mean_mfe_bps": 11.210399077735207,
+            "mean_net_bps": -13.87750897335521,
+            "median_mae_bps": 9.370798471732327,
+            "median_mfe_bps": 8.393100189090363,
+            "n": 17198,
+            "p_mfe_ge_12": 0.3816722874752878,
+            "p_mfe_ge_20": 0.19513896964763344,
+            "path_method": "full_path_every_bbo_mark_executable_side",
+            "positive_net_forward_return_rate": 0.21566461216420513,
+            "side": "LONG"
+          },
+          "SHORT": {
+            "mean_gross_bps": 1.8259749857361682,
+            "mean_mae_bps": 11.326292112910451,
+            "mean_mfe_bps": 13.392569638071697,
+            "mean_net_bps": -10.17402501426383,
+            "median_mae_bps": 8.48391448660101,
+            "median_mfe_bps": 9.220601491279144,
+            "n": 17200,
+            "p_mfe_ge_12": 0.4094186046511628,
+            "p_mfe_ge_20": 0.2258720930232558,
+            "path_method": "full_path_every_bbo_mark_executable_side",
+            "positive_net_forward_return_rate": 0.24046511627906977,
+            "side": "SHORT"
+          },
+          "n_grid": 17478,
+          "undirected": {
+            "mean_best_side_mfe_bps": 20.644865315769227,
+            "median_best_side_mfe_bps": 17.75471341673708,
+            "n": 16926,
+            "note": "best_side is an oracle upper bound \u2014 not a tradable signal",
+            "p_best_side_mfe_ge_12": 0.7402812241521919,
+            "p_best_side_mfe_ge_20": 0.42089093701996927
+          }
+        },
+        "mid": {
+          "LONG": {
+            "mean_gross_bps": 0.42860155593586113,
+            "mean_mae_bps": 10.805109639841517,
+            "mean_mfe_bps": 11.47699433810979,
+            "mean_net_bps": -11.571398444064139,
+            "median_mae_bps": 7.498639460900994,
+            "median_mfe_bps": 8.736287705320544,
+            "n": 17227,
+            "p_mfe_ge_12": 0.39409067162013117,
+            "p_mfe_ge_20": 0.2090323329656934,
+            "path_method": "full_path_every_bbo_mark_executable_side",
+            "positive_net_forward_return_rate": 0.2476345271956812,
+            "side": "LONG"
+          },
+          "SHORT": {
+            "mean_gross_bps": -0.4764254101285104,
+            "mean_mae_bps": 11.57497075798269,
+            "mean_mfe_bps": 10.712472769563304,
+            "mean_net_bps": -12.476425410128511,
+            "median_mae_bps": 8.883464685422771,
+            "median_mfe_bps": 7.369902946048185,
+            "n": 17232,
+            "p_mfe_ge_12": 0.325383008356546,
+            "p_mfe_ge_20": 0.15535051067780872,
+            "path_method": "full_path_every_bbo_mark_executable_side",
+            "positive_net_forward_return_rate": 0.195508356545961,
+            "side": "SHORT"
+          },
+          "n_grid": 17477,
+          "undirected": {
+            "mean_best_side_mfe_bps": 18.80602693799043,
+            "median_best_side_mfe_bps": 15.850018904794322,
+            "n": 16982,
+            "note": "best_side is an oracle upper bound \u2014 not a tradable signal",
+            "p_best_side_mfe_ge_12": 0.6894947591567542,
+            "p_best_side_mfe_ge_20": 0.36379696148863505
+          }
+        }
+      },
+      "spread_bps": {
+        "edges": [
+          0.0019261259437968522,
+          0.001932674323993962
+        ],
+        "high": {
+          "LONG": {
+            "mean_gross_bps": 2.1304317418532532,
+            "mean_mae_bps": 12.657469554764115,
+            "mean_mfe_bps": 13.308176604506738,
+            "mean_net_bps": -9.869568258146746,
+            "median_mae_bps": 8.634633298343104,
+            "median_mfe_bps": 11.524959783905347,
+            "n": 16707,
+            "p_mfe_ge_12": 0.48009816244687853,
+            "p_mfe_ge_20": 0.25378583827138324,
+            "path_method": "full_path_every_bbo_mark_executable_side",
+            "positive_net_forward_return_rate": 0.2844316753456635,
+            "side": "LONG"
+          },
+          "SHORT": {
+            "mean_gross_bps": -2.1380200987558515,
+            "mean_mae_bps": 13.451016857870298,
+            "mean_mfe_bps": 12.674229697649693,
+            "mean_net_bps": -14.138020098755849,
+            "median_mae_bps": 11.641945665245618,
+            "median_mfe_bps": 8.60685715800226,
+            "n": 16932,
+            "p_mfe_ge_12": 0.4027876210725254,
+            "p_mfe_ge_20": 0.2248995983935743,
+            "path_method": "full_path_every_bbo_mark_executable_side",
+            "positive_net_forward_return_rate": 0.1771793054571226,
+            "side": "SHORT"
+          },
+          "n_grid": 17471,
+          "undirected": {
+            "mean_best_side_mfe_bps": 21.298521817676498,
+            "median_best_side_mfe_bps": 19.520811885754924,
+            "n": 16173,
+            "note": "best_side is an oracle upper bound \u2014 not a tradable signal",
+            "p_best_side_mfe_ge_12": 0.7974401780745687,
+            "p_best_side_mfe_ge_20": 0.4787608977926173
+          }
+        },
+        "low": {
+          "LONG": {
+            "mean_gross_bps": -2.7289663810082097,
+            "mean_mae_bps": 13.15166850466512,
+            "mean_mfe_bps": 11.597281623158649,
+            "mean_net_bps": -14.728966381008211,
+            "median_mae_bps": 8.241293053685155,
+            "median_mfe_bps": 7.611639954021379,
+            "n": 17284,
+            "p_mfe_ge_12": 0.3752603563989817,
+            "p_mfe_ge_20": 0.22246007868548948,
+            "path_method": "full_path_every_bbo_mark_executable_side",
+            "positive_net_forward_return_rate": 0.24085859754686414,
+            "side": "LONG"
+          },
+          "SHORT": {
+            "mean_gross_bps": 2.7898735819849607,
+            "mean_mae_bps": 11.690045113253607,
+            "mean_mfe_bps": 13.102194407586067,
+            "mean_net_bps": -9.21012641801504,
+            "median_mae_bps": 7.620931672810648,
+            "median_mfe_bps": 8.18552785590423,
+            "n": 17095,
+            "p_mfe_ge_12": 0.3512723018426441,
+            "p_mfe_ge_20": 0.16958174904942966,
+            "path_method": "full_path_every_bbo_mark_executable_side",
+            "positive_net_forward_return_rate": 0.23597543141269378,
+            "side": "SHORT"
+          },
+          "n_grid": 17490,
+          "undirected": {
+            "mean_best_side_mfe_bps": 21.26436425646557,
+            "median_best_side_mfe_bps": 16.03382024968723,
+            "n": 16890,
+            "note": "best_side is an oracle upper bound \u2014 not a tradable signal",
+            "p_best_side_mfe_ge_12": 0.6968028419182949,
+            "p_best_side_mfe_ge_20": 0.39242155121373595
+          }
+        },
+        "mid": {
+          "LONG": {
+            "mean_gross_bps": -2.2484267885898603,
+            "mean_mae_bps": 11.11124873107839,
+            "mean_mfe_bps": 8.782318206209169,
+            "mean_net_bps": -14.248426788589859,
+            "median_mae_bps": 8.798596083659703,
+            "median_mfe_bps": 6.037508124299638,
+            "n": 17222,
+            "p_mfe_ge_12": 0.2936360469167344,
+            "p_mfe_ge_20": 0.12042736035303682,
+            "path_method": "full_path_every_bbo_mark_executable_side",
+            "positive_net_forward_return_rate": 0.16769248635466263,
+            "side": "LONG"
+          },
+          "SHORT": {
+            "mean_gross_bps": 2.2149340056409716,
+            "mean_mae_bps": 8.878227516812371,
+            "mean_mfe_bps": 11.07446058528812,
+            "mean_net_bps": -9.785065994359028,
+            "median_mae_bps": 6.132416179695197,
+            "median_mfe_bps": 8.702827812133412,
+            "n": 17103,
+            "p_mfe_ge_12": 0.3672455124831901,
+            "p_mfe_ge_20": 0.19300707478220194,
+            "path_method": "full_path_every_bbo_mark_executable_side",
+            "positive_net_forward_return_rate": 0.2527042039408291,
+            "side": "SHORT"
+          },
+          "n_grid": 17472,
+          "undirected": {
+            "mean_best_side_mfe_bps": 16.91678758990218,
+            "median_best_side_mfe_bps": 14.441363148996393,
+            "n": 16853,
+            "note": "best_side is an oracle upper bound \u2014 not a tradable signal",
+            "p_best_side_mfe_ge_12": 0.6486678929567437,
+            "p_best_side_mfe_ge_20": 0.3118732569868866
+          }
+        }
+      },
+      "trade_count_1s": {
+        "edges": [
+          10.0,
+          40.0
+        ],
+        "high": {
+          "LONG": {
+            "mean_gross_bps": -1.453763577123779,
+            "mean_mae_bps": 13.700954996425741,
+            "mean_mfe_bps": 11.641979616945479,
+            "mean_net_bps": -13.45376357712378,
+            "median_mae_bps": 9.172209538325259,
+            "median_mfe_bps": 9.500115062301706,
+            "n": 16490,
+            "p_mfe_ge_12": 0.40703456640388114,
+            "p_mfe_ge_20": 0.19805942995755002,
+            "path_method": "full_path_every_bbo_mark_executable_side",
+            "positive_net_forward_return_rate": 0.227107337780473,
+            "side": "LONG"
+          },
+          "SHORT": {
+            "mean_gross_bps": 1.392222126781937,
+            "mean_mae_bps": 11.823265714581257,
+            "mean_mfe_bps": 13.644637509752172,
+            "mean_net_bps": -10.607777873218064,
+            "median_mae_bps": 9.697450370621226,
+            "median_mfe_bps": 9.05362252750499,
+            "n": 16621,
+            "p_mfe_ge_12": 0.4100234642921605,
+            "p_mfe_ge_20": 0.2295289092112388,
+            "path_method": "full_path_every_bbo_mark_executable_side",
+            "positive_net_forward_return_rate": 0.23753083448649298,
+            "side": "SHORT"
+          },
+          "n_grid": 17284,
+          "undirected": {
+            "mean_best_side_mfe_bps": 21.091037540655396,
+            "median_best_side_mfe_bps": 17.930176644081325,
+            "n": 15831,
+            "note": "best_side is an oracle upper bound \u2014 not a tradable signal",
+            "p_best_side_mfe_ge_12": 0.758574947887057,
+            "p_best_side_mfe_ge_20": 0.42650495862548166
+          }
+        },
+        "low": {
+          "LONG": {
+            "mean_gross_bps": -0.3143128200052713,
+            "mean_mae_bps": 10.944632939937522,
+            "mean_mfe_bps": 10.836049800528494,
+            "mean_net_bps": -12.31431282000527,
+            "median_mae_bps": 7.6610533851926235,
+            "median_mfe_bps": 7.636688445441713,
+            "n": 17486,
+            "p_mfe_ge_12": 0.35822944069541346,
+            "p_mfe_ge_20": 0.19255404323458766,
+            "path_method": "full_path_every_bbo_mark_executable_side",
+            "positive_net_forward_return_rate": 0.23801898661786572,
+            "side": "LONG"
+          },
+          "SHORT": {
+            "mean_gross_bps": 0.28352254441768043,
+            "mean_mae_bps": 10.901277490588187,
+            "mean_mfe_bps": 10.879464998384428,
+            "mean_net_bps": -11.71647745558232,
+            "median_mae_bps": 7.708275342835793,
+            "median_mfe_bps": 7.566987955975118,
+            "n": 17395,
+            "p_mfe_ge_12": 0.33015234262719173,
+            "p_mfe_ge_20": 0.1594136246047715,
+            "path_method": "full_path_every_bbo_mark_executable_side",
+            "positive_net_forward_return_rate": 0.20459902270767463,
+            "side": "SHORT"
+          },
+          "n_grid": 17533,
+          "undirected": {
+            "mean_best_side_mfe_bps": 18.57325440002631,
+            "median_best_side_mfe_bps": 15.225495742489745,
+            "n": 17348,
+            "note": "best_side is an oracle upper bound \u2014 not a tradable signal",
+            "p_best_side_mfe_ge_12": 0.6633617708093152,
+            "p_best_side_mfe_ge_20": 0.3524325570670971
+          }
+        },
+        "mid": {
+          "LONG": {
+            "mean_gross_bps": -1.2083368691718332,
+            "mean_mae_bps": 12.347456544288448,
+            "mean_mfe_bps": 11.172523963452472,
+            "mean_net_bps": -13.208336869171832,
+            "median_mae_bps": 8.685274155566946,
+            "median_mfe_bps": 8.245115107214373,
+            "n": 17237,
+            "p_mfe_ge_12": 0.3822010790740848,
+            "p_mfe_ge_20": 0.20455995822939027,
+            "path_method": "full_path_every_bbo_mark_executable_side",
+            "positive_net_forward_return_rate": 0.2260254104542554,
+            "side": "LONG"
+          },
+          "SHORT": {
+            "mean_gross_bps": 1.2447090242484669,
+            "mean_mae_bps": 11.294615079919119,
+            "mean_mfe_bps": 12.384758462778029,
+            "mean_net_bps": -10.755290975751532,
+            "median_mae_bps": 8.39695804528899,
+            "median_mfe_bps": 8.659985204570482,
+            "n": 17114,
+            "p_mfe_ge_12": 0.3826107280588992,
+            "p_mfe_ge_20": 0.19983639125861868,
+            "path_method": "full_path_every_bbo_mark_executable_side",
+            "positive_net_forward_return_rate": 0.2249035877059717,
+            "side": "SHORT"
+          },
+          "n_grid": 17616,
+          "undirected": {
+            "mean_best_side_mfe_bps": 19.872957774023703,
+            "median_best_side_mfe_bps": 16.922504853894775,
+            "n": 16737,
+            "note": "best_side is an oracle upper bound \u2014 not a tradable signal",
+            "p_best_side_mfe_ge_12": 0.7218139451514608,
+            "p_best_side_mfe_ge_20": 0.4039553085977176
+          }
+        }
+      },
+      "vol_5s_bps": {
+        "edges": [
+          2.7792994436832403,
+          5.059208610889034
+        ],
+        "high": {
+          "LONG": {
+            "mean_gross_bps": -1.8208164588073201,
+            "mean_mae_bps": 14.454518986640798,
+            "mean_mfe_bps": 11.895495985368537,
+            "mean_net_bps": -13.82081645880732,
+            "median_mae_bps": 9.990275515503676,
+            "median_mfe_bps": 9.71052146670656,
+            "n": 16766,
+            "p_mfe_ge_12": 0.4192413217225337,
+            "p_mfe_ge_20": 0.20237385184301562,
+            "path_method": "full_path_every_bbo_mark_executable_side",
+            "positive_net_forward_return_rate": 0.21907431707026123,
+            "side": "LONG"
+          },
+          "SHORT": {
+            "mean_gross_bps": 1.812439402306546,
+            "mean_mae_bps": 12.061751108294139,
+            "mean_mfe_bps": 14.47794988726484,
+            "mean_net_bps": -10.187560597693453,
+            "median_mae_bps": 9.863858147104132,
+            "median_mfe_bps": 9.953246765194857,
+            "n": 16947,
+            "p_mfe_ge_12": 0.44556558682952735,
+            "p_mfe_ge_20": 0.2547943588835782,
+            "path_method": "full_path_every_bbo_mark_executable_side",
+            "positive_net_forward_return_rate": 0.2523160441376055,
+            "side": "SHORT"
+          },
+          "n_grid": 17471,
+          "undirected": {
+            "mean_best_side_mfe_bps": 21.889255265957157,
+            "median_best_side_mfe_bps": 18.818547119804183,
+            "n": 16245,
+            "note": "best_side is an oracle upper bound \u2014 not a tradable signal",
+            "p_best_side_mfe_ge_12": 0.7924899969221298,
+            "p_best_side_mfe_ge_20": 0.45614035087719296
+          }
+        },
+        "low": {
+          "LONG": {
+            "mean_gross_bps": -0.2990652333404375,
+            "mean_mae_bps": 10.738646024665023,
+            "mean_mfe_bps": 10.558911289598186,
+            "mean_net_bps": -12.299065233340437,
+            "median_mae_bps": 7.981920487822144,
+            "median_mfe_bps": 7.473943770900437,
+            "n": 17279,
+            "p_mfe_ge_12": 0.34012384975982407,
+            "p_mfe_ge_20": 0.18328606979570577,
+            "path_method": "full_path_every_bbo_mark_executable_side",
+            "positive_net_forward_return_rate": 0.23496730134845767,
+            "side": "LONG"
+          },
+          "SHORT": {
+            "mean_gross_bps": 0.24800087864314607,
+            "mean_mae_bps": 10.65622698807508,
+            "mean_mfe_bps": 10.653309522123076,
+            "mean_net_bps": -11.751999121356855,
+            "median_mae_bps": 7.477797759665603,
+            "median_mfe_bps": 7.880120223662465,
+            "n": 17149,
+            "p_mfe_ge_12": 0.3180360370867106,
+            "p_mfe_ge_20": 0.1535949618053531,
+            "path_method": "full_path_every_bbo_mark_executable_side",
+            "positive_net_forward_return_rate": 0.20041984955390985,
+            "side": "SHORT"
+          },
+          "n_grid": 17482,
+          "undirected": {
+            "mean_best_side_mfe_bps": 18.125300555497283,
+            "median_best_side_mfe_bps": 14.571588724248585,
+            "n": 16947,
+            "note": "best_side is an oracle upper bound \u2014 not a tradable signal",
+            "p_best_side_mfe_ge_12": 0.6408213843158082,
+            "p_best_side_mfe_ge_20": 0.33722782793414763
+          }
+        },
+        "mid": {
+          "LONG": {
+            "mean_gross_bps": -0.8504998285208059,
+            "mean_mae_bps": 11.78018277857068,
+            "mean_mfe_bps": 11.1922700599864,
+            "mean_net_bps": -12.850499828520807,
+            "median_mae_bps": 8.181296135371824,
+            "median_mfe_bps": 8.17807094938508,
+            "n": 17168,
+            "p_mfe_ge_12": 0.38781453867660765,
+            "p_mfe_ge_20": 0.20963420316868592,
+            "path_method": "full_path_every_bbo_mark_executable_side",
+            "positive_net_forward_return_rate": 0.23706896551724138,
+            "side": "LONG"
+          },
+          "SHORT": {
+            "mean_gross_bps": 0.8456951539060726,
+            "mean_mae_bps": 11.28825473862933,
+            "mean_mfe_bps": 11.737533655870921,
+            "mean_net_bps": -11.154304846093929,
+            "median_mae_bps": 8.275718881391803,
+            "median_mfe_bps": 8.061628210035089,
+            "n": 17034,
+            "p_mfe_ge_12": 0.3581660208993777,
+            "p_mfe_ge_20": 0.1794058940941646,
+            "path_method": "full_path_every_bbo_mark_executable_side",
+            "positive_net_forward_return_rate": 0.21386638487730422,
+            "side": "SHORT"
+          },
+          "n_grid": 17480,
+          "undirected": {
+            "mean_best_side_mfe_bps": 19.49021206602011,
+            "median_best_side_mfe_bps": 16.62156209182435,
+            "n": 16724,
+            "note": "best_side is an oracle upper bound \u2014 not a tradable signal",
+            "p_best_side_mfe_ge_12": 0.7093996651518776,
+            "p_best_side_mfe_ge_20": 0.38878258789763215
+          }
+        }
+      }
+    },
+    "decision_stride_ms": 100,
+    "enrichment_1m_descriptive": {
+      "depth": {
+        "p_best_side_mfe_ge_12_low_mid_high": [
+          0.7402812241521919,
+          0.6894947591567542,
+          0.7095827086456772
+        ],
+        "spread_low_to_high": -0.0306985155065147
+      },
+      "spread_bps": {
+        "p_best_side_mfe_ge_12_low_mid_high": [
+          0.6968028419182949,
+          0.6486678929567437,
+          0.7974401780745687
+        ],
+        "spread_low_to_high": 0.1006373361562738
+      },
+      "trade_count_1s": {
+        "p_best_side_mfe_ge_12_low_mid_high": [
+          0.6633617708093152,
+          0.7218139451514608,
+          0.758574947887057
+        ],
+        "spread_low_to_high": 0.0952131770777418
+      },
+      "vol_5s_bps": {
+        "p_best_side_mfe_ge_12_low_mid_high": [
+          0.6408213843158082,
+          0.7093996651518776,
+          0.7924899969221298
+        ],
+        "spread_low_to_high": 0.1516686126063217
+      }
+    },
+    "freshness_max_ms": 2000,
+    "horizons": {
+      "15m": {
+        "LONG": {
+          "frac_adverse_before_favourable_among_both_reach_12": 0.5318470142251248,
+          "frac_adverse_before_favourable_or_only_adverse": 0.44183901685458027,
+          "frac_reach_mae12": 0.7294274976366697,
+          "frac_reach_mfe12": 0.8848769915381246,
+          "mean_gross_bps": -0.04619982696149204,
+          "mean_mae_bps": 58.04044289573704,
+          "mean_mfe_bps": 61.82867819159828,
+          "mean_n_marks": 409692.86564755253,
+          "mean_net_bps": -12.046199826961493,
+          "median_mae_bps": 30.16116621379671,
+          "median_mfe_bps": 54.95622632103609,
+          "median_time_to_mae12_ms": 73726.0,
+          "median_time_to_mfe12_ms": 71990.0,
+          "median_time_to_mfe20_ms": 134797.0,
+          "n": 43371,
+          "p_mfe_ge_12": 0.8848769915381246,
+          "p_mfe_ge_20": 0.8061146849277167,
+          "path_method": "full_path_every_bbo_mark_executable_side",
+          "positive_net_forward_return_rate": 0.5474625902100482,
+          "side": "LONG"
+        },
+        "SHORT": {
+          "frac_adverse_before_favourable_among_both_reach_12": 0.47384861529084604,
+          "frac_adverse_before_favourable_or_only_adverse": 0.5636473767589227,
+          "frac_reach_mae12": 0.8854254030379275,
+          "frac_reach_mfe12": 0.7261438822104184,
+          "mean_gross_bps": -0.004800804504050111,
+          "mean_mae_bps": 61.937832863977654,
+          "mean_mfe_bps": 58.05225271864267,
+          "mean_n_marks": 409817.6078650638,
+          "mean_net_bps": -12.004800804504052,
+          "median_mae_bps": 55.26719022680928,
+          "median_mfe_bps": 30.09966743893084,
+          "median_time_to_mae12_ms": 70837.5,
+          "median_time_to_mfe12_ms": 74738.0,
+          "median_time_to_mfe20_ms": 157033.5,
+          "n": 42924,
+          "p_mfe_ge_12": 0.7261438822104184,
+          "p_mfe_ge_20": 0.6322803093840276,
+          "path_method": "full_path_every_bbo_mark_executable_side",
+          "positive_net_forward_return_rate": 0.33503401360544216,
+          "side": "SHORT"
+        },
+        "n_grid": 44109,
+        "undirected": {
+          "mean_best_side_mfe_bps": 99.68546616490242,
+          "median_best_side_mfe_bps": 85.48579532577595,
+          "n": 42190,
+          "note": "best_side is an oracle upper bound \u2014 not a tradable signal",
+          "p_best_side_mfe_ge_12": 1.0,
+          "p_best_side_mfe_ge_20": 1.0,
+          "p_both_sides_mfe_ge_12": 0.611140080587817,
+          "p_either_side_mfe_ge_12": 1.0
+        }
+      },
+      "15s": {
+        "LONG": {
+          "frac_adverse_before_favourable_among_both_reach_12": 0.3317757009345794,
+          "frac_adverse_before_favourable_or_only_adverse": 0.09829535469509695,
+          "frac_reach_mae12": 0.10108761447288775,
+          "frac_reach_mfe12": 0.09077773221642942,
+          "mean_gross_bps": -0.17521855361773844,
+          "mean_mae_bps": 5.007255247227057,
+          "mean_mfe_bps": 4.868418635081889,
+          "mean_n_marks": 6921.284771444751,
+          "mean_net_bps": -12.17521855361774,
+          "median_mae_bps": 3.0505706453059958,
+          "median_mfe_bps": 3.507170463446426,
+          "median_time_to_mae12_ms": 8116.0,
+          "median_time_to_mfe12_ms": 9029.0,
+          "median_time_to_mfe20_ms": 11264.0,
+          "n": 51213,
+          "p_mfe_ge_12": 0.09077773221642942,
+          "p_mfe_ge_20": 0.022162341592954913,
+          "path_method": "full_path_every_bbo_mark_executable_side",
+          "positive_net_forward_return_rate": 0.05527893308339679,
+          "side": "LONG"
+        },
+        "SHORT": {
+          "frac_adverse_before_favourable_among_both_reach_12": 0.6842105263157895,
+          "frac_adverse_before_favourable_or_only_adverse": 0.09225503618228047,
+          "frac_reach_mae12": 0.09366321142186583,
+          "frac_reach_mfe12": 0.09939370232740075,
+          "mean_gross_bps": 0.12484859063737785,
+          "mean_mae_bps": 4.978470178703915,
+          "mean_mfe_bps": 4.9258606497328215,
+          "mean_n_marks": 6934.751515744181,
+          "mean_net_bps": -11.875151409362621,
+          "median_mae_bps": 3.637035412024434,
+          "median_mfe_bps": 2.961741944757764,
+          "median_time_to_mae12_ms": 8959.0,
+          "median_time_to_mfe12_ms": 8148.0,
+          "median_time_to_mfe20_ms": 9544.0,
+          "n": 51130,
+          "p_mfe_ge_12": 0.09939370232740075,
+          "p_mfe_ge_20": 0.040543712106395464,
+          "path_method": "full_path_every_bbo_mark_executable_side",
+          "positive_net_forward_return_rate": 0.06504987287306865,
+          "side": "SHORT"
+        },
+        "n_grid": 52433,
+        "undirected": {
+          "mean_best_side_mfe_bps": 8.488525855890481,
+          "median_best_side_mfe_bps": 6.629576871735383,
+          "n": 49916,
+          "note": "best_side is an oracle upper bound \u2014 not a tradable signal",
+          "p_best_side_mfe_ge_12": 0.18545155861847903,
+          "p_best_side_mfe_ge_20": 0.061924032374388975,
+          "p_both_sides_mfe_ge_12": 0.004207067874028368,
+          "p_either_side_mfe_ge_12": 0.18545155861847903
+        }
+      },
+      "1m": {
+        "LONG": {
+          "frac_adverse_before_favourable_among_both_reach_12": 0.38344519015659956,
+          "frac_adverse_before_favourable_or_only_adverse": 0.34836857829066836,
+          "frac_reach_mae12": 0.3752758088766524,
+          "frac_reach_mfe12": 0.38201237966922463,
+          "mean_gross_bps": -0.9821087999394327,
+          "mean_mae_bps": 12.304292033911468,
+          "mean_mfe_bps": 11.20879866935158,
+          "mean_n_marks": 27715.806474918478,
+          "mean_net_bps": -12.982108799939432,
+          "median_mae_bps": 8.559384555806275,
+          "median_mfe_bps": 8.43464970397113,
+          "median_time_to_mae12_ms": 27181.0,
+          "median_time_to_mfe12_ms": 27049.0,
+          "median_time_to_mfe20_ms": 35612.0,
+          "n": 51213,
+          "p_mfe_ge_12": 0.38201237966922463,
+          "p_mfe_ge_20": 0.19836760197606076,
+          "path_method": "full_path_every_bbo_mark_executable_side",
+          "positive_net_forward_return_rate": 0.2304688262745787,
+          "side": "LONG"
+        },
+        "SHORT": {
+          "frac_adverse_before_favourable_among_both_reach_12": 0.6204766107678729,
+          "frac_adverse_before_favourable_or_only_adverse": 0.36958732642284375,
+          "frac_reach_mae12": 0.3864071973401134,
+          "frac_reach_mfe12": 0.37367494621552905,
+          "mean_gross_bps": 0.9656551705530289,
+          "mean_mae_bps": 11.332647445111919,
+          "mean_mfe_bps": 12.282193820232175,
+          "mean_n_marks": 27772.919401525523,
+          "mean_net_bps": -11.034344829446969,
+          "median_mae_bps": 8.603850104692746,
+          "median_mfe_bps": 8.455498478785724,
+          "median_time_to_mae12_ms": 26572.0,
+          "median_time_to_mfe12_ms": 27284.0,
+          "median_time_to_mfe20_ms": 32587.5,
+          "n": 51130,
+          "p_mfe_ge_12": 0.37367494621552905,
+          "p_mfe_ge_20": 0.19573635830236652,
+          "path_method": "full_path_every_bbo_mark_executable_side",
+          "positive_net_forward_return_rate": 0.22210052806571484,
+          "side": "SHORT"
+        },
+        "n_grid": 52433,
+        "undirected": {
+          "mean_best_side_mfe_bps": 19.80757125774515,
+          "median_best_side_mfe_bps": 16.624969673293446,
+          "n": 49916,
+          "note": "best_side is an oracle upper bound \u2014 not a tradable signal",
+          "p_best_side_mfe_ge_12": 0.7131581056174373,
+          "p_best_side_mfe_ge_20": 0.39320057696930844,
+          "p_both_sides_mfe_ge_12": 0.04311242888051927,
+          "p_either_side_mfe_ge_12": 0.7131581056174373
+        }
+      },
+      "1s": {
+        "LONG": {
+          "frac_adverse_before_favourable_among_both_reach_12": null,
+          "frac_adverse_before_favourable_or_only_adverse": 0.0023041024739812155,
+          "frac_reach_mae12": 0.0023041024739812155,
+          "frac_reach_mfe12": 0.0011520512369906078,
+          "mean_gross_bps": -0.03888863591693887,
+          "mean_mae_bps": 0.6996996432572351,
+          "mean_mfe_bps": 0.6337789186101319,
+          "mean_n_marks": 465.02509128541584,
+          "mean_net_bps": -12.038888635916939,
+          "median_mae_bps": 0.0019359922254496376,
+          "median_mfe_bps": -0.001922104043114575,
+          "median_time_to_mae12_ms": 554.0,
+          "median_time_to_mfe12_ms": 612.0,
+          "median_time_to_mfe20_ms": 781.0,
+          "n": 51213,
+          "p_mfe_ge_12": 0.0011520512369906078,
+          "p_mfe_ge_20": 9.763146076191591e-05,
+          "path_method": "full_path_every_bbo_mark_executable_side",
+          "positive_net_forward_return_rate": 0.0010153671919239256,
+          "side": "LONG"
+        },
+        "SHORT": {
+          "frac_adverse_before_favourable_among_both_reach_12": null,
+          "frac_adverse_before_favourable_or_only_adverse": 0.0012125953451985136,
+          "frac_reach_mae12": 0.0012125953451985136,
+          "frac_reach_mfe12": 0.002327400743203599,
+          "mean_gross_bps": -0.023891185175496724,
+          "mean_mae_bps": 0.694245296921362,
+          "mean_mfe_bps": 0.6435567939930484,
+          "mean_n_marks": 466.09380011734794,
+          "mean_net_bps": -12.023891185175495,
+          "median_mae_bps": 0.0019359727342945778,
+          "median_mfe_bps": -0.001924293667757865,
+          "median_time_to_mae12_ms": 597.0,
+          "median_time_to_mfe12_ms": 548.0,
+          "median_time_to_mfe20_ms": 627.0,
+          "n": 51130,
+          "p_mfe_ge_12": 0.002327400743203599,
+          "p_mfe_ge_20": 0.001056131429689028,
+          "path_method": "full_path_every_bbo_mark_executable_side",
+          "positive_net_forward_return_rate": 0.0016819870917269704,
+          "side": "SHORT"
+        },
+        "n_grid": 52433,
+        "undirected": {
+          "mean_best_side_mfe_bps": 1.2536776212530276,
+          "median_best_side_mfe_bps": 0.8056849748619139,
+          "n": 49916,
+          "note": "best_side is an oracle upper bound \u2014 not a tradable signal",
+          "p_best_side_mfe_ge_12": 0.0033055533295937175,
+          "p_best_side_mfe_ge_20": 0.0010016828271496114,
+          "p_both_sides_mfe_ge_12": 0.0,
+          "p_either_side_mfe_ge_12": 0.0033055533295937175
+        }
+      },
+      "5m": {
+        "LONG": {
+          "frac_adverse_before_favourable_among_both_reach_12": 0.5195530726256983,
+          "frac_adverse_before_favourable_or_only_adverse": 0.47573727636630997,
+          "frac_reach_mae12": 0.6373253819132424,
+          "frac_reach_mfe12": 0.6984315006943878,
+          "mean_gross_bps": -3.0824973175929062,
+          "mean_mae_bps": 32.730267407706854,
+          "mean_mfe_bps": 29.82797255179815,
+          "mean_n_marks": 138463.6130422351,
+          "mean_net_bps": -15.082497317592903,
+          "median_mae_bps": 19.96023015379295,
+          "median_mfe_bps": 24.447958305708926,
+          "median_time_to_mae12_ms": 49379.0,
+          "median_time_to_mfe12_ms": 53256.5,
+          "median_time_to_mfe20_ms": 84107.0,
+          "n": 48964,
+          "p_mfe_ge_12": 0.6984315006943878,
+          "p_mfe_ge_20": 0.5623723551997386,
+          "path_method": "full_path_every_bbo_mark_executable_side",
+          "positive_net_forward_return_rate": 0.3930030226288702,
+          "side": "LONG"
+        },
+        "SHORT": {
+          "frac_adverse_before_favourable_among_both_reach_12": 0.48884713298581645,
+          "frac_adverse_before_favourable_or_only_adverse": 0.5278233412613795,
+          "frac_reach_mae12": 0.7007299270072993,
+          "frac_reach_mfe12": 0.6369843352743377,
+          "mean_gross_bps": 3.2839008866120647,
+          "mean_mae_bps": 29.826481037991588,
+          "mean_mfe_bps": 32.83583992488258,
+          "mean_n_marks": 138605.21547199212,
+          "mean_net_bps": -8.716099113387937,
+          "median_mae_bps": 24.455213693224433,
+          "median_mfe_bps": 20.18451870473369,
+          "median_time_to_mae12_ms": 52615.5,
+          "median_time_to_mfe12_ms": 49599.0,
+          "median_time_to_mfe20_ms": 80387.5,
+          "n": 48772,
+          "p_mfe_ge_12": 0.6369843352743377,
+          "p_mfe_ge_20": 0.501927335356352,
+          "path_method": "full_path_every_bbo_mark_executable_side",
+          "positive_net_forward_return_rate": 0.3387394406626753,
+          "side": "SHORT"
+        },
+        "n_grid": 50055,
+        "undirected": {
+          "mean_best_side_mfe_bps": 53.23750219408038,
+          "median_best_side_mfe_bps": 43.737242739470446,
+          "n": 47687,
+          "note": "best_side is an oracle upper bound \u2014 not a tradable signal",
+          "p_best_side_mfe_ge_12": 0.9994128378803447,
+          "p_best_side_mfe_ge_20": 0.9459810849917168,
+          "p_both_sides_mfe_ge_12": 0.33564703168578436,
+          "p_either_side_mfe_ge_12": 0.9994128378803447
+        }
+      },
+      "5s": {
+        "LONG": {
+          "frac_adverse_before_favourable_among_both_reach_12": 0.36363636363636365,
+          "frac_adverse_before_favourable_or_only_adverse": 0.02448597035908851,
+          "frac_reach_mae12": 0.024759338449221877,
+          "frac_reach_mfe12": 0.016363032823697107,
+          "mean_gross_bps": -0.08003067350816738,
+          "mean_mae_bps": 2.4256801625877067,
+          "mean_mfe_bps": 2.325228702277079,
+          "mean_n_marks": 2310.4391658367995,
+          "mean_net_bps": -12.080030673508167,
+          "median_mae_bps": 1.2780433503814959,
+          "median_mfe_bps": 1.3027001876882705,
+          "median_time_to_mae12_ms": 3118.5,
+          "median_time_to_mfe12_ms": 3609.0,
+          "median_time_to_mfe20_ms": 2772.0,
+          "n": 51213,
+          "p_mfe_ge_12": 0.016363032823697107,
+          "p_mfe_ge_20": 0.0015230507878858884,
+          "path_method": "full_path_every_bbo_mark_executable_side",
+          "positive_net_forward_return_rate": 0.010622302930896452,
+          "side": "LONG"
+        },
+        "SHORT": {
+          "frac_adverse_before_favourable_among_both_reach_12": 0.7083333333333334,
+          "frac_adverse_before_favourable_or_only_adverse": 0.01721103070604342,
+          "frac_reach_mae12": 0.01734793663211422,
+          "frac_reach_mfe12": 0.0246235087033053,
+          "mean_gross_bps": 0.01927613707631604,
+          "mean_mae_bps": 2.4172110316598463,
+          "mean_mfe_bps": 2.3456668880545934,
+          "mean_n_marks": 2314.982886759241,
+          "mean_net_bps": -11.980723862923686,
+          "median_mae_bps": 1.4338237780655265,
+          "median_mfe_bps": 1.1755342754697733,
+          "median_time_to_mae12_ms": 3559.0,
+          "median_time_to_mfe12_ms": 3099.0,
+          "median_time_to_mfe20_ms": 2980.5,
+          "n": 51130,
+          "p_mfe_ge_12": 0.0246235087033053,
+          "p_mfe_ge_20": 0.00696264424017211,
+          "path_method": "full_path_every_bbo_mark_executable_side",
+          "positive_net_forward_return_rate": 0.017152356737727362,
+          "side": "SHORT"
+        },
+        "n_grid": 52433,
+        "undirected": {
+          "mean_best_side_mfe_bps": 4.249837081857147,
+          "median_best_side_mfe_bps": 3.2946536616034714,
+          "n": 49916,
+          "note": "best_side is an oracle upper bound \u2014 not a tradable signal",
+          "p_best_side_mfe_ge_12": 0.040087346742527445,
+          "p_best_side_mfe_ge_20": 0.008253866495712798,
+          "p_both_sides_mfe_ge_12": 0.00040067313085984454,
+          "p_either_side_mfe_ge_12": 0.040087346742527445
+        }
+      }
+    },
+    "n_decision_grid": 52433,
+    "no_gap_carry": true,
+    "q_policy": 0.001,
+    "rt_cost_bps": 12.0
+  },
+  "hypothesis": "H4_cost_aware_opportunity_availability",
+  "n_agg_trades": 211573,
+  "n_bbo": 2491612,
+  "ofi_integrity": {
+    "agreement_with_mid_sign_both_nonzero": {
+      "agree": 0.9999679959034756,
+      "disagree_frac": 3.200409652437397e-05,
+      "n": 93738
+    },
+    "among_mid_moves": {
+      "frac_price_component_dominates_abs": 0.9999679959034756,
+      "mean_abs_ofi_price": 0.25312602829162134,
+      "mean_abs_ofi_qty": 4.833685378395003e-07,
+      "mean_abs_ofi_total": 0.2531264967249141,
+      "n": 93738
+    },
+    "calculation_status": "CORRECT_NO_FIX",
+    "definition": "Cont/CKS L1 OFI: bid side uses +bq on bid\u2191, -prev_bq on bid\u2193, \u0394bq on bid flat; ask side uses -aq on ask\u2193, +prev_aq on ask\u2191, -\u0394aq on ask flat. Uses BOTH price and displayed-qty changes.",
+    "frac_ofi_events_with_price_change": 0.037621442512494926,
+    "metric_naming": {
+      "not_used": "opportunity_HIT / HIT rate as directional success label",
+      "positive_net_forward_return_rate": "P(net_bps > 0) after frozen RT cost; NOT opportunity HIT"
+    },
+    "n_eligible": 2491611,
+    "n_price_change_events": 93738,
+    "n_qty_only_nonzero_ofi": 2397873,
+    "qty_only_ofi_mid_sign_zero_frac": 1.0,
+    "why_near_100pct_agreement": "Agreement set requires mid_sign\u22600 AND ofi_sign\u22600. Mid moves only when bid and/or ask price changes. On those events Cont price-change terms dominate |OFI| and share mid's sign by construction. Qty-only OFI events leave mid unchanged (mid_sign=0) so they are excluded from the agreement denominator \u2014 hence ~99.997% is structural redundancy, not a bug."
+  },
+  "ok": true,
+  "rt_cost_bps": 12.0,
+  "rules_ref": ".cursor/rules/chronosentiment-core.mdc",
+  "session_id": "8a052e8f-6a37-4d3a-9d2e-7eaa7635b06b",
+  "session_span_ms": 5376432,
+  "verdict": {
+    "decision": "HOLD",
+    "headline_1m": {
+      "max_tertile_enrichment_delta": 0.1516686126063217,
+      "mean_net_long": -12.982108799939432,
+      "mean_net_short": -11.034344829446969,
+      "p_best_side_mfe_ge_12": 0.7131581056174373,
+      "p_long_mfe_ge_12": 0.38201237966922463,
+      "p_short_mfe_ge_12": 0.37367494621552905
+    },
+    "immutable": {
+      "Freeze": "untouched",
+      "H3": "REJECT",
+      "V0_2": "HOLD",
+      "V1": "preserved",
+      "no_more_OFI_QI_microprice_candidates": true
+    },
+    "ofi_calc": "CORRECT_NO_FIX",
+    "reasons": [
+      "oracle availability exists with some tertile separation, but no directional selection and mean nets remain cost-dominated \u2014 do not ADVANCE engine"
+    ]
+  }
+}
