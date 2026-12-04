@@ -265,7 +265,7 @@ fn select_mixed_cohort(
 
 /// Solves an exact compact INRC-II MILP over `subset` nurses and days `[d_start .. d_end)`.
 /// Days outside `[d_start .. d_end)` and nurses outside `subset` remain fixed.
-pub fn solve_nurse_subset_mip(
+fn solve_nurse_subset_mip(
     prob: &HorizonProblem,
     state: &mut HorizonState,
     subset: &[usize],
