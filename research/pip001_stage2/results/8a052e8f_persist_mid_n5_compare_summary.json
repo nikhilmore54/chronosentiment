@@ -1,0 +1,95 @@
+{
+  "candidate_proposal_version": "pip001_proposal_v0.2.0-candidate_persist_mid",
+  "dataset_slice_hash": "739d8e376671cf029608ba60c02e2c8069f7dccf9e2d93db88ff95569779e11e",
+  "delta_persist_mid_minus_v1": {
+    "delta_churn_invalidation_per_filled": 6.492241771083318e-05,
+    "delta_coverage_proposal_per_valid_bbo": -0.006545561668510186,
+    "delta_hold_ms_p50": 3.0,
+    "delta_invalidations": -15133,
+    "delta_n_actionable_proposals": -16309,
+    "delta_n_entry_filled": -15134,
+    "delta_n_episodes": -31711,
+    "note": "Outcomes temporally dependent; not i.i.d. trial counts."
+  },
+  "freeze_policy_version": "pip001_label_spec_freeze_v1.0.0-20261204",
+  "min_mid_excursion_bps": 0.0,
+  "n_rows_labeled": 2491612,
+  "ok": true,
+  "persist_n": 5,
+  "summaries": [
+    {
+      "churn_invalidation_per_filled": 0.9999350775822892,
+      "coverage_proposal_per_valid_bbo": 0.006763894217879831,
+      "forecast_classes": {
+        "ACTIONABLE_PROPOSAL": 16853,
+        "ACTIVE_ASSOCIATED": 2074270,
+        "ACTIVE_INVALIDATION": 15402,
+        "ENTRY_FILLED": 15403,
+        "ENTRY_INSUFF_LIQ": 16852,
+        "NON_ACTIONABLE": 352832
+      },
+      "forecast_digest": "8b2b5d5acac8ea08c13c413c9a1588ad957a594952a46ce4a549c49ae43cc835",
+      "forecast_reconcile_ok": true,
+      "freeze_policy_version": "pip001_label_spec_freeze_v1.0.0-20261204",
+      "hold_ms_p50": 5.0,
+      "hold_ms_p90": 927.7,
+      "invalidation_share_of_completed": 1.0,
+      "label": "v1",
+      "n_actionable_proposals": 16853,
+      "n_entry_filled": 15403,
+      "n_episodes": 32255,
+      "n_forecast_records": 2491612,
+      "n_forecasts_counter": 2459357,
+      "n_non_actionable": 352832,
+      "n_rejects_insuff_liq": 16852,
+      "n_valid_bbo": 2491612,
+      "outcome_digest": "c2aa93045a2ea1d6e8b5daa8732733de93070eac4d027c0f9914ae2eb603b0cb",
+      "outcomes": {
+        "INSUFFICIENT_DISPLAYED_LIQUIDITY": 16852,
+        "MISS": 15402,
+        "RIGHT_CENSORED": 1
+      },
+      "proposal_policy_version": "pip001_proposal_v0.1.0",
+      "reasons": {
+        "INVALIDATION": 15402
+      }
+    },
+    {
+      "churn_invalidation_per_filled": 1.0,
+      "coverage_proposal_per_valid_bbo": 0.00021833254936964503,
+      "forecast_classes": {
+        "ACTIONABLE_PROPOSAL": 544,
+        "ACTIVE_ASSOCIATED": 44192,
+        "ACTIVE_INVALIDATION": 269,
+        "ENTRY_FILLED": 269,
+        "ENTRY_INSUFF_LIQ": 275,
+        "NON_ACTIONABLE": 2446063
+      },
+      "forecast_digest": "2fd28086af500f2e9f8daa75d54012bd14c0834ae4f4894a68e1508eb003f532",
+      "forecast_reconcile_ok": true,
+      "freeze_policy_version": "pip001_label_spec_freeze_v1.0.0-20261204",
+      "hold_ms_p50": 8.0,
+      "hold_ms_p90": 1050.0,
+      "invalidation_share_of_completed": 1.0,
+      "label": "persist_mid",
+      "n_actionable_proposals": 544,
+      "n_entry_filled": 269,
+      "n_episodes": 544,
+      "n_forecast_records": 2491612,
+      "n_forecasts_counter": 2491068,
+      "n_non_actionable": 2446063,
+      "n_rejects_insuff_liq": 275,
+      "n_valid_bbo": 2491612,
+      "outcome_digest": "0a70ecaf0a7339b40c39848772c0639c2aed4ae4d6e45157cb190cb72522180b",
+      "outcomes": {
+        "INSUFFICIENT_DISPLAYED_LIQUIDITY": 275,
+        "MISS": 269
+      },
+      "proposal_policy_version": "pip001_proposal_v0.2.0-candidate_persist_mid",
+      "reasons": {
+        "INVALIDATION": 269
+      }
+    }
+  ],
+  "v1_baseline_immutable": true
+}

@@ -23,6 +23,19 @@ python3 scripts/pip001_stage2_label_generate.py \
 `outcome_digest`. Historical Freeze V1 runs for `8a052e8f` did **not** retain this
 ledger — do not fabricate it from episodes.
 
+## Compare V1 vs persist_mid candidate
+
+Proposal-only candidate (`pip001_proposal_v0.2.0-candidate_persist_mid`); Freeze
+barriers/scorer unchanged. Does **not** overwrite V1 baseline labels.
+
+```bash
+python3 scripts/pip001_stage2_compare_proposals.py \
+  --book-jsonl /path/to/btcusdt_bookTicker_<session>.jsonl \
+  --out-dir artifacts/pip001_t2_offline_package/session_<id>/compare_persist_mid \
+  --session-id <uuid> \
+  --persist-n 5
+```
+
 ## Repro check
 
 ```bash
