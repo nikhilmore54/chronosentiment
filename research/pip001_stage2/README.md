@@ -32,3 +32,16 @@ python3 scripts/pip001_stage2_label_repro_check.py \
 | `368f8e40-71b3-45d5-9e73-8fbdb0a50a56` | Dec-3 snapshot cutoff · open→`RIGHT_CENSORED` · `TERMINATION_UNVERIFIED` |
 
 Expected host paths (when reachable): `/var/tmp/pip001_stage1_t2_live/…` and snapshot prefix for B.
+
+## Stage offline tapes (immutable bytes)
+
+```bash
+python3 scripts/pip001_stage2_stage_offline_tapes.py \
+  --source-root /path/to/pip001_stage1_t2_live \
+  --out-dir artifacts/pip001_t2_offline_package
+```
+
+- A: full retained bookTicker journal  
+- B: first **5,231,592,440** bytes only (Dec-3 snapshot cutoff)  
+- health/aggTrade → `dq_aids/` only (not L1 substitutes)  
+- Package files chmod read-only after SHA-256 verify
