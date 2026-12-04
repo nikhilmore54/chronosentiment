@@ -15,11 +15,11 @@ use rand::{Rng, SeedableRng};
 use rayon::prelude::*;
 
 use crate::inrc::horizon28::{
-    eval_nurse_horizon, polish_horizon_cold_seam, polish_horizon_deterministic,
-    reassign_day_shift_skills_exact_pub, solve_nurse_horizon_rcsp,
-    solve_nurse_horizon_rcsp_for_duals, solve_nurse_horizon_rcsp_with_ds_bias,
-    solve_nurse_rcsp_with_context, ArcMask, HorizonProblem, HorizonState, RcspScratchHorizon,
-    SlotAssign,
+    construct_fulltime_first_horizon, eval_nurse_horizon, polish_horizon_alns_with_temps,
+    polish_horizon_cold_seam, polish_horizon_deterministic, reassign_day_shift_skills_exact_pub,
+    solve_nurse_horizon_rcsp, solve_nurse_horizon_rcsp_for_duals,
+    solve_nurse_horizon_rcsp_with_ds_bias, solve_nurse_rcsp_with_context, ArcMask, HorizonProblem,
+    HorizonState, RcspScratchHorizon, SlotAssign,
 };
 
 const DUAL_SCALE: i64 = 1000;
@@ -3341,9 +3341,20 @@ pub fn polish_horizon_closed_loop_cg_mip(
             }
         }
 
-        // Cycle Cold Seam Polish
+        // Cycle Seam / Hot Basin-Escape Polish
         let mut seam_cand = state.clone();
-        let seam_snaps = polish_horizon_cold_seam(prob, &mut seam_cand, cold_ms, seed + cycle as u64);
+        let seam_snaps = if no_imp_cycles >= 1 {
+            polish_horizon_alns_with_temps(
+                prob,
+                &mut seam_cand,
+                cold_ms,
+                14.0,
+                0.25,
+                seed + (cycle as u64).wrapping_mul(97),
+            )
+        } else {
+            polish_horizon_cold_seam(prob, &mut seam_cand, cold_ms, seed + cycle as u64)
+        };
         if seam_cand.recompute_totals(prob).is_ok() {
             let s_cost = seam_cand.total_cost();
             if s_cost < state.total_cost() {
@@ -3434,9 +3445,59 @@ pub fn polish_step2_from_base_roster(
     *state = base_state.clone();
     let loo_cols = harvest_leave_one_out_columns(prob, base_state);
 
+    // Multi-basin seed diversity: Base (Basin A) + FullTime-First Hot ALNS (Basin B) + Hot Perturbed Base (Basin C)
+    let mut seed_elites: Vec<HorizonState> = vec![base_state.clone()];
+    let div_ms = (seam_budget_ms.min(2_400) / 2).max(400);
+    if let Some(mut ft) = construct_fulltime_first_horizon(prob) {
+        let snaps = polish_horizon_alns_with_temps(
+            prob,
+            &mut ft,
+            div_ms,
+            18.0,
+            0.2,
+            seed ^ 0x55AA_1234,
+        );
+        if ft.recompute_totals(prob).is_ok() {
+            if ft.total_cost() < state.total_cost() {
+                *state = ft.clone();
+            }
+            seed_elites.push(ft);
+        }
+        for s in snaps.into_iter().take(2) {
+            if seed_elites.iter().all(|e| e.total_cost() != s.total_cost()) {
+                seed_elites.push(s);
+            }
+        }
+    }
+    let mut hot_pert = base_state.clone();
+    let hot_snaps = polish_horizon_alns_with_temps(
+        prob,
+        &mut hot_pert,
+        div_ms,
+        18.0,
+        0.2,
+        seed ^ 0x99CC_5678,
+    );
+    if hot_pert.recompute_totals(prob).is_ok() {
+        if hot_pert.total_cost() < state.total_cost() {
+            *state = hot_pert.clone();
+        }
+        if seed_elites.iter().all(|e| e.total_cost() != hot_pert.total_cost()) {
+            seed_elites.push(hot_pert);
+        }
+    }
+    for s in hot_snaps.into_iter().take(2) {
+        if seed_elites.iter().all(|e| e.total_cost() != s.total_cost()) {
+            seed_elites.push(s);
+        }
+    }
+    seed_elites.sort_by_key(|r| r.total_cost());
+    seed_elites.truncate(6);
+
+    let cg_adj_seam = seam_budget_ms.saturating_sub(div_ms * 2).max(1_000);
     let (mut res, mut p3_rosters) = polish_horizon_closed_loop_cg_mip(
         prob,
-        &[base_state.clone()],
+        &seed_elites,
         &loo_cols,
         state,
         cg_budget_ms,
@@ -3445,8 +3506,8 @@ pub fn polish_step2_from_base_roster(
     );
 
     // Phase 2C: Low-Temperature Cold Seam Polish (T = 3.0 -> 0.05) + Final UnionMIP
-    let cold_ms = ((seam_budget_ms * 80) / 100).max(500);
-    let union_ms = seam_budget_ms.saturating_sub(cold_ms).clamp(1_500, 5_000);
+    let cold_ms = ((cg_adj_seam * 80) / 100).max(500);
+    let union_ms = cg_adj_seam.saturating_sub(cold_ms).clamp(1_500, 5_000);
 
     let mut seam_cand = state.clone();
     let mut seam_elites = polish_horizon_cold_seam(prob, &mut seam_cand, cold_ms, seed);
