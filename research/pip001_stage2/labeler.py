@@ -26,6 +26,7 @@ from .forecast_ledger import (
     reconcile_forecast_ledger,
 )
 from .policy import BPS, V1Policy
+from .proposal import PersistMidTracker
 
 
 class Direction(str, Enum):
@@ -227,10 +228,11 @@ def label_bbo_stream(
     right_censor_at_end: bool = True,
 ) -> LabelRunResult:
     """
-    Label a BBO stream under frozen V1 policy.
+    Label a BBO stream under frozen management/scorer policy.
 
-    Proposal (pip001_proposal_v0.1.0): naive one-step mid-sign research baseline.
-    Entry: first subsequent eligible BBO after decision (freshness + liquidity).
+    Proposal defaults to pip001_proposal_v0.1.0 (persist_n=1 naive mid-sign).
+    Candidate persist_mid uses proposal_policy_version + persist_n / min excursion
+    only — Freeze barriers unchanged. Entry: first subsequent eligible BBO.
     """
     policy = policy or V1Policy()
     versions = policy.version_bundle(dataset_slice_hash)
@@ -241,6 +243,10 @@ def label_bbo_stream(
     pending_decision_index: Optional[int] = None
     pending_decision_utc: Optional[int] = None
     prev_mid: Optional[float] = None
+    proposal = PersistMidTracker(
+        persist_n=policy.persist_n,
+        min_mid_excursion_bps=policy.min_mid_excursion_bps,
+    )
     opp_seq = 0
     forecast_seq = 0
     n_bbo = 0
@@ -251,6 +257,13 @@ def label_bbo_stream(
     session_id = None
     if slice_meta is not None:
         session_id = slice_meta.get("session_id")
+
+    def arm_pending(ev: BboEvent, direction: Direction) -> None:
+        nonlocal pending_direction, pending_decision_index, pending_decision_utc
+        pending_direction = direction
+        pending_decision_index = ev.raw_index
+        pending_decision_utc = ev.receive_utc_ms
+        proposal.reset()
 
     def emit_forecast(
         ev: BboEvent,
@@ -526,6 +539,7 @@ def label_bbo_stream(
                 pending_direction = None
                 pending_decision_index = None
                 pending_decision_utc = None
+                proposal.reset()
                 continue
 
         # Complete pending entry on first subsequent eligible BBO
@@ -563,13 +577,13 @@ def label_bbo_stream(
             pending_direction = None
             pending_decision_index = None
             pending_decision_utc = None
+            proposal.reset()
             prev_mid = ev.mid
             continue
 
-        # 4: proposal when idle (naive mid-sign) — V1 n_forecasts counter unchanged
+        # 4: proposal / active manage — n_forecasts semantics preserved
         n_forecasts += 1
         if active is not None:
-            # direction-change invalidation
             invalidated = False
             if prev_mid is not None:
                 if ev.mid > prev_mid:
@@ -597,18 +611,27 @@ def label_bbo_stream(
                         extra={"invalidation": "direction_change"},
                     )
                     active = None
-                    pending_direction = new_dir
-                    pending_decision_index = ev.raw_index
-                    pending_decision_utc = ev.receive_utc_ms
+                    # Re-arm only through proposal gate (persist_n=1 ⇒ V1 same-event arm)
+                    decision = proposal.observe(prev_mid, ev.mid)
+                    notes = {
+                        "new_direction": new_dir.value,
+                        "proposal_reason": decision.reason,
+                        "streak": decision.streak,
+                        "excursion_bps": decision.excursion_bps,
+                    }
+                    if decision.arm and decision.direction is not None:
+                        arm_pending(ev, Direction(decision.direction))
+                        notes["armed_pending"] = decision.direction
                     emit_forecast(
                         ev,
                         actionability=ForecastActionability.ACTIVE_INVALIDATION,
                         actionability_reason="direction_change_invalidation",
                         opportunity_id=oid,
-                        notes={"new_pending_direction": new_dir.value},
+                        notes=notes,
                     )
                     invalidated = True
             if not invalidated:
+                proposal.reset()
                 emit_forecast(
                     ev,
                     actionability=ForecastActionability.ACTIVE_ASSOCIATED,
@@ -618,43 +641,24 @@ def label_bbo_stream(
             prev_mid = ev.mid
             continue
 
-        if prev_mid is None:
-            n_non_actionable += 1
-            emit_forecast(
-                ev,
-                actionability=ForecastActionability.NON_ACTIONABLE,
-                actionability_reason="no_prev_mid",
-                opportunity_id=None,
-            )
-            prev_mid = ev.mid
-            continue
-        if ev.mid > prev_mid:
-            pending_direction = Direction.LONG
-            pending_decision_index = ev.raw_index
-            pending_decision_utc = ev.receive_utc_ms
+        decision = proposal.observe(prev_mid, ev.mid)
+        if decision.arm and decision.direction is not None:
+            arm_pending(ev, Direction(decision.direction))
             emit_forecast(
                 ev,
                 actionability=ForecastActionability.ACTIONABLE_PROPOSAL,
-                actionability_reason="mid_sign_long",
+                actionability_reason=decision.reason,
                 opportunity_id=None,
-            )
-        elif ev.mid < prev_mid:
-            pending_direction = Direction.SHORT
-            pending_decision_index = ev.raw_index
-            pending_decision_utc = ev.receive_utc_ms
-            emit_forecast(
-                ev,
-                actionability=ForecastActionability.ACTIONABLE_PROPOSAL,
-                actionability_reason="mid_sign_short",
-                opportunity_id=None,
+                notes={"streak": decision.streak, "excursion_bps": decision.excursion_bps},
             )
         else:
             n_non_actionable += 1
             emit_forecast(
                 ev,
                 actionability=ForecastActionability.NON_ACTIONABLE,
-                actionability_reason="flat_mid",
+                actionability_reason=decision.reason,
                 opportunity_id=None,
+                notes={"streak": decision.streak, "excursion_bps": decision.excursion_bps},
             )
         prev_mid = ev.mid
 
