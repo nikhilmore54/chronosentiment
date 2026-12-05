@@ -1,0 +1,125 @@
+{
+  "source": "https://data.binance.vision",
+  "symbol": "BTCUSDT",
+  "window": {
+    "start_ym": "2024-11",
+    "end_ym": "2026-10"
+  },
+  "note": "Latest complete month declared as end_ym; raw archives not committed.",
+  "monthly": {},
+  "daily_1s": {
+    "symbol": "BTCUSDT",
+    "interval": "1s",
+    "days": {
+      "2026-02-06": {
+        "zip": {
+          "ok": true,
+          "cached": false,
+          "path": "/tmp/mvc001_binance_data/daily/1s/BTCUSDT-1s-2026-02-06.zip",
+          "bytes": 3442845,
+          "http_status": 200
+        },
+        "checksum_fetch": {
+          "ok": true,
+          "cached": false,
+          "path": "/tmp/mvc001_binance_data/daily/1s/BTCUSDT-1s-2026-02-06.zip.CHECKSUM",
+          "bytes": 91,
+          "http_status": 200
+        },
+        "checksum": {
+          "ok": true,
+          "path": "/tmp/mvc001_binance_data/daily/1s/BTCUSDT-1s-2026-02-06.zip",
+          "expected_sha256": "65075c5056f47b09448fe390ae2c091af618ecfcf27bcb986a5e7601ecd7fa37",
+          "actual_sha256": "65075c5056f47b09448fe390ae2c091af618ecfcf27bcb986a5e7601ecd7fa37"
+        },
+        "integrity": {
+          "n_rows": 86400,
+          "raw_ts_unit": "microseconds",
+          "monotonic_open_time": true,
+          "n_duplicates": 0,
+          "n_non_step_gaps": 0,
+          "expected_step_ms": 1000,
+          "ohlc_sanity_ok": true,
+          "preserve_gaps_no_ffill": true,
+          "open_time_ms_min": 1770336000000,
+          "open_time_ms_max": 1770422399000
+        },
+        "raw_ts_unit": "microseconds"
+      },
+      "2025-10-10": {
+        "zip": {
+          "ok": true,
+          "cached": false,
+          "path": "/tmp/mvc001_binance_data/daily/1s/BTCUSDT-1s-2025-10-10.zip",
+          "bytes": 2867348,
+          "http_status": 200
+        },
+        "checksum_fetch": {
+          "ok": true,
+          "cached": false,
+          "path": "/tmp/mvc001_binance_data/daily/1s/BTCUSDT-1s-2025-10-10.zip.CHECKSUM",
+          "bytes": 91,
+          "http_status": 200
+        },
+        "checksum": {
+          "ok": true,
+          "path": "/tmp/mvc001_binance_data/daily/1s/BTCUSDT-1s-2025-10-10.zip",
+          "expected_sha256": "50b83589d0a44e262c34ee018e7b4d962578524b89ce5635e53b58e3c2bf61f5",
+          "actual_sha256": "50b83589d0a44e262c34ee018e7b4d962578524b89ce5635e53b58e3c2bf61f5"
+        },
+        "integrity": {
+          "n_rows": 86400,
+          "raw_ts_unit": "microseconds",
+          "monotonic_open_time": true,
+          "n_duplicates": 0,
+          "n_non_step_gaps": 0,
+          "expected_step_ms": 1000,
+          "ohlc_sanity_ok": true,
+          "preserve_gaps_no_ffill": true,
+          "open_time_ms_min": 1760054400000,
+          "open_time_ms_max": 1760140799000
+        },
+        "raw_ts_unit": "microseconds"
+      },
+      "2026-02-05": {
+        "zip": {
+          "ok": true,
+          "cached": false,
+          "path": "/tmp/mvc001_binance_data/daily/1s/BTCUSDT-1s-2026-02-05.zip",
+          "bytes": 3466941,
+          "http_status": 200
+        },
+        "checksum_fetch": {
+          "ok": true,
+          "cached": false,
+          "path": "/tmp/mvc001_binance_data/daily/1s/BTCUSDT-1s-2026-02-05.zip.CHECKSUM",
+          "bytes": 91,
+          "http_status": 200
+        },
+        "checksum": {
+          "ok": true,
+          "path": "/tmp/mvc001_binance_data/daily/1s/BTCUSDT-1s-2026-02-05.zip",
+          "expected_sha256": "0180dbe2e385a7e274530a6627b0a2241bd91681c2274ebe9359da00785ffd9d",
+          "actual_sha256": "0180dbe2e385a7e274530a6627b0a2241bd91681c2274ebe9359da00785ffd9d"
+        },
+        "integrity": {
+          "n_rows": 86400,
+          "raw_ts_unit": "microseconds",
+          "monotonic_open_time": true,
+          "n_duplicates": 0,
+          "n_non_step_gaps": 0,
+          "expected_step_ms": 1000,
+          "ohlc_sanity_ok": true,
+          "preserve_gaps_no_ffill": true,
+          "open_time_ms_min": 1770249600000,
+          "open_time_ms_max": 1770335999000
+        },
+        "raw_ts_unit": "microseconds"
+      }
+    },
+    "checksum_failures": [],
+    "missing": [],
+    "ok": true
+  },
+  "ok": true
+}
