@@ -201,12 +201,27 @@ def decide_comparison(skills_by_pop: Dict[str, Dict[str, Any]], horizon: str = "
     }
 
 
+# Predeclared population windows [lo, hi) on forecast-origin open time (UTC).
+# Stated before corrected recompute (Anuj data-integrity audit 2026-12-05):
+#   Eligible origin iff lo <= origin_open_ts < hi.
+#   Target = next horizon bar after origin (must exist); no separate target-window
+#   clip beyond requiring a next bar. Burn-in data before lo may warm models but
+#   must not contribute scored origins outside [lo, hi).
+POP_WINDOWS = {
+    "exploratory": ("2024-11-01", "2026-11-01"),
+    "confirmatory-forward": ("2026-11-01", "2026-12-05"),
+    "confirmatory-backward": ("2023-11-01", "2024-11-01"),
+    "additional-historical-replication": ("2022-11-01", "2023-11-01"),
+}
+
+
 def build_block(
     label: str,
     d1m: pd.DataFrame,
     mvc002,
     bars: int,
     warm: Optional[Dict[str, float]] = None,
+    clip_to_declared_window: bool = True,
 ) -> Tuple[Dict[str, Any], Dict[str, float]]:
     hname = {15: "15m", 60: "1h"}[bars]
     bars_per_day = {15: 96, 60: 24}[bars]
@@ -318,7 +333,24 @@ def build_block(
     f3 = np.where((volume > 0) & np.isfinite(volume) & np.isfinite(taker), taker / volume, np.nan)
 
     m_burn = (np.arange(n) >= burn) & (np.arange(n) < n - 1)
-    print(f"    {label} {hname} quantiles z_range…", flush=True)
+    # Origin open timestamps
+    if "ts" in hdf.columns:
+        origin_ts = pd.to_datetime(hdf["ts"], utc=True)
+    else:
+        origin_ts = pd.to_datetime(hdf["open_time_ms"], unit="ms", utc=True)
+    lo_s, hi_s = POP_WINDOWS[label]
+    win_lo = pd.Timestamp(lo_s, tz="UTC")
+    win_hi = pd.Timestamp(hi_s, tz="UTC")
+    m_window = (origin_ts >= win_lo) & (origin_ts < win_hi)
+    m_window_np = m_window.to_numpy()
+    n_outside_burn = int((m_burn & ~m_window_np).sum())
+    if clip_to_declared_window:
+        m_burn = m_burn & m_window_np
+    print(
+        f"    {label} {hname} quantiles z_range… "
+        f"(clip={clip_to_declared_window}, outside_before_clip={n_outside_burn})",
+        flush=True,
+    )
     b2 = _m3.expanding_quantiles(z, day_codes, grid, min_obs=n_min)
     c_pred = predict_path_c(z, cell_c, cell_state, day_codes, grid, n_min, b2)
     v_pred, _ = predict_path_v(z, cell_c, cell_state, f1_terc, f1_valid, day_codes, grid, n_min, b2, c_pred)
@@ -442,8 +474,33 @@ def build_block(
         "n_matched": int(matched.sum()),
         "n_days_matched": n_days,
         "availability_note": availability,
-        "volume_qc": {**vol_counts, "n_f3_missing_on_matched": f3_missing},
+        "window": {
+            "declared_origin_interval_utc": f"[{lo_s}, {hi_s})",
+            "clip_to_declared_window": clip_to_declared_window,
+            "rule": "origin_open_ts in [lo, hi); target=next bar; burn may use pre-lo data",
+            "n_burn_mask_origins_outside_window_before_clip": n_outside_burn,
+            "min_origin_matched": str(origin_ts[matched].min()) if matched.any() else None,
+            "max_origin_matched": str(origin_ts[matched].max()) if matched.any() else None,
+            "min_target_matched": str(origin_ts.to_numpy()[np.where(matched)[0] + 1].min()) if matched.any() else None,
+            "max_target_matched": str(origin_ts.to_numpy()[np.where(matched)[0] + 1].max()) if matched.any() else None,
+        },
+        "volume_qc": {
+            **vol_counts,
+            "n_f3_missing_on_matched": f3_missing,
+            "n_zero_volume_on_matched": int(np.sum(matched & np.isfinite(volume) & (volume <= 0))),
+            "n_missing_volume_on_matched": int(np.sum(matched & ~np.isfinite(volume))),
+            "n_invalid_f1_on_matched": int(np.sum(matched & ~np.isfinite(f1))),
+            "n_valid_f1_on_matched": int(np.sum(matched & np.isfinite(f1))),
+            "pct_invalid_f1_on_matched": float(np.mean(~np.isfinite(f1)[matched])) if matched.any() else None,
+        },
         "fallback_counts_matched": src,
+        "fallback_notes": {
+            "V_fallback_C_reasons": (
+                "F1 invalid at origin; or F1 valid but state×contraction×F1 cell thin (n<n_min); "
+                "or C-cell unlabelled so 3-way cell id invalid — then use frozen C prediction"
+            ),
+            "V_fallback_C_rate": (src["V_fallback_C"] / max(1, src["V_full"] + src["V_fallback_C"])),
+        },
         "skills": skills,
         "cover90_C": c90,
         "cover50_C": c50,
@@ -460,11 +517,25 @@ def build_block(
     return block, terminal
 
 
-def gate_c_vs_pin(report: Dict[str, Any], pin: Dict[str, Any]) -> Dict[str, Any]:
-    """Compare C_vs_B2 z_range skills to pinned MVC-003 report fields."""
+def gate_c_vs_pin(
+    report: Dict[str, Any],
+    pin: Dict[str, Any],
+    skip_pops: Optional[List[str]] = None,
+) -> Dict[str, Any]:
+    """Compare C_vs_B2 z_range skills to pinned MVC-003 report fields.
+
+    When a population is calendar-clipped relative to the unclipped MVC-003 pin,
+    pass it in skip_pops and document separately — do not claim byte-match to the
+    original unclipped pin for that population.
+    """
+    skip_pops = skip_pops or []
     diffs = []
     ok = True
+    compared_pops = []
     for pop in pin["populations"]:
+        if pop in skip_pops:
+            continue
+        compared_pops.append(pop)
         for h in ("15m", "1h"):
             try:
                 pinned = pin["populations"][pop]["horizons"][h]["outcomes"]["z_range"]["pinball_skill_C_vs_B2"]
@@ -484,7 +555,19 @@ def gate_c_vs_pin(report: Dict[str, Any], pin: Dict[str, Any]) -> Dict[str, Any]
                 if not match:
                     ok = False
                     diffs.append({"pop": pop, "h": h, "field": k, "pinned": a, "got": b})
-    return {"pass": ok, "diffs": diffs, "compared_fields": ["skill", "skill_ci90_lo", "skill_ci90_hi", "n", "n_days"]}
+    return {
+        "pass": ok,
+        "diffs": diffs,
+        "compared_fields": ["skill", "skill_ci90_lo", "skill_ci90_hi", "n", "n_days"],
+        "compared_populations": compared_pops,
+        "skipped_populations": skip_pops,
+        "skip_reason": (
+            "Clipped replication sample cannot byte-match unclipped MVC-003 pin; "
+            "C still uses pinned script blob; C_vs_B2_gate vs C_vs_B2 identity checked per block."
+            if skip_pops
+            else None
+        ),
+    }
 
 
 def main() -> int:
@@ -526,6 +609,24 @@ def main() -> int:
         "predeclaration": "research/mvc004/MVC004_PREDECLARATION_2026-12-05.md",
         "amendment": "Amendment 1 — PRE-RESULTS 2026-12-05 Asia/Calcutta",
         "claim": "causal relative base volume F1 only; F2/F3 descriptive; F4 unused",
+        "f1_conclusion": (
+            "F1 has not shown incremental value over C for the 1h standardized range; "
+            "this is not a rejection of trade count, taker-buy ratio, volume change or "
+            "volume information in general (F2/F3/F4 untested)."
+        ),
+        "window_correction": {
+            "label": "CORRECTED_origin_window_clip",
+            "rule": (
+                "Forecast origin open timestamp must lie in the predeclared population "
+                "interval [lo, hi) UTC; target = next horizon bar; burn may use earlier data."
+            ),
+            "affected_population": "additional-historical-replication",
+            "root_cause": (
+                "Burn ends mid-2022-10-31 on the 2022-09 burn series; unclipped scoring "
+                "included 2022-10-31 origins before declared 2022-11-01 start (same as MVC-002 reconciliation)."
+            ),
+            "original_artifact": "research/mvc004/results/mvc004_report_ORIGINAL_unclipped.json",
+        },
         "pins": {
             "mvc003_pr32_head": PIN_C_COMMIT,
             "mvc003_results_commit": PIN_C_RESULTS,
@@ -549,8 +650,32 @@ def main() -> int:
             warm = term
         report["populations"][label] = pop
 
-    gate = gate_c_vs_pin(report, pin)
-    report["c_reproduction_gate"] = gate
+    # Unclipped pops still byte-match original MVC-003 pin; clipped replication skipped.
+    gate = gate_c_vs_pin(report, pin, skip_pops=["additional-historical-replication"])
+    # Internal: on every pop, C_vs_B2_gate and C_vs_B2 should match when matched==c_gate mask
+    internal = []
+    for pop, pb in report["populations"].items():
+        for h, hb in pb["horizons"].items():
+            g, c = hb["skills"]["C_vs_B2_gate"], hb["skills"]["C_vs_B2"]
+            same = all(
+                (g.get(k) == c.get(k))
+                or (
+                    isinstance(g.get(k), float)
+                    and isinstance(c.get(k), float)
+                    and abs(g[k] - c[k]) <= 1e-12
+                )
+                for k in ("skill", "n", "n_days")
+            )
+            internal.append({"pop": pop, "h": h, "C_gate_equals_C_matched": same})
+    report["c_reproduction_gate"] = {
+        **gate,
+        "vs_original_mvc003_pin": "unclipped populations only",
+        "clipped_replication_gate": (
+            "Uses pinned C module; not compared to unclipped MVC-003 pin n/skill; "
+            "internal C_gate vs C_matched identity recorded below"
+        ),
+        "internal_C_gate_vs_matched": internal,
+    }
     if not gate["pass"]:
         path = out_dir / "mvc004_report_GATE_FAIL.json"
         path.write_text(json.dumps(report, indent=2, default=str) + "\n")

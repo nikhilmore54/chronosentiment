@@ -2,6 +2,14 @@
   "predeclaration": "research/mvc004/MVC004_PREDECLARATION_2026-12-05.md",
   "amendment": "Amendment 1 \u2014 PRE-RESULTS 2026-12-05 Asia/Calcutta",
   "claim": "causal relative base volume F1 only; F2/F3 descriptive; F4 unused",
+  "f1_conclusion": "F1 has not shown incremental value over C for the 1h standardized range; this is not a rejection of trade count, taker-buy ratio, volume change or volume information in general (F2/F3/F4 untested).",
+  "window_correction": {
+    "label": "CORRECTED_origin_window_clip",
+    "rule": "Forecast origin open timestamp must lie in the predeclared population interval [lo, hi) UTC; target = next horizon bar; burn may use earlier data.",
+    "affected_population": "additional-historical-replication",
+    "root_cause": "Burn ends mid-2022-10-31 on the 2022-09 burn series; unclipped scoring included 2022-10-31 origins before declared 2022-11-01 start (same as MVC-002 reconciliation).",
+    "original_artifact": "research/mvc004/results/mvc004_report_ORIGINAL_unclipped.json"
+  },
   "pins": {
     "mvc003_pr32_head": "82241e0805f38569b7686a2f113233e39498ac45",
     "mvc003_results_commit": "f4e3ab49a2e5a03bc660d8e41bfe23d764cf7f42",
@@ -26,23 +34,42 @@
             "n_days_matched": 670,
             "n_matched_minus_c_gate": 0
           },
+          "window": {
+            "declared_origin_interval_utc": "[2024-11-01, 2026-11-01)",
+            "clip_to_declared_window": true,
+            "rule": "origin_open_ts in [lo, hi); target=next bar; burn may use pre-lo data",
+            "n_burn_mask_origins_outside_window_before_clip": 0,
+            "min_origin_matched": "2024-12-31 00:15:00+00:00",
+            "max_origin_matched": "2026-10-31 23:30:00+00:00",
+            "min_target_matched": "2024-12-31 00:30:00+00:00",
+            "max_target_matched": "2026-10-31 23:45:00+00:00"
+          },
           "volume_qc": {
             "n_zero_volume": 0,
             "n_missing_volume": 0,
             "n_invalid_f1": 95,
             "n_valid_f1": 69984,
-            "n_f3_missing_on_matched": 0
+            "n_f3_missing_on_matched": 0,
+            "n_zero_volume_on_matched": 0,
+            "n_missing_volume_on_matched": 0,
+            "n_invalid_f1_on_matched": 0,
+            "n_valid_f1_on_matched": 64318,
+            "pct_invalid_f1_on_matched": 0.0
           },
           "fallback_counts_matched": {
             "C_full": 63416,
-            "C_state_only": 902,
-            "C_B2": 0,
+            "C_state_only": 383,
+            "C_B2": 519,
             "V_full": 62543,
             "V_fallback_C": 1775,
             "V0_full": 64318,
             "V0_B2": 0,
             "S_full": 64318,
             "S_B2": 0
+          },
+          "fallback_notes": {
+            "V_fallback_C_reasons": "F1 invalid at origin; or F1 valid but state\u00d7contraction\u00d7F1 cell thin (n<n_min); or C-cell unlabelled so 3-way cell id invalid \u2014 then use frozen C prediction",
+            "V_fallback_C_rate": 0.027597251158307162
           },
           "skills": {
             "C_vs_B2_gate": {
@@ -134,23 +161,42 @@
             "n_days_matched": 670,
             "n_matched_minus_c_gate": 0
           },
+          "window": {
+            "declared_origin_interval_utc": "[2024-11-01, 2026-11-01)",
+            "clip_to_declared_window": true,
+            "rule": "origin_open_ts in [lo, hi); target=next bar; burn may use pre-lo data",
+            "n_burn_mask_origins_outside_window_before_clip": 0,
+            "min_origin_matched": "2024-12-31 01:00:00+00:00",
+            "max_origin_matched": "2026-10-31 22:00:00+00:00",
+            "min_target_matched": "2024-12-31 02:00:00+00:00",
+            "max_target_matched": "2026-10-31 23:00:00+00:00"
+          },
           "volume_qc": {
             "n_zero_volume": 0,
             "n_missing_volume": 0,
             "n_invalid_f1": 47,
             "n_valid_f1": 17472,
-            "n_f3_missing_on_matched": 0
+            "n_f3_missing_on_matched": 0,
+            "n_zero_volume_on_matched": 0,
+            "n_missing_volume_on_matched": 0,
+            "n_invalid_f1_on_matched": 0,
+            "n_valid_f1_on_matched": 16078,
+            "pct_invalid_f1_on_matched": 0.0
           },
           "fallback_counts_matched": {
             "C_full": 15452,
-            "C_state_only": 626,
-            "C_B2": 0,
+            "C_state_only": 335,
+            "C_B2": 291,
             "V_full": 14949,
             "V_fallback_C": 1129,
             "V0_full": 16078,
             "V0_B2": 0,
             "S_full": 16078,
             "S_B2": 0
+          },
+          "fallback_notes": {
+            "V_fallback_C_reasons": "F1 invalid at origin; or F1 valid but state\u00d7contraction\u00d7F1 cell thin (n<n_min); or C-cell unlabelled so 3-way cell id invalid \u2014 then use frozen C prediction",
+            "V_fallback_C_rate": 0.07022017663888544
           },
           "skills": {
             "C_vs_B2_gate": {
@@ -247,23 +293,42 @@
             "n_days_matched": 31,
             "n_matched_minus_c_gate": 0
           },
+          "window": {
+            "declared_origin_interval_utc": "[2026-11-01, 2026-12-05)",
+            "clip_to_declared_window": true,
+            "rule": "origin_open_ts in [lo, hi); target=next bar; burn may use pre-lo data",
+            "n_burn_mask_origins_outside_window_before_clip": 0,
+            "min_origin_matched": "2026-11-04 09:45:00+00:00",
+            "max_origin_matched": "2026-12-04 23:30:00+00:00",
+            "min_target_matched": "2026-11-04 10:00:00+00:00",
+            "max_target_matched": "2026-12-04 23:45:00+00:00"
+          },
           "volume_qc": {
             "n_zero_volume": 0,
             "n_missing_volume": 0,
             "n_invalid_f1": 95,
             "n_valid_f1": 3168,
-            "n_f3_missing_on_matched": 0
+            "n_f3_missing_on_matched": 0,
+            "n_zero_volume_on_matched": 0,
+            "n_missing_volume_on_matched": 0,
+            "n_invalid_f1_on_matched": 0,
+            "n_valid_f1_on_matched": 2936,
+            "pct_invalid_f1_on_matched": 0.0
           },
           "fallback_counts_matched": {
             "C_full": 606,
-            "C_state_only": 1010,
-            "C_B2": 1320,
+            "C_state_only": 465,
+            "C_B2": 1865,
             "V_full": 303,
             "V_fallback_C": 2633,
             "V0_full": 2879,
             "V0_B2": 57,
             "S_full": 1616,
             "S_B2": 1320
+          },
+          "fallback_notes": {
+            "V_fallback_C_reasons": "F1 invalid at origin; or F1 valid but state\u00d7contraction\u00d7F1 cell thin (n<n_min); or C-cell unlabelled so 3-way cell id invalid \u2014 then use frozen C prediction",
+            "V_fallback_C_rate": 0.8967983651226158
           },
           "skills": {
             "C_vs_B2_gate": {
@@ -355,12 +420,27 @@
             "n_days_matched": 30,
             "n_matched_minus_c_gate": 0
           },
+          "window": {
+            "declared_origin_interval_utc": "[2026-11-01, 2026-12-05)",
+            "clip_to_declared_window": true,
+            "rule": "origin_open_ts in [lo, hi); target=next bar; burn may use pre-lo data",
+            "n_burn_mask_origins_outside_window_before_clip": 0,
+            "min_origin_matched": "2026-11-05 00:00:00+00:00",
+            "max_origin_matched": "2026-12-04 22:00:00+00:00",
+            "min_target_matched": "2026-11-05 01:00:00+00:00",
+            "max_target_matched": "2026-12-04 23:00:00+00:00"
+          },
           "volume_qc": {
             "n_zero_volume": 0,
             "n_missing_volume": 0,
             "n_invalid_f1": 47,
             "n_valid_f1": 768,
-            "n_f3_missing_on_matched": 0
+            "n_f3_missing_on_matched": 0,
+            "n_zero_volume_on_matched": 0,
+            "n_missing_volume_on_matched": 0,
+            "n_invalid_f1_on_matched": 0,
+            "n_valid_f1_on_matched": 719,
+            "pct_invalid_f1_on_matched": 0.0
           },
           "fallback_counts_matched": {
             "C_full": 0,
@@ -372,6 +452,10 @@
             "V0_B2": 129,
             "S_full": 339,
             "S_B2": 380
+          },
+          "fallback_notes": {
+            "V_fallback_C_reasons": "F1 invalid at origin; or F1 valid but state\u00d7contraction\u00d7F1 cell thin (n<n_min); or C-cell unlabelled so 3-way cell id invalid \u2014 then use frozen C prediction",
+            "V_fallback_C_rate": 1.0
           },
           "skills": {
             "C_vs_B2_gate": {
@@ -468,23 +552,42 @@
             "n_days_matched": 306,
             "n_matched_minus_c_gate": 0
           },
+          "window": {
+            "declared_origin_interval_utc": "[2023-11-01, 2024-11-01)",
+            "clip_to_declared_window": true,
+            "rule": "origin_open_ts in [lo, hi); target=next bar; burn may use pre-lo data",
+            "n_burn_mask_origins_outside_window_before_clip": 0,
+            "min_origin_matched": "2023-12-31 00:15:00+00:00",
+            "max_origin_matched": "2024-10-31 23:30:00+00:00",
+            "min_target_matched": "2023-12-31 00:30:00+00:00",
+            "max_target_matched": "2024-10-31 23:45:00+00:00"
+          },
           "volume_qc": {
             "n_zero_volume": 0,
             "n_missing_volume": 0,
             "n_invalid_f1": 95,
             "n_valid_f1": 35040,
-            "n_f3_missing_on_matched": 0
+            "n_f3_missing_on_matched": 0,
+            "n_zero_volume_on_matched": 0,
+            "n_missing_volume_on_matched": 0,
+            "n_invalid_f1_on_matched": 0,
+            "n_valid_f1_on_matched": 29374,
+            "pct_invalid_f1_on_matched": 0.0
           },
           "fallback_counts_matched": {
             "C_full": 28462,
-            "C_state_only": 912,
-            "C_B2": 0,
+            "C_state_only": 383,
+            "C_B2": 529,
             "V_full": 27640,
             "V_fallback_C": 1734,
             "V0_full": 29374,
             "V0_B2": 0,
             "S_full": 29374,
             "S_B2": 0
+          },
+          "fallback_notes": {
+            "V_fallback_C_reasons": "F1 invalid at origin; or F1 valid but state\u00d7contraction\u00d7F1 cell thin (n<n_min); or C-cell unlabelled so 3-way cell id invalid \u2014 then use frozen C prediction",
+            "V_fallback_C_rate": 0.05903179682712603
           },
           "skills": {
             "C_vs_B2_gate": {
@@ -576,23 +679,42 @@
             "n_days_matched": 306,
             "n_matched_minus_c_gate": 0
           },
+          "window": {
+            "declared_origin_interval_utc": "[2023-11-01, 2024-11-01)",
+            "clip_to_declared_window": true,
+            "rule": "origin_open_ts in [lo, hi); target=next bar; burn may use pre-lo data",
+            "n_burn_mask_origins_outside_window_before_clip": 0,
+            "min_origin_matched": "2023-12-31 01:00:00+00:00",
+            "max_origin_matched": "2024-10-31 22:00:00+00:00",
+            "min_target_matched": "2023-12-31 02:00:00+00:00",
+            "max_target_matched": "2024-10-31 23:00:00+00:00"
+          },
           "volume_qc": {
             "n_zero_volume": 0,
             "n_missing_volume": 0,
             "n_invalid_f1": 47,
             "n_valid_f1": 8736,
-            "n_f3_missing_on_matched": 0
+            "n_f3_missing_on_matched": 0,
+            "n_zero_volume_on_matched": 0,
+            "n_missing_volume_on_matched": 0,
+            "n_invalid_f1_on_matched": 0,
+            "n_valid_f1_on_matched": 7342,
+            "pct_invalid_f1_on_matched": 0.0
           },
           "fallback_counts_matched": {
             "C_full": 6271,
-            "C_state_only": 1071,
-            "C_B2": 0,
+            "C_state_only": 791,
+            "C_B2": 280,
             "V_full": 5891,
             "V_fallback_C": 1451,
             "V0_full": 7342,
             "V0_B2": 0,
             "S_full": 7342,
             "S_B2": 0
+          },
+          "fallback_notes": {
+            "V_fallback_C_reasons": "F1 invalid at origin; or F1 valid but state\u00d7contraction\u00d7F1 cell thin (n<n_min); or C-cell unlabelled so 3-way cell id invalid \u2014 then use frozen C prediction",
+            "V_fallback_C_rate": 0.19763007354944157
           },
           "skills": {
             "C_vs_B2_gate": {
@@ -680,216 +802,254 @@
           "horizon": "15m",
           "n": 40888,
           "burnin_bars": 5760,
-          "n_matched": 35127,
-          "n_days_matched": 366,
+          "n_matched": 35032,
+          "n_days_matched": 365,
           "availability_note": {
-            "n_c_gate_mask": 35127,
-            "n_days_c_gate": 366,
-            "n_matched": 35127,
-            "n_days_matched": 366,
+            "n_c_gate_mask": 35032,
+            "n_days_c_gate": 365,
+            "n_matched": 35032,
+            "n_days_matched": 365,
             "n_matched_minus_c_gate": 0
+          },
+          "window": {
+            "declared_origin_interval_utc": "[2022-11-01, 2023-11-01)",
+            "clip_to_declared_window": true,
+            "rule": "origin_open_ts in [lo, hi); target=next bar; burn may use pre-lo data",
+            "n_burn_mask_origins_outside_window_before_clip": 95,
+            "min_origin_matched": "2022-11-01 00:00:00+00:00",
+            "max_origin_matched": "2023-10-31 23:20:00+00:00",
+            "min_target_matched": "2022-11-01 00:15:00+00:00",
+            "max_target_matched": "2023-10-31 23:35:00+00:00"
           },
           "volume_qc": {
             "n_zero_volume": 4,
             "n_missing_volume": 0,
             "n_invalid_f1": 99,
             "n_valid_f1": 40789,
-            "n_f3_missing_on_matched": 4
+            "n_f3_missing_on_matched": 4,
+            "n_zero_volume_on_matched": 4,
+            "n_missing_volume_on_matched": 0,
+            "n_invalid_f1_on_matched": 4,
+            "n_valid_f1_on_matched": 35028,
+            "pct_invalid_f1_on_matched": 0.00011418131993605846
           },
           "fallback_counts_matched": {
             "C_full": 34167,
-            "C_state_only": 960,
-            "C_B2": 0,
+            "C_state_only": 293,
+            "C_B2": 572,
             "V_full": 33317,
-            "V_fallback_C": 1810,
-            "V0_full": 35123,
+            "V_fallback_C": 1715,
+            "V0_full": 35028,
             "V0_B2": 4,
-            "S_full": 35127,
+            "S_full": 35032,
             "S_B2": 0
+          },
+          "fallback_notes": {
+            "V_fallback_C_reasons": "F1 invalid at origin; or F1 valid but state\u00d7contraction\u00d7F1 cell thin (n<n_min); or C-cell unlabelled so 3-way cell id invalid \u2014 then use frozen C prediction",
+            "V_fallback_C_rate": 0.04895524092258507
           },
           "skills": {
             "C_vs_B2_gate": {
-              "n": 35127,
-              "n_days": 366,
-              "skill": 0.013831908108473456,
-              "skill_ci90_lo": 0.012349124163899517,
-              "skill_ci90_hi": 0.015274157011074091,
+              "n": 35032,
+              "n_days": 365,
+              "skill": 0.013796707897842597,
+              "skill_ci90_lo": 0.012364556792113391,
+              "skill_ci90_hi": 0.015231226448061292,
               "ci_entirely_above_0": true,
               "meets_min_effect": true
             },
             "C_vs_B2": {
-              "n": 35127,
-              "n_days": 366,
-              "skill": 0.013831908108473456,
-              "skill_ci90_lo": 0.012349124163899517,
-              "skill_ci90_hi": 0.015274157011074091,
+              "n": 35032,
+              "n_days": 365,
+              "skill": 0.013796707897842597,
+              "skill_ci90_lo": 0.012364556792113391,
+              "skill_ci90_hi": 0.015231226448061292,
               "ci_entirely_above_0": true,
               "meets_min_effect": true
             },
             "V_vs_C": {
-              "n": 35127,
-              "n_days": 366,
-              "skill": 0.0028951726892434415,
-              "skill_ci90_lo": 0.0021481199666774807,
-              "skill_ci90_hi": 0.0037186986965383195,
+              "n": 35032,
+              "n_days": 365,
+              "skill": 0.0029016056805462043,
+              "skill_ci90_lo": 0.002189692615376271,
+              "skill_ci90_hi": 0.003642660676110565,
               "ci_entirely_above_0": true,
               "meets_min_effect": false
             },
             "V_vs_B2": {
-              "n": 35127,
-              "n_days": 366,
-              "skill": 0.016687035035121145,
-              "skill_ci90_lo": 0.0151130056447148,
-              "skill_ci90_hi": 0.0182853422091581,
+              "n": 35032,
+              "n_days": 365,
+              "skill": 0.016658280972379536,
+              "skill_ci90_lo": 0.015103815264875814,
+              "skill_ci90_hi": 0.018270494382010467,
               "ci_entirely_above_0": true,
               "meets_min_effect": true
             },
             "V0_vs_B2": {
-              "n": 35127,
-              "n_days": 366,
-              "skill": 0.00012470992569191264,
-              "skill_ci90_lo": -0.0007059497251054481,
-              "skill_ci90_hi": 0.0009145102242975874,
+              "n": 35032,
+              "n_days": 365,
+              "skill": 0.0001022232533209877,
+              "skill_ci90_lo": -0.0007401297776756022,
+              "skill_ci90_hi": 0.0008161563119087834,
               "ci_entirely_above_0": false,
               "meets_min_effect": false
             },
             "V_vs_V0": {
-              "n": 35127,
-              "n_days": 366,
-              "skill": 0.016564390853381683,
-              "skill_ci90_lo": 0.014896494575406993,
-              "skill_ci90_hi": 0.018190135976409567,
+              "n": 35032,
+              "n_days": 365,
+              "skill": 0.016557750306162577,
+              "skill_ci90_lo": 0.01511335891939381,
+              "skill_ci90_hi": 0.018361027315604066,
               "ci_entirely_above_0": true,
               "meets_min_effect": true
             },
             "S_vs_B2": {
-              "n": 35127,
-              "n_days": 366,
-              "skill": 0.009919918326780852,
-              "skill_ci90_lo": 0.008294000731190836,
-              "skill_ci90_hi": 0.011485252368519883,
+              "n": 35032,
+              "n_days": 365,
+              "skill": 0.009875885841676313,
+              "skill_ci90_lo": 0.008304102051839263,
+              "skill_ci90_hi": 0.011481754025244633,
               "ci_entirely_above_0": true,
               "meets_min_effect": false
             }
           },
-          "cover90_C": 0.8751672502633302,
-          "cover50_C": 0.46844307797420787,
-          "cover90_V": 0.8811170894183961,
-          "cover50_V": 0.47615794118484356,
+          "cover90_C": 0.875028545329984,
+          "cover50_C": 0.4680292304179036,
+          "cover90_V": 0.8809945192966431,
+          "cover50_V": 0.4757650148435716,
           "f1_note": "global expanding median of horizon base volume; NOT UTC-hour adjusted",
           "descriptive_f2_f3": {
-            "f2_finite_on_matched": 35127,
-            "f3_finite_on_matched": 35123,
-            "f2_mean_matched": -0.8910033469950911,
-            "f3_mean_matched": 0.48632112125513777
+            "f2_finite_on_matched": 35032,
+            "f3_finite_on_matched": 35028,
+            "f2_mean_matched": -0.8941035047130828,
+            "f3_mean_matched": 0.4862816665049865
           }
         },
         "1h": {
           "horizon": "1h",
           "n": 10220,
           "burnin_bars": 1440,
-          "n_matched": 8779,
-          "n_days_matched": 366,
+          "n_matched": 8756,
+          "n_days_matched": 365,
           "availability_note": {
-            "n_c_gate_mask": 8779,
-            "n_days_c_gate": 366,
-            "n_matched": 8779,
-            "n_days_matched": 366,
+            "n_c_gate_mask": 8756,
+            "n_days_c_gate": 365,
+            "n_matched": 8756,
+            "n_days_matched": 365,
             "n_matched_minus_c_gate": 0
+          },
+          "window": {
+            "declared_origin_interval_utc": "[2022-11-01, 2023-11-01)",
+            "clip_to_declared_window": true,
+            "rule": "origin_open_ts in [lo, hi); target=next bar; burn may use pre-lo data",
+            "n_burn_mask_origins_outside_window_before_clip": 23,
+            "min_origin_matched": "2022-11-01 00:00:00+00:00",
+            "max_origin_matched": "2023-10-31 21:20:00+00:00",
+            "min_target_matched": "2022-11-01 01:00:00+00:00",
+            "max_target_matched": "2023-10-31 22:20:00+00:00"
           },
           "volume_qc": {
             "n_zero_volume": 0,
             "n_missing_volume": 0,
             "n_invalid_f1": 47,
             "n_valid_f1": 10173,
-            "n_f3_missing_on_matched": 0
+            "n_f3_missing_on_matched": 0,
+            "n_zero_volume_on_matched": 0,
+            "n_missing_volume_on_matched": 0,
+            "n_invalid_f1_on_matched": 0,
+            "n_valid_f1_on_matched": 8756,
+            "pct_invalid_f1_on_matched": 0.0
           },
           "fallback_counts_matched": {
             "C_full": 8000,
-            "C_state_only": 779,
-            "C_B2": 0,
+            "C_state_only": 480,
+            "C_B2": 276,
             "V_full": 7565,
-            "V_fallback_C": 1214,
-            "V0_full": 8779,
+            "V_fallback_C": 1191,
+            "V0_full": 8756,
             "V0_B2": 0,
-            "S_full": 8779,
+            "S_full": 8756,
             "S_B2": 0
+          },
+          "fallback_notes": {
+            "V_fallback_C_reasons": "F1 invalid at origin; or F1 valid but state\u00d7contraction\u00d7F1 cell thin (n<n_min); or C-cell unlabelled so 3-way cell id invalid \u2014 then use frozen C prediction",
+            "V_fallback_C_rate": 0.1360210141617177
           },
           "skills": {
             "C_vs_B2_gate": {
-              "n": 8779,
-              "n_days": 366,
-              "skill": 0.022000299981262517,
-              "skill_ci90_lo": 0.018312789332364448,
-              "skill_ci90_hi": 0.025861312841260004,
+              "n": 8756,
+              "n_days": 365,
+              "skill": 0.02194354589749592,
+              "skill_ci90_lo": 0.01816463787582078,
+              "skill_ci90_hi": 0.025754528167491506,
               "ci_entirely_above_0": true,
               "meets_min_effect": true
             },
             "C_vs_B2": {
-              "n": 8779,
-              "n_days": 366,
-              "skill": 0.022000299981262517,
-              "skill_ci90_lo": 0.018312789332364448,
-              "skill_ci90_hi": 0.025861312841260004,
+              "n": 8756,
+              "n_days": 365,
+              "skill": 0.02194354589749592,
+              "skill_ci90_lo": 0.01816463787582078,
+              "skill_ci90_hi": 0.025754528167491506,
               "ci_entirely_above_0": true,
               "meets_min_effect": true
             },
             "V_vs_C": {
-              "n": 8779,
-              "n_days": 366,
-              "skill": -0.0014909424876561328,
-              "skill_ci90_lo": -0.003154764055115389,
-              "skill_ci90_hi": 0.00027722991483755655,
+              "n": 8756,
+              "n_days": 365,
+              "skill": -0.0014948067039801671,
+              "skill_ci90_lo": -0.003361610543307192,
+              "skill_ci90_hi": 0.00026683247384685574,
               "ci_entirely_above_0": false,
               "meets_min_effect": false
             },
             "V_vs_B2": {
-              "n": 8779,
-              "n_days": 366,
-              "skill": 0.020542158675589506,
-              "skill_ci90_lo": 0.01656641394197652,
-              "skill_ci90_hi": 0.024430147928042337,
+              "n": 8756,
+              "n_days": 365,
+              "skill": 0.020481540553032307,
+              "skill_ci90_lo": 0.016527655940342206,
+              "skill_ci90_hi": 0.024432077538686016,
               "ci_entirely_above_0": true,
               "meets_min_effect": true
             },
             "V0_vs_B2": {
-              "n": 8779,
-              "n_days": 366,
-              "skill": 0.0021035439824453883,
-              "skill_ci90_lo": 0.00036853921310980327,
-              "skill_ci90_hi": 0.003812051639974806,
+              "n": 8756,
+              "n_days": 365,
+              "skill": 0.0020939965819708473,
+              "skill_ci90_lo": 0.00038628903532271237,
+              "skill_ci90_hi": 0.0036656422197928586,
               "ci_entirely_above_0": true,
               "meets_min_effect": false
             },
             "V_vs_V0": {
-              "n": 8779,
-              "n_days": 366,
-              "skill": 0.018477482891090413,
-              "skill_ci90_lo": 0.014342280657926153,
-              "skill_ci90_hi": 0.022218548601043008,
+              "n": 8756,
+              "n_days": 365,
+              "skill": 0.018426128220574323,
+              "skill_ci90_lo": 0.014418667649362405,
+              "skill_ci90_hi": 0.022458099214086636,
               "ci_entirely_above_0": true,
               "meets_min_effect": true
             },
             "S_vs_B2": {
-              "n": 8779,
-              "n_days": 366,
-              "skill": 0.019348687259837405,
-              "skill_ci90_lo": 0.0162753952195206,
-              "skill_ci90_hi": 0.022444275950898533,
+              "n": 8756,
+              "n_days": 365,
+              "skill": 0.01928490646722314,
+              "skill_ci90_lo": 0.016189962133166463,
+              "skill_ci90_hi": 0.022587396428097022,
               "ci_entirely_above_0": true,
               "meets_min_effect": true
             }
           },
-          "cover90_C": 0.8839275543911608,
-          "cover50_C": 0.4850210730151498,
-          "cover90_V": 0.8821050233511789,
-          "cover50_V": 0.4836541747351635,
+          "cover90_C": 0.8839652809502055,
+          "cover50_C": 0.48469620831429877,
+          "cover90_V": 0.8821379625399726,
+          "cover50_V": 0.483325719506624,
           "f1_note": "global expanding median of horizon base volume; NOT UTC-hour adjusted",
           "descriptive_f2_f3": {
-            "f2_finite_on_matched": 8779,
-            "f3_finite_on_matched": 8779,
-            "f2_mean_matched": -0.8891003462962722,
-            "f3_mean_matched": 0.48733498861164004
+            "f2_finite_on_matched": 8756,
+            "f3_finite_on_matched": 8756,
+            "f2_mean_matched": -0.8920883230210384,
+            "f3_mean_matched": 0.4873003269427202
           }
         }
       }
@@ -904,6 +1064,59 @@
       "skill_ci90_hi",
       "n",
       "n_days"
+    ],
+    "compared_populations": [
+      "exploratory",
+      "confirmatory-forward",
+      "confirmatory-backward"
+    ],
+    "skipped_populations": [
+      "additional-historical-replication"
+    ],
+    "skip_reason": "Clipped replication sample cannot byte-match unclipped MVC-003 pin; C still uses pinned script blob; C_vs_B2_gate vs C_vs_B2 identity checked per block.",
+    "vs_original_mvc003_pin": "unclipped populations only",
+    "clipped_replication_gate": "Uses pinned C module; not compared to unclipped MVC-003 pin n/skill; internal C_gate vs C_matched identity recorded below",
+    "internal_C_gate_vs_matched": [
+      {
+        "pop": "exploratory",
+        "h": "15m",
+        "C_gate_equals_C_matched": true
+      },
+      {
+        "pop": "exploratory",
+        "h": "1h",
+        "C_gate_equals_C_matched": true
+      },
+      {
+        "pop": "confirmatory-forward",
+        "h": "15m",
+        "C_gate_equals_C_matched": true
+      },
+      {
+        "pop": "confirmatory-forward",
+        "h": "1h",
+        "C_gate_equals_C_matched": true
+      },
+      {
+        "pop": "confirmatory-backward",
+        "h": "15m",
+        "C_gate_equals_C_matched": true
+      },
+      {
+        "pop": "confirmatory-backward",
+        "h": "1h",
+        "C_gate_equals_C_matched": true
+      },
+      {
+        "pop": "additional-historical-replication",
+        "h": "15m",
+        "C_gate_equals_C_matched": true
+      },
+      {
+        "pop": "additional-historical-replication",
+        "h": "1h",
+        "C_gate_equals_C_matched": true
+      }
     ]
   },
   "decision": {
