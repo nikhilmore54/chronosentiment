@@ -1,0 +1,278 @@
+{
+  "label": "MVC-003 DESCRIPTIVE ADDENDUM \u2014 candidate C prediction-source counts",
+  "frozen_script": "scripts/mvc003_conditional_behaviour.py",
+  "does_not_alter": [
+    "research/mvc003/results/mvc003_report.json",
+    "research/mvc003/results/mvc003_skill_summary.csv"
+  ],
+  "populations": {
+    "exploratory": {
+      "label": "exploratory",
+      "horizons": {
+        "15m": {
+          "horizon": "15m",
+          "n_min": 50,
+          "n_days": 670,
+          "n_mask": 64318,
+          "note_frozen_path": "When state\u00d7tercile cell is labelled but thin, frozen C falls back to global B2 directly (not state-only). State-only is used only when the cell id is invalid (missing state or contraction tercile) but state alone is available and thick.",
+          "by_outcome": {
+            "z_return": {
+              "n_scored_mask": 64318,
+              "full_state_x_contraction_tercile": 63416,
+              "fallback_state_only": 383,
+              "fallback_global_B2": 519,
+              "unscored_B2_not_ready": 0,
+              "n_with_prediction": 64318,
+              "pct_full": 0.9859759320874405,
+              "pct_state_only": 0.00595478715134177,
+              "pct_global_B2": 0.0080692807612177
+            },
+            "z_range": {
+              "n_scored_mask": 64318,
+              "full_state_x_contraction_tercile": 63416,
+              "fallback_state_only": 383,
+              "fallback_global_B2": 519,
+              "unscored_B2_not_ready": 0,
+              "n_with_prediction": 64318,
+              "pct_full": 0.9859759320874405,
+              "pct_state_only": 0.00595478715134177,
+              "pct_global_B2": 0.0080692807612177
+            }
+          }
+        },
+        "1h": {
+          "horizon": "1h",
+          "n_min": 30,
+          "n_days": 670,
+          "n_mask": 16078,
+          "note_frozen_path": "When state\u00d7tercile cell is labelled but thin, frozen C falls back to global B2 directly (not state-only). State-only is used only when the cell id is invalid (missing state or contraction tercile) but state alone is available and thick.",
+          "by_outcome": {
+            "z_return": {
+              "n_scored_mask": 16078,
+              "full_state_x_contraction_tercile": 15452,
+              "fallback_state_only": 335,
+              "fallback_global_B2": 291,
+              "unscored_B2_not_ready": 0,
+              "n_with_prediction": 16078,
+              "pct_full": 0.9610648090558527,
+              "pct_state_only": 0.0208359248662769,
+              "pct_global_B2": 0.018099266077870383
+            },
+            "z_range": {
+              "n_scored_mask": 16078,
+              "full_state_x_contraction_tercile": 15452,
+              "fallback_state_only": 335,
+              "fallback_global_B2": 291,
+              "unscored_B2_not_ready": 0,
+              "n_with_prediction": 16078,
+              "pct_full": 0.9610648090558527,
+              "pct_state_only": 0.0208359248662769,
+              "pct_global_B2": 0.018099266077870383
+            }
+          }
+        }
+      }
+    },
+    "confirmatory-forward": {
+      "label": "confirmatory-forward",
+      "horizons": {
+        "15m": {
+          "horizon": "15m",
+          "n_min": 50,
+          "n_days": 31,
+          "n_mask": 2936,
+          "note_frozen_path": "When state\u00d7tercile cell is labelled but thin, frozen C falls back to global B2 directly (not state-only). State-only is used only when the cell id is invalid (missing state or contraction tercile) but state alone is available and thick.",
+          "by_outcome": {
+            "z_return": {
+              "n_scored_mask": 2936,
+              "full_state_x_contraction_tercile": 606,
+              "fallback_state_only": 465,
+              "fallback_global_B2": 1865,
+              "unscored_B2_not_ready": 0,
+              "n_with_prediction": 2936,
+              "pct_full": 0.2064032697547684,
+              "pct_state_only": 0.15837874659400544,
+              "pct_global_B2": 0.6352179836512262
+            },
+            "z_range": {
+              "n_scored_mask": 2936,
+              "full_state_x_contraction_tercile": 606,
+              "fallback_state_only": 465,
+              "fallback_global_B2": 1865,
+              "unscored_B2_not_ready": 0,
+              "n_with_prediction": 2936,
+              "pct_full": 0.2064032697547684,
+              "pct_state_only": 0.15837874659400544,
+              "pct_global_B2": 0.6352179836512262
+            }
+          }
+        },
+        "1h": {
+          "horizon": "1h",
+          "n_min": 30,
+          "n_days": 31,
+          "n_mask": 733,
+          "note_frozen_path": "When state\u00d7tercile cell is labelled but thin, frozen C falls back to global B2 directly (not state-only). State-only is used only when the cell id is invalid (missing state or contraction tercile) but state alone is available and thick.",
+          "by_outcome": {
+            "z_return": {
+              "n_scored_mask": 733,
+              "full_state_x_contraction_tercile": 0,
+              "fallback_state_only": 339,
+              "fallback_global_B2": 394,
+              "unscored_B2_not_ready": 0,
+              "n_with_prediction": 733,
+              "pct_full": 0.0,
+              "pct_state_only": 0.46248294679399726,
+              "pct_global_B2": 0.5375170532060027
+            },
+            "z_range": {
+              "n_scored_mask": 733,
+              "full_state_x_contraction_tercile": 0,
+              "fallback_state_only": 339,
+              "fallback_global_B2": 380,
+              "unscored_B2_not_ready": 14,
+              "n_with_prediction": 719,
+              "pct_full": 0.0,
+              "pct_state_only": 0.4714881780250348,
+              "pct_global_B2": 0.5285118219749653
+            }
+          }
+        }
+      }
+    },
+    "confirmatory-backward": {
+      "label": "confirmatory-backward",
+      "horizons": {
+        "15m": {
+          "horizon": "15m",
+          "n_min": 50,
+          "n_days": 306,
+          "n_mask": 29374,
+          "note_frozen_path": "When state\u00d7tercile cell is labelled but thin, frozen C falls back to global B2 directly (not state-only). State-only is used only when the cell id is invalid (missing state or contraction tercile) but state alone is available and thick.",
+          "by_outcome": {
+            "z_return": {
+              "n_scored_mask": 29374,
+              "full_state_x_contraction_tercile": 28462,
+              "fallback_state_only": 383,
+              "fallback_global_B2": 529,
+              "unscored_B2_not_ready": 0,
+              "n_with_prediction": 29374,
+              "pct_full": 0.9689521345407504,
+              "pct_state_only": 0.013038741744399809,
+              "pct_global_B2": 0.01800912371484987
+            },
+            "z_range": {
+              "n_scored_mask": 29374,
+              "full_state_x_contraction_tercile": 28462,
+              "fallback_state_only": 383,
+              "fallback_global_B2": 529,
+              "unscored_B2_not_ready": 0,
+              "n_with_prediction": 29374,
+              "pct_full": 0.9689521345407504,
+              "pct_state_only": 0.013038741744399809,
+              "pct_global_B2": 0.01800912371484987
+            }
+          }
+        },
+        "1h": {
+          "horizon": "1h",
+          "n_min": 30,
+          "n_days": 306,
+          "n_mask": 7342,
+          "note_frozen_path": "When state\u00d7tercile cell is labelled but thin, frozen C falls back to global B2 directly (not state-only). State-only is used only when the cell id is invalid (missing state or contraction tercile) but state alone is available and thick.",
+          "by_outcome": {
+            "z_return": {
+              "n_scored_mask": 7342,
+              "full_state_x_contraction_tercile": 6271,
+              "fallback_state_only": 791,
+              "fallback_global_B2": 280,
+              "unscored_B2_not_ready": 0,
+              "n_with_prediction": 7342,
+              "pct_full": 0.8541269408880414,
+              "pct_state_only": 0.10773631163170798,
+              "pct_global_B2": 0.038136747480250616
+            },
+            "z_range": {
+              "n_scored_mask": 7342,
+              "full_state_x_contraction_tercile": 6271,
+              "fallback_state_only": 791,
+              "fallback_global_B2": 280,
+              "unscored_B2_not_ready": 0,
+              "n_with_prediction": 7342,
+              "pct_full": 0.8541269408880414,
+              "pct_state_only": 0.10773631163170798,
+              "pct_global_B2": 0.038136747480250616
+            }
+          }
+        }
+      }
+    },
+    "additional-historical-replication": {
+      "label": "additional-historical-replication",
+      "horizons": {
+        "15m": {
+          "horizon": "15m",
+          "n_min": 50,
+          "n_days": 366,
+          "n_mask": 35127,
+          "note_frozen_path": "When state\u00d7tercile cell is labelled but thin, frozen C falls back to global B2 directly (not state-only). State-only is used only when the cell id is invalid (missing state or contraction tercile) but state alone is available and thick.",
+          "by_outcome": {
+            "z_return": {
+              "n_scored_mask": 35127,
+              "full_state_x_contraction_tercile": 34167,
+              "fallback_state_only": 388,
+              "fallback_global_B2": 572,
+              "unscored_B2_not_ready": 0,
+              "n_with_prediction": 35127,
+              "pct_full": 0.9726705952685968,
+              "pct_state_only": 0.011045634412275457,
+              "pct_global_B2": 0.016283770319127738
+            },
+            "z_range": {
+              "n_scored_mask": 35127,
+              "full_state_x_contraction_tercile": 34167,
+              "fallback_state_only": 388,
+              "fallback_global_B2": 572,
+              "unscored_B2_not_ready": 0,
+              "n_with_prediction": 35127,
+              "pct_full": 0.9726705952685968,
+              "pct_state_only": 0.011045634412275457,
+              "pct_global_B2": 0.016283770319127738
+            }
+          }
+        },
+        "1h": {
+          "horizon": "1h",
+          "n_min": 30,
+          "n_days": 366,
+          "n_mask": 8779,
+          "note_frozen_path": "When state\u00d7tercile cell is labelled but thin, frozen C falls back to global B2 directly (not state-only). State-only is used only when the cell id is invalid (missing state or contraction tercile) but state alone is available and thick.",
+          "by_outcome": {
+            "z_return": {
+              "n_scored_mask": 8779,
+              "full_state_x_contraction_tercile": 8000,
+              "fallback_state_only": 503,
+              "fallback_global_B2": 276,
+              "unscored_B2_not_ready": 0,
+              "n_with_prediction": 8779,
+              "pct_full": 0.9112655199908873,
+              "pct_state_only": 0.057295819569427045,
+              "pct_global_B2": 0.031438660439685615
+            },
+            "z_range": {
+              "n_scored_mask": 8779,
+              "full_state_x_contraction_tercile": 8000,
+              "fallback_state_only": 503,
+              "fallback_global_B2": 276,
+              "unscored_B2_not_ready": 0,
+              "n_with_prediction": 8779,
+              "pct_full": 0.9112655199908873,
+              "pct_state_only": 0.057295819569427045,
+              "pct_global_B2": 0.031438660439685615
+            }
+          }
+        }
+      }
+    }
+  }
+}
