@@ -1,0 +1,127 @@
+{
+  "ok": true,
+  "months": {
+    "2022-09": {
+      "checksum_ok": true,
+      "raw_ts_unit": "milliseconds",
+      "n_rows": 43200,
+      "n_non_step_gaps": 0,
+      "n_duplicates": 0,
+      "ohlc_sanity_ok": true
+    },
+    "2022-10": {
+      "checksum_ok": true,
+      "raw_ts_unit": "milliseconds",
+      "n_rows": 44640,
+      "n_non_step_gaps": 0,
+      "n_duplicates": 0,
+      "ohlc_sanity_ok": true
+    },
+    "2022-11": {
+      "checksum_ok": true,
+      "raw_ts_unit": "milliseconds",
+      "n_rows": 43200,
+      "n_non_step_gaps": 0,
+      "n_duplicates": 0,
+      "ohlc_sanity_ok": true
+    },
+    "2022-12": {
+      "checksum_ok": true,
+      "raw_ts_unit": "milliseconds",
+      "n_rows": 44640,
+      "n_non_step_gaps": 0,
+      "n_duplicates": 0,
+      "ohlc_sanity_ok": true
+    },
+    "2023-01": {
+      "checksum_ok": true,
+      "raw_ts_unit": "milliseconds",
+      "n_rows": 44640,
+      "n_non_step_gaps": 0,
+      "n_duplicates": 0,
+      "ohlc_sanity_ok": true
+    },
+    "2023-02": {
+      "checksum_ok": true,
+      "raw_ts_unit": "milliseconds",
+      "n_rows": 40320,
+      "n_non_step_gaps": 0,
+      "n_duplicates": 0,
+      "ohlc_sanity_ok": true
+    },
+    "2023-03": {
+      "checksum_ok": true,
+      "raw_ts_unit": "milliseconds",
+      "n_rows": 44560,
+      "n_non_step_gaps": 1,
+      "n_duplicates": 0,
+      "ohlc_sanity_ok": true
+    },
+    "2023-04": {
+      "checksum_ok": true,
+      "raw_ts_unit": "milliseconds",
+      "n_rows": 43200,
+      "n_non_step_gaps": 0,
+      "n_duplicates": 0,
+      "ohlc_sanity_ok": true
+    },
+    "2023-05": {
+      "checksum_ok": true,
+      "raw_ts_unit": "milliseconds",
+      "n_rows": 44640,
+      "n_non_step_gaps": 0,
+      "n_duplicates": 0,
+      "ohlc_sanity_ok": true
+    },
+    "2023-06": {
+      "checksum_ok": true,
+      "raw_ts_unit": "milliseconds",
+      "n_rows": 43200,
+      "n_non_step_gaps": 0,
+      "n_duplicates": 0,
+      "ohlc_sanity_ok": true
+    },
+    "2023-07": {
+      "checksum_ok": true,
+      "raw_ts_unit": "milliseconds",
+      "n_rows": 44640,
+      "n_non_step_gaps": 0,
+      "n_duplicates": 0,
+      "ohlc_sanity_ok": true
+    },
+    "2023-08": {
+      "checksum_ok": true,
+      "raw_ts_unit": "milliseconds",
+      "n_rows": 44640,
+      "n_non_step_gaps": 0,
+      "n_duplicates": 0,
+      "ohlc_sanity_ok": true
+    },
+    "2023-09": {
+      "checksum_ok": true,
+      "raw_ts_unit": "milliseconds",
+      "n_rows": 43200,
+      "n_non_step_gaps": 0,
+      "n_duplicates": 0,
+      "ohlc_sanity_ok": true
+    },
+    "2023-10": {
+      "checksum_ok": true,
+      "raw_ts_unit": "milliseconds",
+      "n_rows": 44640,
+      "n_non_step_gaps": 0,
+      "n_duplicates": 0,
+      "ohlc_sanity_ok": true
+    }
+  },
+  "checksum_failures": [],
+  "missing": [],
+  "parquet": "/tmp/mvc001_binance_data/parquet/BTCUSDT_1m_2022-09_2023-10.parquet",
+  "n_rows": 613360,
+  "units": [
+    "milliseconds"
+  ],
+  "gaps_total": 1,
+  "dups_total": 0,
+  "ohlc_all_ok": true
+}
