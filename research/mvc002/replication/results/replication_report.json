@@ -1,0 +1,1429 @@
+{
+  "addendum": "research/mvc002/replication/MVC002_ADDITIONAL_HISTORICAL_REPLICATION_ADDENDUM_2026-12-05.md",
+  "method": "frozen_mvc002_unchanged",
+  "window": {
+    "evaluation": "2022-11-01..2023-10-31",
+    "burn_in_data": "2022-09-01 onward (60d burn inside evaluate)",
+    "label": "additional-historical-replication"
+  },
+  "verification": {
+    "ok": true,
+    "months": {
+      "2022-09": {
+        "checksum_ok": true,
+        "raw_ts_unit": "milliseconds",
+        "n_rows": 43200,
+        "n_non_step_gaps": 0,
+        "n_duplicates": 0,
+        "ohlc_sanity_ok": true
+      },
+      "2022-10": {
+        "checksum_ok": true,
+        "raw_ts_unit": "milliseconds",
+        "n_rows": 44640,
+        "n_non_step_gaps": 0,
+        "n_duplicates": 0,
+        "ohlc_sanity_ok": true
+      },
+      "2022-11": {
+        "checksum_ok": true,
+        "raw_ts_unit": "milliseconds",
+        "n_rows": 43200,
+        "n_non_step_gaps": 0,
+        "n_duplicates": 0,
+        "ohlc_sanity_ok": true
+      },
+      "2022-12": {
+        "checksum_ok": true,
+        "raw_ts_unit": "milliseconds",
+        "n_rows": 44640,
+        "n_non_step_gaps": 0,
+        "n_duplicates": 0,
+        "ohlc_sanity_ok": true
+      },
+      "2023-01": {
+        "checksum_ok": true,
+        "raw_ts_unit": "milliseconds",
+        "n_rows": 44640,
+        "n_non_step_gaps": 0,
+        "n_duplicates": 0,
+        "ohlc_sanity_ok": true
+      },
+      "2023-02": {
+        "checksum_ok": true,
+        "raw_ts_unit": "milliseconds",
+        "n_rows": 40320,
+        "n_non_step_gaps": 0,
+        "n_duplicates": 0,
+        "ohlc_sanity_ok": true
+      },
+      "2023-03": {
+        "checksum_ok": true,
+        "raw_ts_unit": "milliseconds",
+        "n_rows": 44560,
+        "n_non_step_gaps": 1,
+        "n_duplicates": 0,
+        "ohlc_sanity_ok": true
+      },
+      "2023-04": {
+        "checksum_ok": true,
+        "raw_ts_unit": "milliseconds",
+        "n_rows": 43200,
+        "n_non_step_gaps": 0,
+        "n_duplicates": 0,
+        "ohlc_sanity_ok": true
+      },
+      "2023-05": {
+        "checksum_ok": true,
+        "raw_ts_unit": "milliseconds",
+        "n_rows": 44640,
+        "n_non_step_gaps": 0,
+        "n_duplicates": 0,
+        "ohlc_sanity_ok": true
+      },
+      "2023-06": {
+        "checksum_ok": true,
+        "raw_ts_unit": "milliseconds",
+        "n_rows": 43200,
+        "n_non_step_gaps": 0,
+        "n_duplicates": 0,
+        "ohlc_sanity_ok": true
+      },
+      "2023-07": {
+        "checksum_ok": true,
+        "raw_ts_unit": "milliseconds",
+        "n_rows": 44640,
+        "n_non_step_gaps": 0,
+        "n_duplicates": 0,
+        "ohlc_sanity_ok": true
+      },
+      "2023-08": {
+        "checksum_ok": true,
+        "raw_ts_unit": "milliseconds",
+        "n_rows": 44640,
+        "n_non_step_gaps": 0,
+        "n_duplicates": 0,
+        "ohlc_sanity_ok": true
+      },
+      "2023-09": {
+        "checksum_ok": true,
+        "raw_ts_unit": "milliseconds",
+        "n_rows": 43200,
+        "n_non_step_gaps": 0,
+        "n_duplicates": 0,
+        "ohlc_sanity_ok": true
+      },
+      "2023-10": {
+        "checksum_ok": true,
+        "raw_ts_unit": "milliseconds",
+        "n_rows": 44640,
+        "n_non_step_gaps": 0,
+        "n_duplicates": 0,
+        "ohlc_sanity_ok": true
+      }
+    },
+    "checksum_failures": [],
+    "missing": [],
+    "parquet": "/tmp/mvc001_binance_data/parquet/BTCUSDT_1m_2022-09_2023-10.parquet",
+    "n_rows": 613360,
+    "units": [
+      "milliseconds"
+    ],
+    "gaps_total": 1,
+    "dups_total": 0,
+    "ohlc_all_ok": true
+  },
+  "population": {
+    "label": "additional-historical-replication",
+    "n_1m": 613360,
+    "horizons": {
+      "15m": {
+        "n": 40888,
+        "burnin_bars": 5760,
+        "state_persistence": {
+          "step_transition_counts": {
+            "quiet": {
+              "quiet": 9817,
+              "normal": 3196,
+              "active": 812
+            },
+            "normal": {
+              "quiet": 3525,
+              "normal": 6247,
+              "active": 2930
+            },
+            "active": {
+              "quiet": 483,
+              "normal": 3260,
+              "active": 9177
+            }
+          },
+          "run_end_transition_counts": {
+            "quiet": {
+              "quiet": 0,
+              "normal": 3196,
+              "active": 812
+            },
+            "normal": {
+              "quiet": 3525,
+              "normal": 0,
+              "active": 2930
+            },
+            "active": {
+              "quiet": 483,
+              "normal": 3260,
+              "active": 0
+            }
+          },
+          "dwell": {
+            "quiet": {
+              "n_runs": 4008,
+              "mean_bars": 3.4493512974051894,
+              "p50_bars": 2.0,
+              "p90_bars": 7.0
+            },
+            "normal": {
+              "n_runs": 6456,
+              "mean_bars": 1.967627013630731,
+              "p50_bars": 1.0,
+              "p90_bars": 4.0
+            },
+            "active": {
+              "n_runs": 3743,
+              "mean_bars": 3.451776649746193,
+              "p50_bars": 2.0,
+              "p90_bars": 7.0
+            }
+          },
+          "hazard_leave": {
+            "quiet": 0.28990958408679923,
+            "normal": 0.5081876869784285,
+            "active": 0.28970588235294115
+          }
+        },
+        "event_counts": {
+          "expansion": 3337,
+          "contraction": 3539,
+          "shock": 448,
+          "n_scored": 35127
+        },
+        "event_forecasts": {
+          "expansion": {
+            "base_rate": {
+              "model": "base_rate",
+              "n": 35127,
+              "n_events": 3337,
+              "base_rate": 0.09499814957155464,
+              "brier": 0.08612236659422728,
+              "brier_skill_vs_base": -0.0017315270717330744,
+              "log_loss": 0.31493906992353754,
+              "auc": 0.4999342780192496,
+              "average_precision": 0.09503776673450054,
+              "reliability_deciles": [
+                {
+                  "decile": 1,
+                  "n": 3513,
+                  "mean_p": 0.07140144757664914,
+                  "emp_rate": 0.09479077711357814
+                },
+                {
+                  "decile": 2,
+                  "n": 3513,
+                  "mean_p": 0.07662750789284414,
+                  "emp_rate": 0.09109023626530031
+                },
+                {
+                  "decile": 3,
+                  "n": 3512,
+                  "mean_p": 0.08072413421669397,
+                  "emp_rate": 0.09225512528473805
+                },
+                {
+                  "decile": 4,
+                  "n": 3513,
+                  "mean_p": 0.08364206944333878,
+                  "emp_rate": 0.10304582977512097
+                },
+                {
+                  "decile": 5,
+                  "n": 3512,
+                  "mean_p": 0.0867921281055477,
+                  "emp_rate": 0.10079726651480637
+                },
+                {
+                  "decile": 6,
+                  "n": 3513,
+                  "mean_p": 0.08773640385986327,
+                  "emp_rate": 0.08995160831198407
+                },
+                {
+                  "decile": 7,
+                  "n": 3513,
+                  "mean_p": 0.08831213317707261,
+                  "emp_rate": 0.0927981781952747
+                },
+                {
+                  "decile": 8,
+                  "n": 3512,
+                  "mean_p": 0.08897346209921884,
+                  "emp_rate": 0.09510250569476082
+                },
+                {
+                  "decile": 9,
+                  "n": 3513,
+                  "mean_p": 0.08956834568155894,
+                  "emp_rate": 0.09649871904355252
+                },
+                {
+                  "decile": 10,
+                  "n": 3513,
+                  "mean_p": 0.08995347159769286,
+                  "emp_rate": 0.09365214916026189
+                }
+              ],
+              "brier_block_bootstrap": {
+                "mean": 0.08612236659422728,
+                "ci95_lo": 0.08188283680726632,
+                "ci95_hi": 0.0900292223481957,
+                "block": 96
+              },
+              "brier_skill_vs_state_cond": -0.013277148388476823
+            },
+            "state_conditional": {
+              "model": "state_conditional",
+              "n": 35127,
+              "n_events": 3337,
+              "base_rate": 0.09499814957155464,
+              "brier": 0.08499389010321302,
+              "brier_skill_vs_base": 0.01139433701342818,
+              "log_loss": 0.30832344835307485,
+              "auc": 0.5965537955433672,
+              "average_precision": 0.12319158006045249,
+              "reliability_deciles": [
+                {
+                  "decile": 1,
+                  "n": 3513,
+                  "mean_p": 0.04916570066689262,
+                  "emp_rate": 0.05550811272416738
+                },
+                {
+                  "decile": 2,
+                  "n": 3512,
+                  "mean_p": 0.05495650998428499,
+                  "emp_rate": 0.06634396355353075
+                },
+                {
+                  "decile": 3,
+                  "n": 3513,
+                  "mean_p": 0.05816983096483364,
+                  "emp_rate": 0.05892399658411614
+                },
+                {
+                  "decile": 4,
+                  "n": 3513,
+                  "mean_p": 0.07375564357981339,
+                  "emp_rate": 0.08226586962709935
+                },
+                {
+                  "decile": 5,
+                  "n": 3512,
+                  "mean_p": 0.08723331499058466,
+                  "emp_rate": 0.09225512528473805
+                },
+                {
+                  "decile": 6,
+                  "n": 3513,
+                  "mean_p": 0.08983725076224217,
+                  "emp_rate": 0.08084258468545402
+                },
+                {
+                  "decile": 7,
+                  "n": 3513,
+                  "mean_p": 0.10295445571823213,
+                  "emp_rate": 0.1013378878451466
+                },
+                {
+                  "decile": 8,
+                  "n": 3512,
+                  "mean_p": 0.13690274816088532,
+                  "emp_rate": 0.1494874715261959
+                },
+                {
+                  "decile": 9,
+                  "n": 3513,
+                  "mean_p": 0.13859101155055106,
+                  "emp_rate": 0.1340734415029889
+                },
+                {
+                  "decile": 10,
+                  "n": 3513,
+                  "mean_p": 0.14234168872859207,
+                  "emp_rate": 0.12894961571306576
+                }
+              ],
+              "brier_block_bootstrap": {
+                "mean": 0.08499389010321302,
+                "ci95_lo": 0.08072271407074234,
+                "ci95_hi": 0.08873758380108579,
+                "block": 96
+              }
+            },
+            "hour_conditional": {
+              "model": "hour_conditional",
+              "n": 35127,
+              "n_events": 3337,
+              "base_rate": 0.09499814957155464,
+              "brier": 0.08559877433329922,
+              "brier_skill_vs_base": 0.004358631569327254,
+              "log_loss": 0.3122015530259916,
+              "auc": 0.572145771768073,
+              "average_precision": 0.11977952112518939,
+              "reliability_deciles": [
+                {
+                  "decile": 1,
+                  "n": 3513,
+                  "mean_p": 0.048697248850694305,
+                  "emp_rate": 0.06689439225732992
+                },
+                {
+                  "decile": 2,
+                  "n": 3513,
+                  "mean_p": 0.059325198661662595,
+                  "emp_rate": 0.07429547395388557
+                },
+                {
+                  "decile": 3,
+                  "n": 3511,
+                  "mean_p": 0.06554264065319508,
+                  "emp_rate": 0.07633152947878097
+                },
+                {
+                  "decile": 4,
+                  "n": 3513,
+                  "mean_p": 0.0715402880947165,
+                  "emp_rate": 0.08255052661542842
+                },
+                {
+                  "decile": 5,
+                  "n": 3513,
+                  "mean_p": 0.07671841822554835,
+                  "emp_rate": 0.08198121263877028
+                },
+                {
+                  "decile": 6,
+                  "n": 3513,
+                  "mean_p": 0.08156227094945254,
+                  "emp_rate": 0.0919442072302875
+                },
+                {
+                  "decile": 7,
+                  "n": 3512,
+                  "mean_p": 0.08879840576504423,
+                  "emp_rate": 0.104498861047836
+                },
+                {
+                  "decile": 8,
+                  "n": 3513,
+                  "mean_p": 0.1004281380746673,
+                  "emp_rate": 0.11243951038998007
+                },
+                {
+                  "decile": 9,
+                  "n": 3512,
+                  "mean_p": 0.11023537305645971,
+                  "emp_rate": 0.11930523917995445
+                },
+                {
+                  "decile": 10,
+                  "n": 3514,
+                  "mean_p": 0.1409236074787834,
+                  "emp_rate": 0.13972680705748436
+                }
+              ],
+              "brier_block_bootstrap": {
+                "mean": 0.08559877433329922,
+                "ci95_lo": 0.0814127945549426,
+                "ci95_hi": 0.08945177437749914,
+                "block": 96
+              },
+              "brier_skill_vs_state_cond": -0.007116796623282573
+            },
+            "logit": {
+              "model": "logit",
+              "n": 34835,
+              "n_events": 3309,
+              "base_rate": 0.09499067030285632,
+              "brier": 0.08349980695624791,
+              "brier_skill_vs_base": 0.028704307351455127,
+              "log_loss": 0.30113315463452733,
+              "auc": 0.6529582081913825,
+              "average_precision": 0.17068935072051145,
+              "reliability_deciles": [
+                {
+                  "decile": 1,
+                  "n": 3484,
+                  "mean_p": 0.030189426111577704,
+                  "emp_rate": 0.037026406429391506
+                },
+                {
+                  "decile": 2,
+                  "n": 3483,
+                  "mean_p": 0.04492110508591792,
+                  "emp_rate": 0.05311513063451048
+                },
+                {
+                  "decile": 3,
+                  "n": 3484,
+                  "mean_p": 0.055699957954122005,
+                  "emp_rate": 0.06601607347876004
+                },
+                {
+                  "decile": 4,
+                  "n": 3483,
+                  "mean_p": 0.06720434475562068,
+                  "emp_rate": 0.06660924490381855
+                },
+                {
+                  "decile": 5,
+                  "n": 3483,
+                  "mean_p": 0.08014332280896447,
+                  "emp_rate": 0.07349985644559288
+                },
+                {
+                  "decile": 6,
+                  "n": 3484,
+                  "mean_p": 0.094119460578961,
+                  "emp_rate": 0.0809414466130884
+                },
+                {
+                  "decile": 7,
+                  "n": 3483,
+                  "mean_p": 0.10914456429754459,
+                  "emp_rate": 0.1030720643123744
+                },
+                {
+                  "decile": 8,
+                  "n": 3484,
+                  "mean_p": 0.12650577215317835,
+                  "emp_rate": 0.11107921928817452
+                },
+                {
+                  "decile": 9,
+                  "n": 3483,
+                  "mean_p": 0.15032821176788472,
+                  "emp_rate": 0.1415446454206144
+                },
+                {
+                  "decile": 10,
+                  "n": 3484,
+                  "mean_p": 0.20414454080622244,
+                  "emp_rate": 0.21699196326061998
+                }
+              ],
+              "brier_block_bootstrap": {
+                "mean": 0.08349980695624791,
+                "ci95_lo": 0.07943211704102275,
+                "ci95_hi": 0.08770453819568143,
+                "block": 96
+              },
+              "brier_skill_vs_state_cond": 0.01757871236568609
+            },
+            "lead_analysis": {
+              "n_true_events_scored": 3306,
+              "frac_flagged_p80": 0.3690260133091349,
+              "frac_anticipated_before_high_rvol": 0.3297035692679976,
+              "frac_flagged_but_rvol_already_high": 0.03932244404113733,
+              "note": "Anticipation = logit \u2265 causal P80 while current rvol < trailing P80"
+            }
+          },
+          "contraction": {
+            "base_rate": {
+              "model": "base_rate",
+              "n": 35127,
+              "n_events": 3539,
+              "base_rate": 0.10074871181712074,
+              "brier": 0.0907043606191146,
+              "brier_skill_vs_base": -0.0011694657346401627,
+              "log_loss": 0.3273726865232403,
+              "auc": 0.5222150685269225,
+              "average_precision": 0.10369397092584524,
+              "reliability_deciles": [
+                {
+                  "decile": 1,
+                  "n": 3513,
+                  "mean_p": 0.07294339600574351,
+                  "emp_rate": 0.08738969541702249
+                },
+                {
+                  "decile": 2,
+                  "n": 3513,
+                  "mean_p": 0.08091686503056532,
+                  "emp_rate": 0.09251352120694563
+                },
+                {
+                  "decile": 3,
+                  "n": 3512,
+                  "mean_p": 0.08266201692551606,
+                  "emp_rate": 0.08798405466970387
+                },
+                {
+                  "decile": 4,
+                  "n": 3513,
+                  "mean_p": 0.08460252511820687,
+                  "emp_rate": 0.09621406205522345
+                },
+                {
+                  "decile": 5,
+                  "n": 3512,
+                  "mean_p": 0.08654484297531763,
+                  "emp_rate": 0.09994305239179954
+                },
+                {
+                  "decile": 6,
+                  "n": 3513,
+                  "mean_p": 0.08928356392714563,
+                  "emp_rate": 0.10532308568175348
+                },
+                {
+                  "decile": 7,
+                  "n": 3513,
+                  "mean_p": 0.09093210188566514,
+                  "emp_rate": 0.10959294050668944
+                },
+                {
+                  "decile": 8,
+                  "n": 3512,
+                  "mean_p": 0.09525061917460977,
+                  "emp_rate": 0.13382687927107062
+                },
+                {
+                  "decile": 9,
+                  "n": 3513,
+                  "mean_p": 0.09793863926942928,
+                  "emp_rate": 0.09877597495018503
+                },
+                {
+                  "decile": 10,
+                  "n": 3513,
+                  "mean_p": 0.0984645347941101,
+                  "emp_rate": 0.09592940506689439
+                }
+              ],
+              "brier_block_bootstrap": {
+                "mean": 0.0907043606191146,
+                "ci95_lo": 0.08483253391112944,
+                "ci95_hi": 0.09665951634697513,
+                "block": 96
+              },
+              "brier_skill_vs_state_cond": -0.028918990302380765
+            },
+            "state_conditional": {
+              "model": "state_conditional",
+              "n": 35127,
+              "n_events": 3539,
+              "base_rate": 0.10074871181712074,
+              "brier": 0.08815500683144961,
+              "brier_skill_vs_base": 0.02696959122076803,
+              "log_loss": 0.31167562955125977,
+              "auc": 0.654865618846606,
+              "average_precision": 0.1478890611974738,
+              "reliability_deciles": [
+                {
+                  "decile": 1,
+                  "n": 3513,
+                  "mean_p": 0.032801640581238176,
+                  "emp_rate": 0.035866780529461996
+                },
+                {
+                  "decile": 2,
+                  "n": 3513,
+                  "mean_p": 0.03817120564821074,
+                  "emp_rate": 0.03729006547110732
+                },
+                {
+                  "decile": 3,
+                  "n": 3512,
+                  "mean_p": 0.040563544316724036,
+                  "emp_rate": 0.03502277904328018
+                },
+                {
+                  "decile": 4,
+                  "n": 3513,
+                  "mean_p": 0.07359491395732101,
+                  "emp_rate": 0.0694563051522915
+                },
+                {
+                  "decile": 5,
+                  "n": 3512,
+                  "mean_p": 0.09021888683464754,
+                  "emp_rate": 0.09367881548974943
+                },
+                {
+                  "decile": 6,
+                  "n": 3513,
+                  "mean_p": 0.09543308451953895,
+                  "emp_rate": 0.11557073726159978
+                },
+                {
+                  "decile": 7,
+                  "n": 3513,
+                  "mean_p": 0.11382872309323054,
+                  "emp_rate": 0.14830629091944209
+                },
+                {
+                  "decile": 8,
+                  "n": 3512,
+                  "mean_p": 0.1480247051714379,
+                  "emp_rate": 0.15888382687927108
+                },
+                {
+                  "decile": 9,
+                  "n": 3513,
+                  "mean_p": 0.15349943636626592,
+                  "emp_rate": 0.1574153145459721
+                },
+                {
+                  "decile": 10,
+                  "n": 3513,
+                  "mean_p": 0.15986974822762848,
+                  "emp_rate": 0.1559920296043268
+                }
+              ],
+              "brier_block_bootstrap": {
+                "mean": 0.08815500683144961,
+                "ci95_lo": 0.08253295940608867,
+                "ci95_hi": 0.09387846011545431,
+                "block": 96
+              }
+            },
+            "hour_conditional": {
+              "model": "hour_conditional",
+              "n": 35127,
+              "n_events": 3539,
+              "base_rate": 0.10074871181712074,
+              "brier": 0.09011753390108852,
+              "brier_skill_vs_base": 0.005307764111365465,
+              "log_loss": 0.3241379358999404,
+              "auc": 0.5815334425643984,
+              "average_precision": 0.1253197146794039,
+              "reliability_deciles": [
+                {
+                  "decile": 1,
+                  "n": 3513,
+                  "mean_p": 0.04626331438632344,
+                  "emp_rate": 0.05892399658411614
+                },
+                {
+                  "decile": 2,
+                  "n": 3513,
+                  "mean_p": 0.06058529604473025,
+                  "emp_rate": 0.07429547395388557
+                },
+                {
+                  "decile": 3,
+                  "n": 3512,
+                  "mean_p": 0.07032402367643557,
+                  "emp_rate": 0.07517084282460136
+                },
+                {
+                  "decile": 4,
+                  "n": 3512,
+                  "mean_p": 0.07789421171590659,
+                  "emp_rate": 0.08826879271070615
+                },
+                {
+                  "decile": 5,
+                  "n": 3513,
+                  "mean_p": 0.08657935456543879,
+                  "emp_rate": 0.10019925989183034
+                },
+                {
+                  "decile": 6,
+                  "n": 3513,
+                  "mean_p": 0.09231728004226455,
+                  "emp_rate": 0.10048391688015941
+                },
+                {
+                  "decile": 7,
+                  "n": 3513,
+                  "mean_p": 0.0985375258156302,
+                  "emp_rate": 0.11044691147167662
+                },
+                {
+                  "decile": 8,
+                  "n": 3512,
+                  "mean_p": 0.10555834235081119,
+                  "emp_rate": 0.12158314350797267
+                },
+                {
+                  "decile": 9,
+                  "n": 3513,
+                  "mean_p": 0.11429628196202997,
+                  "emp_rate": 0.13748932536293765
+                },
+                {
+                  "decile": 10,
+                  "n": 3513,
+                  "mean_p": 0.12682389092394325,
+                  "emp_rate": 0.14062055223455736
+                }
+              ],
+              "brier_block_bootstrap": {
+                "mean": 0.09011753390108852,
+                "ci95_lo": 0.08430950040970298,
+                "ci95_hi": 0.09606181721747503,
+                "block": 96
+              },
+              "brier_skill_vs_state_cond": -0.022262230361926205
+            },
+            "logit": {
+              "model": "logit",
+              "n": 34835,
+              "n_events": 3511,
+              "base_rate": 0.10078943591215732,
+              "brier": 0.08305419770683908,
+              "brier_skill_vs_base": 0.0835998062504576,
+              "log_loss": 0.28898519668815004,
+              "auc": 0.756871302665854,
+              "average_precision": 0.25884718164401155,
+              "reliability_deciles": [
+                {
+                  "decile": 1,
+                  "n": 3484,
+                  "mean_p": 0.006978733883902453,
+                  "emp_rate": 0.011481056257175661
+                },
+                {
+                  "decile": 2,
+                  "n": 3483,
+                  "mean_p": 0.015068853050898421,
+                  "emp_rate": 0.028423772609819122
+                },
+                {
+                  "decile": 3,
+                  "n": 3484,
+                  "mean_p": 0.026342748008366498,
+                  "emp_rate": 0.037026406429391506
+                },
+                {
+                  "decile": 4,
+                  "n": 3483,
+                  "mean_p": 0.04128194709462796,
+                  "emp_rate": 0.03990812517944301
+                },
+                {
+                  "decile": 5,
+                  "n": 3483,
+                  "mean_p": 0.05803971422369348,
+                  "emp_rate": 0.060005742176284814
+                },
+                {
+                  "decile": 6,
+                  "n": 3484,
+                  "mean_p": 0.07664915305359937,
+                  "emp_rate": 0.07721010332950631
+                },
+                {
+                  "decile": 7,
+                  "n": 3483,
+                  "mean_p": 0.09814179292697708,
+                  "emp_rate": 0.1024978466838932
+                },
+                {
+                  "decile": 8,
+                  "n": 3484,
+                  "mean_p": 0.12742196447164333,
+                  "emp_rate": 0.1455223880597015
+                },
+                {
+                  "decile": 9,
+                  "n": 3483,
+                  "mean_p": 0.17142362103523495,
+                  "emp_rate": 0.2049956933677864
+                },
+                {
+                  "decile": 10,
+                  "n": 3484,
+                  "mean_p": 0.30597821837686845,
+                  "emp_rate": 0.3008036739380023
+                }
+              ],
+              "brier_block_bootstrap": {
+                "mean": 0.08305419770683908,
+                "ci95_lo": 0.07768208773746181,
+                "ci95_hi": 0.08891919456655463,
+                "block": 96
+              },
+              "brier_skill_vs_state_cond": 0.05786181985514627
+            },
+            "lead_analysis": {
+              "n_true_events_scored": 3508,
+              "frac_flagged_p80": 0.5362029646522235,
+              "frac_anticipated_before_high_rvol": 0.5336374002280502,
+              "frac_flagged_but_rvol_already_high": 0.002565564424173318,
+              "note": "Anticipation = logit \u2265 causal P80 while current rvol < trailing P80"
+            }
+          },
+          "shock": {
+            "base_rate": {
+              "model": "base_rate",
+              "n": 35127,
+              "n_events": 448,
+              "base_rate": 0.012753722207988157,
+              "brier": 0.012599528022151673,
+              "brier_skill_vs_base": -0.0006721627178782885,
+              "log_loss": 0.06874251369831796,
+              "auc": 0.4625382783631922,
+              "average_precision": 0.011830606398971114,
+              "reliability_deciles": [
+                {
+                  "decile": 1,
+                  "n": 3513,
+                  "mean_p": 0.00903712791412399,
+                  "emp_rate": 0.01964133219470538
+                },
+                {
+                  "decile": 2,
+                  "n": 3513,
+                  "mean_p": 0.010939153085292757,
+                  "emp_rate": 0.01309422146313692
+                },
+                {
+                  "decile": 3,
+                  "n": 3512,
+                  "mean_p": 0.011241056107743728,
+                  "emp_rate": 0.011958997722095672
+                },
+                {
+                  "decile": 4,
+                  "n": 3513,
+                  "mean_p": 0.011441802301689652,
+                  "emp_rate": 0.012809564474807857
+                },
+                {
+                  "decile": 5,
+                  "n": 3512,
+                  "mean_p": 0.011624382710994894,
+                  "emp_rate": 0.013382687927107062
+                },
+                {
+                  "decile": 6,
+                  "n": 3513,
+                  "mean_p": 0.011782591765778028,
+                  "emp_rate": 0.011101622544833475
+                },
+                {
+                  "decile": 7,
+                  "n": 3512,
+                  "mean_p": 0.011953563196704802,
+                  "emp_rate": 0.01082004555808656
+                },
+                {
+                  "decile": 8,
+                  "n": 3513,
+                  "mean_p": 0.012219575708191292,
+                  "emp_rate": 0.011101622544833475
+                },
+                {
+                  "decile": 9,
+                  "n": 3513,
+                  "mean_p": 0.012598331117545566,
+                  "emp_rate": 0.011955593509820665
+                },
+                {
+                  "decile": 10,
+                  "n": 3513,
+                  "mean_p": 0.013284913885492772,
+                  "emp_rate": 0.011670936521491603
+                }
+              ],
+              "brier_block_bootstrap": {
+                "mean": 0.012599528022151673,
+                "ci95_lo": 0.009618905695181305,
+                "ci95_hi": 0.015626613078458987,
+                "block": 96
+              },
+              "brier_skill_vs_state_cond": -0.018949746383714272
+            },
+            "state_conditional": {
+              "model": "state_conditional",
+              "n": 35127,
+              "n_events": 448,
+              "base_rate": 0.012753722207988157,
+              "brier": 0.012365210420698181,
+              "brier_skill_vs_base": 0.01793766938036312,
+              "log_loss": 0.05937579084508604,
+              "auc": 0.7907164767273731,
+              "average_precision": 0.03460062108359384,
+              "reliability_deciles": [
+                {
+                  "decile": 1,
+                  "n": 3513,
+                  "mean_p": 0.0004365619142141279,
+                  "emp_rate": 0.0008539709649871904
+                },
+                {
+                  "decile": 2,
+                  "n": 3513,
+                  "mean_p": 0.0008456107145844048,
+                  "emp_rate": 0.0017079419299743809
+                },
+                {
+                  "decile": 3,
+                  "n": 3512,
+                  "mean_p": 0.0009989643833563846,
+                  "emp_rate": 0.0014236902050113896
+                },
+                {
+                  "decile": 4,
+                  "n": 3513,
+                  "mean_p": 0.0020953362072448035,
+                  "emp_rate": 0.0019925989183034445
+                },
+                {
+                  "decile": 5,
+                  "n": 3512,
+                  "mean_p": 0.003094285689095106,
+                  "emp_rate": 0.003132118451025057
+                },
+                {
+                  "decile": 6,
+                  "n": 3513,
+                  "mean_p": 0.0033881779606867385,
+                  "emp_rate": 0.0019925989183034445
+                },
+                {
+                  "decile": 7,
+                  "n": 3513,
+                  "mean_p": 0.013414494982866369,
+                  "emp_rate": 0.017648733276401936
+                },
+                {
+                  "decile": 8,
+                  "n": 3512,
+                  "mean_p": 0.03349626325183734,
+                  "emp_rate": 0.03189066059225513
+                },
+                {
+                  "decile": 9,
+                  "n": 3513,
+                  "mean_p": 0.035925065277162216,
+                  "emp_rate": 0.0296043267862226
+                },
+                {
+                  "decile": 10,
+                  "n": 3513,
+                  "mean_p": 0.04216127586395919,
+                  "emp_rate": 0.03729006547110732
+                }
+              ],
+              "brier_block_bootstrap": {
+                "mean": 0.012365210420698181,
+                "ci95_lo": 0.009515004355992718,
+                "ci95_hi": 0.015268216280916484,
+                "block": 96
+              }
+            },
+            "hour_conditional": {
+              "model": "hour_conditional",
+              "n": 35127,
+              "n_events": 448,
+              "base_rate": 0.012753722207988157,
+              "brier": 0.012560937283826878,
+              "brier_skill_vs_base": 0.00239276777098274,
+              "log_loss": 0.06944728800044238,
+              "auc": 0.6393859576400703,
+              "average_precision": 0.019425930428821497,
+              "reliability_deciles": [
+                {
+                  "decile": 1,
+                  "n": 3510,
+                  "mean_p": 0.0009490362015470669,
+                  "emp_rate": 0.005128205128205128
+                },
+                {
+                  "decile": 2,
+                  "n": 3516,
+                  "mean_p": 0.002534922353675066,
+                  "emp_rate": 0.0031285551763367463
+                },
+                {
+                  "decile": 3,
+                  "n": 3511,
+                  "mean_p": 0.004140042068655406,
+                  "emp_rate": 0.007974935915693534
+                },
+                {
+                  "decile": 4,
+                  "n": 3507,
+                  "mean_p": 0.00589894488715297,
+                  "emp_rate": 0.0051325919589392645
+                },
+                {
+                  "decile": 5,
+                  "n": 3516,
+                  "mean_p": 0.008173219285023889,
+                  "emp_rate": 0.012798634812286689
+                },
+                {
+                  "decile": 6,
+                  "n": 3511,
+                  "mean_p": 0.011908765481219183,
+                  "emp_rate": 0.01452577613215608
+                },
+                {
+                  "decile": 7,
+                  "n": 3518,
+                  "mean_p": 0.01582787963136837,
+                  "emp_rate": 0.017907902217168845
+                },
+                {
+                  "decile": 8,
+                  "n": 3510,
+                  "mean_p": 0.018669221321876952,
+                  "emp_rate": 0.019943019943019943
+                },
+                {
+                  "decile": 9,
+                  "n": 3513,
+                  "mean_p": 0.021141235425440538,
+                  "emp_rate": 0.02191858810133789
+                },
+                {
+                  "decile": 10,
+                  "n": 3515,
+                  "mean_p": 0.026937090119286515,
+                  "emp_rate": 0.01906116642958748
+                }
+              ],
+              "brier_block_bootstrap": {
+                "mean": 0.012560937283826878,
+                "ci95_lo": 0.009605532253724616,
+                "ci95_hi": 0.015579094282986289,
+                "block": 96
+              },
+              "brier_skill_vs_state_cond": -0.015828834000355396
+            },
+            "logit": {
+              "model": "logit",
+              "n": 34259,
+              "n_events": 416,
+              "base_rate": 0.012142794594121252,
+              "brier": 0.011819307274503164,
+              "brier_skill_vs_base": 0.014675678586279606,
+              "log_loss": 0.056869543530014555,
+              "auc": 0.8341852593082537,
+              "average_precision": 0.062473626324196445,
+              "reliability_deciles": [
+                {
+                  "decile": 1,
+                  "n": 3426,
+                  "mean_p": 0.00013070376486012836,
+                  "emp_rate": 0.0008756567425569177
+                },
+                {
+                  "decile": 2,
+                  "n": 3426,
+                  "mean_p": 0.0005066901012524098,
+                  "emp_rate": 0.0011675423234092236
+                },
+                {
+                  "decile": 3,
+                  "n": 3426,
+                  "mean_p": 0.0008213590835377052,
+                  "emp_rate": 0.0017513134851138354
+                },
+                {
+                  "decile": 4,
+                  "n": 3426,
+                  "mean_p": 0.0012087092008202668,
+                  "emp_rate": 0.002335084646818447
+                },
+                {
+                  "decile": 5,
+                  "n": 3425,
+                  "mean_p": 0.001757112810597107,
+                  "emp_rate": 0.00145985401459854
+                },
+                {
+                  "decile": 6,
+                  "n": 3426,
+                  "mean_p": 0.0026980544176711334,
+                  "emp_rate": 0.002335084646818447
+                },
+                {
+                  "decile": 7,
+                  "n": 3426,
+                  "mean_p": 0.0068362302848876365,
+                  "emp_rate": 0.009048453006421483
+                },
+                {
+                  "decile": 8,
+                  "n": 3426,
+                  "mean_p": 0.023263006766761136,
+                  "emp_rate": 0.021599532983070636
+                },
+                {
+                  "decile": 9,
+                  "n": 3426,
+                  "mean_p": 0.04002681130258328,
+                  "emp_rate": 0.023934617629889084
+                },
+                {
+                  "decile": 10,
+                  "n": 3426,
+                  "mean_p": 0.08571411208312303,
+                  "emp_rate": 0.05691768826619965
+                }
+              ],
+              "brier_block_bootstrap": {
+                "mean": 0.011819307274503164,
+                "ci95_lo": 0.009505091802391523,
+                "ci95_hi": 0.0141263564441674,
+                "block": 96
+              },
+              "brier_skill_vs_state_cond": 0.04414831026904542
+            },
+            "lead_analysis": {
+              "n_true_events_scored": 412,
+              "frac_flagged_p80": 0.6456310679611651,
+              "frac_anticipated_before_high_rvol": 0.03640776699029126,
+              "frac_flagged_but_rvol_already_high": 0.6092233009708737,
+              "note": "Anticipation = logit \u2265 causal P80 while current rvol < trailing P80"
+            }
+          }
+        },
+        "ewma_failure_analysis": {
+          "definition": "top causal quintile of |log(rvol_next/ewma_forecast)|",
+          "overall": {
+            "n": 35128,
+            "fail_rate": 0.22232976542928717
+          },
+          "by_state": {
+            "quiet": {
+              "n": 11971,
+              "fail_rate": 0.23406565867513157
+            },
+            "normal": {
+              "n": 11376,
+              "fail_rate": 0.19374120956399438
+            },
+            "active": {
+              "n": 11781,
+              "fail_rate": 0.2380103556574145
+            }
+          },
+          "weekend": {
+            "n": 9984,
+            "fail_rate": 0.25600961538461536
+          },
+          "weekday": {
+            "n": 25144,
+            "fail_rate": 0.20895641107222399
+          },
+          "near_transition_\u00b12bars": {
+            "n": 26297,
+            "fail_rate": 0.23637677301593338
+          },
+          "not_near_transition": {
+            "n": 8831,
+            "fail_rate": 0.18050050956856528
+          },
+          "current_rvol_ge_p99": {
+            "n": 445,
+            "fail_rate": 0.4943820224719101
+          },
+          "by_hour_block": {
+            "00-03UTC": {
+              "n": 5855,
+              "fail_rate": 0.2286934244235696
+            },
+            "04-07UTC": {
+              "n": 5856,
+              "fail_rate": 0.2146516393442623
+            },
+            "08-11UTC": {
+              "n": 5856,
+              "fail_rate": 0.2190915300546448
+            },
+            "12-15UTC": {
+              "n": 5850,
+              "fail_rate": 0.2217094017094017
+            },
+            "16-19UTC": {
+              "n": 5856,
+              "fail_rate": 0.21209016393442623
+            },
+            "20-23UTC": {
+              "n": 5855,
+              "fail_rate": 0.23774551665243382
+            }
+          },
+          "chronological_halves": {
+            "first": {
+              "n": 14684,
+              "fail_rate": 0.20764096976300736
+            },
+            "second": {
+              "n": 20444,
+              "fail_rate": 0.23288006261005675
+            }
+          }
+        }
+      },
+      "5m": {
+        "n": 122670,
+        "burnin_bars": 17280,
+        "state_persistence": {
+          "step_transition_counts": {
+            "quiet": {
+              "quiet": 26165,
+              "normal": 11480,
+              "active": 3423
+            },
+            "normal": {
+              "quiet": 12035,
+              "normal": 16703,
+              "active": 9732
+            },
+            "active": {
+              "quiet": 2868,
+              "normal": 10288,
+              "active": 25655
+            }
+          },
+          "run_end_transition_counts": {
+            "quiet": {
+              "quiet": 0,
+              "normal": 11480,
+              "active": 3423
+            },
+            "normal": {
+              "quiet": 12035,
+              "normal": 0,
+              "active": 9732
+            },
+            "active": {
+              "quiet": 2868,
+              "normal": 10288,
+              "active": 0
+            }
+          },
+          "dwell": {
+            "quiet": {
+              "n_runs": 14903,
+              "mean_bars": 2.755686774474938,
+              "p50_bars": 1.0,
+              "p90_bars": 6.0
+            },
+            "normal": {
+              "n_runs": 21768,
+              "mean_bars": 1.7673190003675119,
+              "p50_bars": 1.0,
+              "p90_bars": 3.0
+            },
+            "active": {
+              "n_runs": 13156,
+              "mean_bars": 2.950060808756461,
+              "p50_bars": 1.0,
+              "p90_bars": 6.0
+            }
+          },
+          "hazard_leave": {
+            "quiet": 0.3628859452615175,
+            "normal": 0.565817520145568,
+            "active": 0.3389760634871557
+          }
+        },
+        "event_counts": {
+          "expansion": 12919,
+          "contraction": 16114,
+          "shock": 1280,
+          "n_scored": 105389
+        },
+        "event_base_rates": {
+          "expansion": 0.12258395088671493,
+          "contraction": 0.1529002078015732,
+          "shock": 0.012145480078566074
+        }
+      },
+      "1h": {
+        "n": 10220,
+        "burnin_bars": 1440,
+        "state_persistence": {
+          "step_transition_counts": {
+            "quiet": {
+              "quiet": 2512,
+              "normal": 710,
+              "active": 251
+            },
+            "normal": {
+              "quiet": 858,
+              "normal": 1543,
+              "active": 743
+            },
+            "active": {
+              "quiet": 102,
+              "normal": 892,
+              "active": 2248
+            }
+          },
+          "run_end_transition_counts": {
+            "quiet": {
+              "quiet": 0,
+              "normal": 710,
+              "active": 251
+            },
+            "normal": {
+              "quiet": 858,
+              "normal": 0,
+              "active": 743
+            },
+            "active": {
+              "quiet": 102,
+              "normal": 892,
+              "active": 0
+            }
+          },
+          "dwell": {
+            "quiet": {
+              "n_runs": 961,
+              "mean_bars": 3.6139438085327784,
+              "p50_bars": 2.0,
+              "p90_bars": 8.0
+            },
+            "normal": {
+              "n_runs": 1602,
+              "mean_bars": 1.963171036204744,
+              "p50_bars": 1.0,
+              "p90_bars": 4.0
+            },
+            "active": {
+              "n_runs": 994,
+              "mean_bars": 3.261569416498994,
+              "p50_bars": 2.0,
+              "p90_bars": 7.0
+            }
+          },
+          "hazard_leave": {
+            "quiet": 0.2767060178520011,
+            "normal": 0.5092239185750635,
+            "active": 0.30660086366440464
+          }
+        },
+        "event_counts": {
+          "expansion": 933,
+          "contraction": 628,
+          "shock": 123,
+          "n_scored": 8779
+        },
+        "event_base_rates": {
+          "expansion": 0.10627634126893723,
+          "contraction": 0.07153434331928465,
+          "shock": 0.014010707369859893
+        }
+      }
+    }
+  },
+  "comparison_note": "Existing windows read-only from research/mvc002/results/mvc002_report.json"
+}
