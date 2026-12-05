@@ -116,3 +116,14 @@ Across an independent twelve-month evaluation window (2022-11…2023-10) with ve
 | Runner | `scripts/mvc002_additional_historical_replication.py` |
 | Verification / scores | `research/mvc002/replication/results/` |
 | Existing MVC-002 (untouched) | `research/mvc002/results/mvc002_report.json` |
+
+---
+
+## Addendum — reconciliations (post-ACCEPT)
+
+**Labelled link only** (existing result numbers above are **not** replaced):
+
+→ `research/mvc002/replication/MVC002_ADDITIONAL_HISTORICAL_REPLICATION_RECONCILIATION_2026-12-05.md`  
+→ machine JSON: `research/mvc002/replication/results/reconciliation_2026-12-05.json`
+
+Covers (a) 35,127 vs 35,040 scored-bar window (first scored **2022-10-31T00:15Z**, 95 origins outside declared window) and (b) DESCRIPTIVE contraction lead while rvol > trailing P33 (~0.35–0.38 per window, not pooled).

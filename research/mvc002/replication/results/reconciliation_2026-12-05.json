@@ -1,0 +1,132 @@
+{
+  "as_of": "2026-12-05 Asia/Calcutta",
+  "rules": ".cursor/rules/chronosentiment-core.mdc",
+  "status": "RECONCILIATION_NOTE \u2014 existing result files untouched",
+  "part_a_scored_bar_window": {
+    "n_15m_bars_total": 40888,
+    "burnin_bars": 5760,
+    "burnin_days_nominal": 60.0,
+    "n_scored_reported_formula": 35127,
+    "declared_window": "2022-11-01..2023-10-31 UTC",
+    "declared_max_15m_bars": 35040,
+    "delta_scored_minus_declared_max": 87,
+    "first_scored_origin_utc": "2022-10-31T00:15:00+00:00",
+    "last_scored_origin_utc": "2023-10-31T23:20:00+00:00",
+    "first_bar_in_series_utc": "2022-09-01T00:15:00+00:00",
+    "last_bar_in_series_utc": "2023-10-31T23:35:00+00:00",
+    "n_scored_origins_before_2022_11_01": 95,
+    "n_scored_origins_after_2023_10_31": 0,
+    "n_scored_origins_outside_declared_window": 95,
+    "n_scored_origins_inside_declared_window": 35032,
+    "n_scored_origins_with_next_bar_beyond_2023_10_31": 0,
+    "outside_origin_first_utc": "2022-10-31T00:15:00+00:00",
+    "outside_origin_last_utc": "2022-10-31T23:45:00+00:00",
+    "explanation": "Frozen evaluate_population burns the first 60*96=5760 fifteen-minute bars of the loaded series (data from 2022-09-01), then scores every subsequent origin except the terminal bar (no next-bar target). That includes late-October-2022 origins after burn ends, which sit before the declared evaluation start 2022-11-01. Declared max 365*96=35040 assumes a clean calendar cut; the published n_scored=35127 equals series_length - burn - 1 and is not calendar-clipped.",
+    "outside_before_sample_utc": [
+      "2022-10-31T00:15:00+00:00",
+      "2022-10-31T00:30:00+00:00",
+      "2022-10-31T00:45:00+00:00"
+    ],
+    "outside_before_sample_utc_tail": [
+      "2022-10-31T23:15:00+00:00",
+      "2022-10-31T23:30:00+00:00",
+      "2022-10-31T23:45:00+00:00"
+    ]
+  },
+  "part_a_descriptive_restricted_headlines": {
+    "label": "DESCRIPTIVE_window_restricted",
+    "note": "Does not replace published numbers",
+    "expansion": {
+      "n": 34835,
+      "n_events": 3309,
+      "base_rate": 0.09499067030285632,
+      "brier": 0.08349980695624791,
+      "brier_skill_vs_base": 0.028704307351455127,
+      "auc": 0.6529582081913825,
+      "published_full_window_auc": 0.6529582081913825,
+      "published_full_window_bss": 0.028704307351455127,
+      "published_full_window_n": 34835
+    },
+    "contraction": {
+      "n": 34835,
+      "n_events": 3511,
+      "base_rate": 0.10078943591215732,
+      "brier": 0.08305419770683908,
+      "brier_skill_vs_base": 0.0835998062504576,
+      "auc": 0.756871302665854,
+      "published_full_window_auc": 0.756871302665854,
+      "published_full_window_bss": 0.0835998062504576,
+      "published_full_window_n": 34835
+    },
+    "shock": {
+      "n": 34259,
+      "n_events": 416,
+      "base_rate": 0.012142794594121252,
+      "brier": 0.011819307274503164,
+      "brier_skill_vs_base": 0.014675678586279606,
+      "auc": 0.8341852593082537,
+      "published_full_window_auc": 0.8341852593082537,
+      "published_full_window_bss": 0.014675678586279606,
+      "published_full_window_n": 34259
+    }
+  },
+  "part_b_contraction_above_P33": {
+    "predeclared": false,
+    "evidence_class": "DESCRIPTIVE",
+    "predeclaration_lead_check": "MVC-002 \u00a75: among true expansions/shocks, score \u2265 causal P80 before rvol_t \u2265 trailing P80. No 'contraction while rvol still above P33' lead metric was predeclared.",
+    "by_population": {
+      "exploratory": {
+        "population": "exploratory",
+        "evidence_class": "DESCRIPTIVE",
+        "predeclared": false,
+        "definition": "Among true contraction events, fraction where walk-forward logit \u2265 causal expanding P80 of the score AND current rvol is still ABOVE trailing causal P33 (market not yet quiet).",
+        "n_true_events_scored": 6142,
+        "frac_flagged_p80": 0.5185607294041029,
+        "frac_flagged_while_rvol_above_P33": 0.35460761966786064,
+        "frac_flagged_while_rvol_at_or_below_P33": 0.16395310973624228,
+        "frac_flagged_and_rvol_above_P33_among_flagged": 0.6838304552590266,
+        "published_frac_anticipated_before_high_rvol_P80": 0.5087919244545751,
+        "note": "Not in MVC-002 predeclaration lead check (that used trailing P80 for expansion/shock). Label DESCRIPTIVE."
+      },
+      "confirmatory-forward": {
+        "population": "confirmatory-forward",
+        "evidence_class": "DESCRIPTIVE",
+        "predeclared": false,
+        "definition": "Among true contraction events, fraction where walk-forward logit \u2265 causal expanding P80 of the score AND current rvol is still ABOVE trailing causal P33 (market not yet quiet).",
+        "n_true_events_scored": 89,
+        "frac_flagged_p80": 0.42696629213483145,
+        "frac_flagged_while_rvol_above_P33": 0.3707865168539326,
+        "frac_flagged_while_rvol_at_or_below_P33": 0.056179775280898875,
+        "frac_flagged_and_rvol_above_P33_among_flagged": 0.868421052631579,
+        "published_frac_anticipated_before_high_rvol_P80": 0.3595505617977528,
+        "note": "Not in MVC-002 predeclaration lead check (that used trailing P80 for expansion/shock). Label DESCRIPTIVE."
+      },
+      "confirmatory-backward": {
+        "population": "confirmatory-backward",
+        "evidence_class": "DESCRIPTIVE",
+        "predeclared": false,
+        "definition": "Among true contraction events, fraction where walk-forward logit \u2265 causal expanding P80 of the score AND current rvol is still ABOVE trailing causal P33 (market not yet quiet).",
+        "n_true_events_scored": 2426,
+        "frac_flagged_p80": 0.5136026380873866,
+        "frac_flagged_while_rvol_above_P33": 0.3816982687551525,
+        "frac_flagged_while_rvol_at_or_below_P33": 0.13190436933223412,
+        "frac_flagged_and_rvol_above_P33_among_flagged": 0.7431781701444623,
+        "published_frac_anticipated_before_high_rvol_P80": 0.5065952184666117,
+        "note": "Not in MVC-002 predeclaration lead check (that used trailing P80 for expansion/shock). Label DESCRIPTIVE."
+      },
+      "additional-historical-replication": {
+        "population": "additional-historical-replication",
+        "evidence_class": "DESCRIPTIVE",
+        "predeclared": false,
+        "definition": "Among true contraction events, fraction where walk-forward logit \u2265 causal expanding P80 of the score AND current rvol is still ABOVE trailing causal P33 (market not yet quiet).",
+        "n_true_events_scored": 3508,
+        "frac_flagged_p80": 0.5362029646522235,
+        "frac_flagged_while_rvol_above_P33": 0.38112884834663624,
+        "frac_flagged_while_rvol_at_or_below_P33": 0.15507411630558723,
+        "frac_flagged_and_rvol_above_P33_among_flagged": 0.7107921318447634,
+        "published_frac_anticipated_before_high_rvol_P80": 0.5336374002280502,
+        "note": "Not in MVC-002 predeclaration lead check (that used trailing P80 for expansion/shock). Label DESCRIPTIVE."
+      }
+    }
+  }
+}
