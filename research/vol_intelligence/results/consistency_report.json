@@ -1,0 +1,1054 @@
+{
+  "design": "research/vol_intelligence/VOL_INTELLIGENCE_MINIMAL_OUTPUT_DESIGN_2026-12-05.md",
+  "schema": "/Users/nikhil/ChronoSentiment_MEGA_FINAL/research/vol_intelligence/results/schema.json",
+  "consistency": [
+    {
+      "population": "exploratory",
+      "checks": [
+        {
+          "layer": "phase_b_rvol",
+          "metric": "n",
+          "published": 64318,
+          "got": 64318,
+          "match": true
+        },
+        {
+          "layer": "phase_b_rvol",
+          "metric": "qlike",
+          "published": -11.51474515741983,
+          "got": -11.51474515741983,
+          "match": true
+        },
+        {
+          "layer": "phase_b_rvol",
+          "metric": "mse_log",
+          "published": 0.17271742708888876,
+          "got": 0.17271742708888876,
+          "match": true
+        },
+        {
+          "layer": "phase_b_rvol",
+          "metric": "spearman",
+          "published": 0.7940442913895935,
+          "got": 0.7940442913895935,
+          "match": true
+        },
+        {
+          "layer": "phase_b_rvol",
+          "metric": "pi50_cover",
+          "published": 0.4737243073478653,
+          "got": 0.4737243073478653,
+          "match": true
+        },
+        {
+          "layer": "phase_b_rvol",
+          "metric": "pi90_cover",
+          "published": 0.8770173201903044,
+          "got": 0.8770173201903044,
+          "match": true
+        },
+        {
+          "layer": "phase_b_range",
+          "metric": "n",
+          "published": 64318,
+          "got": 64318,
+          "match": true
+        },
+        {
+          "layer": "phase_b_range",
+          "metric": "spearman",
+          "published": 0.7444494682129464,
+          "got": 0.7444494682129464,
+          "match": true
+        },
+        {
+          "layer": "phase_b_range",
+          "metric": "pi50_cover",
+          "published": 0.47352218663515655,
+          "got": 0.47352218663515655,
+          "match": true
+        },
+        {
+          "layer": "phase_b_range",
+          "metric": "pi90_cover",
+          "published": 0.8811219254330047,
+          "got": 0.8811219254330047,
+          "match": true
+        },
+        {
+          "layer": "mvc002_expansion_logit",
+          "metric": "n",
+          "published": 63935,
+          "got": 63935,
+          "match": true
+        },
+        {
+          "layer": "mvc002_expansion_logit",
+          "metric": "auc",
+          "published": 0.6699705751606222,
+          "got": 0.6699705751606222,
+          "match": true
+        },
+        {
+          "layer": "mvc002_expansion_logit",
+          "metric": "brier",
+          "published": 0.07502724624127055,
+          "got": 0.07502724624127055,
+          "match": true
+        },
+        {
+          "layer": "mvc002_expansion_logit",
+          "metric": "brier_skill_vs_base",
+          "published": 0.031370574353244196,
+          "got": 0.031370574353244196,
+          "match": true
+        },
+        {
+          "layer": "mvc002_expansion_state_conditional",
+          "metric": "n",
+          "published": 64318,
+          "got": 64318,
+          "match": true
+        },
+        {
+          "layer": "mvc002_expansion_state_conditional",
+          "metric": "auc",
+          "published": 0.5921322928964882,
+          "got": 0.5921322928964882,
+          "match": true
+        },
+        {
+          "layer": "mvc002_expansion_state_conditional",
+          "metric": "brier",
+          "published": 0.07665018951005353,
+          "got": 0.07665018951005353,
+          "match": true
+        },
+        {
+          "layer": "mvc002_expansion_state_conditional",
+          "metric": "brier_skill_vs_base",
+          "published": 0.008365423714222664,
+          "got": 0.008365423714222664,
+          "match": true
+        },
+        {
+          "layer": "mvc002_expansion_base_rate",
+          "metric": "n",
+          "published": 64318,
+          "got": 64318,
+          "match": true
+        },
+        {
+          "layer": "mvc002_expansion_base_rate",
+          "metric": "auc",
+          "published": 0.5276476392555159,
+          "got": 0.5276476392555159,
+          "match": true
+        },
+        {
+          "layer": "mvc002_expansion_base_rate",
+          "metric": "brier",
+          "published": 0.07741334938275188,
+          "got": 0.07741334938275188,
+          "match": true
+        },
+        {
+          "layer": "mvc002_expansion_base_rate",
+          "metric": "brier_skill_vs_base",
+          "published": -0.0015076858219549294,
+          "got": -0.0015076858219549294,
+          "match": true
+        },
+        {
+          "layer": "mvc002_contraction_logit",
+          "metric": "n",
+          "published": 64031,
+          "got": 64031,
+          "match": true
+        },
+        {
+          "layer": "mvc002_contraction_logit",
+          "metric": "auc",
+          "published": 0.7443042755370108,
+          "got": 0.7443042755370108,
+          "match": true
+        },
+        {
+          "layer": "mvc002_contraction_logit",
+          "metric": "brier",
+          "published": 0.08019251599882907,
+          "got": 0.08019251599882907,
+          "match": true
+        },
+        {
+          "layer": "mvc002_contraction_logit",
+          "metric": "brier_skill_vs_base",
+          "published": 0.07635886384864754,
+          "got": 0.07635886384864754,
+          "match": true
+        },
+        {
+          "layer": "mvc002_contraction_state_conditional",
+          "metric": "n",
+          "published": 64318,
+          "got": 64318,
+          "match": true
+        },
+        {
+          "layer": "mvc002_contraction_state_conditional",
+          "metric": "auc",
+          "published": 0.6302577701091745,
+          "got": 0.6302577701091745,
+          "match": true
+        },
+        {
+          "layer": "mvc002_contraction_state_conditional",
+          "metric": "brier",
+          "published": 0.08540678665596199,
+          "got": 0.08540678665596199,
+          "match": true
+        },
+        {
+          "layer": "mvc002_contraction_state_conditional",
+          "metric": "brier_skill_vs_base",
+          "published": 0.016932594141089052,
+          "got": 0.016932594141089052,
+          "match": true
+        },
+        {
+          "layer": "mvc002_contraction_base_rate",
+          "metric": "n",
+          "published": 64318,
+          "got": 64318,
+          "match": true
+        },
+        {
+          "layer": "mvc002_contraction_base_rate",
+          "metric": "auc",
+          "published": 0.5307421448260612,
+          "got": 0.5307421448260612,
+          "match": true
+        },
+        {
+          "layer": "mvc002_contraction_base_rate",
+          "metric": "brier",
+          "published": 0.08699407625243709,
+          "got": 0.08699407625243709,
+          "match": true
+        },
+        {
+          "layer": "mvc002_contraction_base_rate",
+          "metric": "brier_skill_vs_base",
+          "published": -0.0013377650077606162,
+          "got": -0.0013377650077606162,
+          "match": true
+        },
+        {
+          "layer": "mvc002_shock_logit",
+          "metric": "n",
+          "published": 62399,
+          "got": 62399,
+          "match": true
+        },
+        {
+          "layer": "mvc002_shock_logit",
+          "metric": "auc",
+          "published": 0.8412255200865688,
+          "got": 0.8412255200865688,
+          "match": true
+        },
+        {
+          "layer": "mvc002_shock_logit",
+          "metric": "brier",
+          "published": 0.011599228071335076,
+          "got": 0.011599228071335076,
+          "match": true
+        },
+        {
+          "layer": "mvc002_shock_logit",
+          "metric": "brier_skill_vs_base",
+          "published": 0.037166589023351126,
+          "got": 0.037166589023351126,
+          "match": true
+        },
+        {
+          "layer": "mvc002_shock_state_conditional",
+          "metric": "n",
+          "published": 64318,
+          "got": 64318,
+          "match": true
+        },
+        {
+          "layer": "mvc002_shock_state_conditional",
+          "metric": "auc",
+          "published": 0.7999340612892426,
+          "got": 0.7999340612892426,
+          "match": true
+        },
+        {
+          "layer": "mvc002_shock_state_conditional",
+          "metric": "brier",
+          "published": 0.01187396356737299,
+          "got": 0.01187396356737299,
+          "match": true
+        },
+        {
+          "layer": "mvc002_shock_state_conditional",
+          "metric": "brier_skill_vs_base",
+          "published": 0.018804151687840998,
+          "got": 0.018804151687840998,
+          "match": true
+        },
+        {
+          "layer": "mvc002_shock_base_rate",
+          "metric": "n",
+          "published": 64318,
+          "got": 64318,
+          "match": true
+        },
+        {
+          "layer": "mvc002_shock_base_rate",
+          "metric": "auc",
+          "published": 0.49206626071379206,
+          "got": 0.49206626071379206,
+          "match": true
+        },
+        {
+          "layer": "mvc002_shock_base_rate",
+          "metric": "brier",
+          "published": 0.012104968647370632,
+          "got": 0.012104968647370632,
+          "match": true
+        },
+        {
+          "layer": "mvc002_shock_base_rate",
+          "metric": "brier_skill_vs_base",
+          "published": -0.00028477545486294,
+          "got": -0.00028477545486294,
+          "match": true
+        },
+        {
+          "layer": "mvc002_hazard",
+          "metric": "quiet",
+          "published": 0.3099197726892863,
+          "got": 0.3099197726892863,
+          "match": true
+        },
+        {
+          "layer": "mvc002_hazard",
+          "metric": "normal",
+          "published": 0.5111451718852639,
+          "got": 0.5111451718852639,
+          "match": true
+        },
+        {
+          "layer": "mvc002_hazard",
+          "metric": "active",
+          "published": 0.30698184810936857,
+          "got": 0.30698184810936857,
+          "match": true
+        }
+      ],
+      "ok": true
+    },
+    {
+      "population": "confirmatory-forward",
+      "checks": [
+        {
+          "layer": "phase_b_rvol",
+          "metric": "n",
+          "published": 2936,
+          "got": 2936,
+          "match": true
+        },
+        {
+          "layer": "phase_b_rvol",
+          "metric": "qlike",
+          "published": -10.65496239913246,
+          "got": -10.65496239913246,
+          "match": true
+        },
+        {
+          "layer": "phase_b_rvol",
+          "metric": "mse_log",
+          "published": 0.16334846893645386,
+          "got": 0.16334846893645386,
+          "match": true
+        },
+        {
+          "layer": "phase_b_rvol",
+          "metric": "spearman",
+          "published": 0.7714682280800076,
+          "got": 0.7714682280800076,
+          "match": true
+        },
+        {
+          "layer": "phase_b_rvol",
+          "metric": "pi50_cover",
+          "published": 0.486716621253406,
+          "got": 0.486716621253406,
+          "match": true
+        },
+        {
+          "layer": "phase_b_rvol",
+          "metric": "pi90_cover",
+          "published": 0.8930517711171662,
+          "got": 0.8930517711171662,
+          "match": true
+        },
+        {
+          "layer": "phase_b_range",
+          "metric": "n",
+          "published": 2936,
+          "got": 2936,
+          "match": true
+        },
+        {
+          "layer": "phase_b_range",
+          "metric": "spearman",
+          "published": 0.7198840538581659,
+          "got": 0.7198840538581659,
+          "match": true
+        },
+        {
+          "layer": "phase_b_range",
+          "metric": "pi50_cover",
+          "published": 0.48569482288828336,
+          "got": 0.48569482288828336,
+          "match": true
+        },
+        {
+          "layer": "phase_b_range",
+          "metric": "pi90_cover",
+          "published": 0.8940735694822888,
+          "got": 0.8940735694822888,
+          "match": true
+        },
+        {
+          "layer": "mvc002_expansion_logit",
+          "metric": "n",
+          "published": 1631,
+          "got": 1631,
+          "match": true
+        },
+        {
+          "layer": "mvc002_expansion_logit",
+          "metric": "auc",
+          "published": 0.6041404612159329,
+          "got": 0.6041404612159329,
+          "match": true
+        },
+        {
+          "layer": "mvc002_expansion_logit",
+          "metric": "brier",
+          "published": 0.1114165869058241,
+          "got": 0.1114165869058241,
+          "match": true
+        },
+        {
+          "layer": "mvc002_expansion_logit",
+          "metric": "brier_skill_vs_base",
+          "published": -0.03559070314459789,
+          "got": -0.03559070314459789,
+          "match": true
+        },
+        {
+          "layer": "mvc002_expansion_state_conditional",
+          "metric": "n",
+          "published": 1732,
+          "got": 1732,
+          "match": true
+        },
+        {
+          "layer": "mvc002_expansion_state_conditional",
+          "metric": "auc",
+          "published": 0.5853625587875856,
+          "got": 0.5853625587875856,
+          "match": true
+        },
+        {
+          "layer": "mvc002_expansion_state_conditional",
+          "metric": "brier",
+          "published": 0.10566063884936161,
+          "got": 0.10566063884936161,
+          "match": true
+        },
+        {
+          "layer": "mvc002_expansion_state_conditional",
+          "metric": "brier_skill_vs_base",
+          "published": 0.0042213326265292395,
+          "got": 0.0042213326265292395,
+          "match": true
+        },
+        {
+          "layer": "mvc002_expansion_base_rate",
+          "metric": "n",
+          "published": 2936,
+          "got": 2936,
+          "match": true
+        },
+        {
+          "layer": "mvc002_expansion_base_rate",
+          "metric": "auc",
+          "published": 0.6996819959237056,
+          "got": 0.6996819959237056,
+          "match": true
+        },
+        {
+          "layer": "mvc002_expansion_base_rate",
+          "metric": "brier",
+          "published": 0.07049887687407973,
+          "got": 0.07049887687407973,
+          "match": true
+        },
+        {
+          "layer": "mvc002_expansion_base_rate",
+          "metric": "brier_skill_vs_base",
+          "published": -0.008629074712281248,
+          "got": -0.008629074712281248,
+          "match": true
+        },
+        {
+          "layer": "mvc002_contraction_logit",
+          "metric": "n",
+          "published": 1247,
+          "got": 1247,
+          "match": true
+        },
+        {
+          "layer": "mvc002_contraction_logit",
+          "metric": "auc",
+          "published": 0.5727404083805467,
+          "got": 0.5727404083805467,
+          "match": true
+        },
+        {
+          "layer": "mvc002_contraction_logit",
+          "metric": "brier",
+          "published": 0.06933475561347972,
+          "got": 0.06933475561347972,
+          "match": true
+        },
+        {
+          "layer": "mvc002_contraction_logit",
+          "metric": "brier_skill_vs_base",
+          "published": -0.02490749640443979,
+          "got": -0.02490749640443979,
+          "match": true
+        },
+        {
+          "layer": "mvc002_contraction_state_conditional",
+          "metric": "n",
+          "published": 1732,
+          "got": 1732,
+          "match": true
+        },
+        {
+          "layer": "mvc002_contraction_state_conditional",
+          "metric": "auc",
+          "published": 0.6368106607681131,
+          "got": 0.6368106607681131,
+          "match": true
+        },
+        {
+          "layer": "mvc002_contraction_state_conditional",
+          "metric": "brier",
+          "published": 0.06063444034187607,
+          "got": 0.06063444034187607,
+          "match": true
+        },
+        {
+          "layer": "mvc002_contraction_state_conditional",
+          "metric": "brier_skill_vs_base",
+          "published": 0.01387542903233352,
+          "got": 0.01387542903233352,
+          "match": true
+        },
+        {
+          "layer": "mvc002_contraction_base_rate",
+          "metric": "n",
+          "published": 2936,
+          "got": 2936,
+          "match": true
+        },
+        {
+          "layer": "mvc002_contraction_base_rate",
+          "metric": "auc",
+          "published": 0.7202708486182441,
+          "got": 0.7202708486182441,
+          "match": true
+        },
+        {
+          "layer": "mvc002_contraction_base_rate",
+          "metric": "brier",
+          "published": 0.038120831177707,
+          "got": 0.038120831177707,
+          "match": true
+        },
+        {
+          "layer": "mvc002_contraction_base_rate",
+          "metric": "brier_skill_vs_base",
+          "published": -0.004540304327547817,
+          "got": -0.004540304327547817,
+          "match": true
+        },
+        {
+          "layer": "mvc002_shock_logit",
+          "metric": "n",
+          "published": 1055,
+          "got": 1055,
+          "match": true
+        },
+        {
+          "layer": "mvc002_shock_logit",
+          "metric": "auc",
+          "published": 0.7396130159021969,
+          "got": 0.7396130159021969,
+          "match": true
+        },
+        {
+          "layer": "mvc002_shock_logit",
+          "metric": "brier",
+          "published": 0.03870345611092787,
+          "got": 0.03870345611092787,
+          "match": true
+        },
+        {
+          "layer": "mvc002_shock_logit",
+          "metric": "brier_skill_vs_base",
+          "published": 0.010067234169833905,
+          "got": 0.010067234169833905,
+          "match": true
+        },
+        {
+          "layer": "mvc002_shock_state_conditional",
+          "metric": "n",
+          "published": 1732,
+          "got": 1732,
+          "match": true
+        },
+        {
+          "layer": "mvc002_shock_state_conditional",
+          "metric": "auc",
+          "published": 0.746540557505207,
+          "got": 0.746540557505207,
+          "match": true
+        },
+        {
+          "layer": "mvc002_shock_state_conditional",
+          "metric": "brier",
+          "published": 0.03441637044203718,
+          "got": 0.03441637044203718,
+          "match": true
+        },
+        {
+          "layer": "mvc002_shock_state_conditional",
+          "metric": "brier_skill_vs_base",
+          "published": 0.018107468164438978,
+          "got": 0.018107468164438978,
+          "match": true
+        },
+        {
+          "layer": "mvc002_shock_base_rate",
+          "metric": "n",
+          "published": 2936,
+          "got": 2936,
+          "match": true
+        },
+        {
+          "layer": "mvc002_shock_base_rate",
+          "metric": "auc",
+          "published": 0.8006121580782214,
+          "got": 0.8006121580782214,
+          "match": true
+        },
+        {
+          "layer": "mvc002_shock_base_rate",
+          "metric": "brier",
+          "published": 0.02105152482753172,
+          "got": 0.02105152482753172,
+          "match": true
+        },
+        {
+          "layer": "mvc002_shock_base_rate",
+          "metric": "brier_skill_vs_base",
+          "published": -0.0025810361367017975,
+          "got": -0.0025810361367017975,
+          "match": true
+        },
+        {
+          "layer": "mvc002_hazard",
+          "metric": "quiet",
+          "published": 0.5032679738562091,
+          "got": 0.5032679738562091,
+          "match": true
+        },
+        {
+          "layer": "mvc002_hazard",
+          "metric": "normal",
+          "published": 0.4799382716049383,
+          "got": 0.4799382716049383,
+          "match": true
+        },
+        {
+          "layer": "mvc002_hazard",
+          "metric": "active",
+          "published": 0.26843317972350234,
+          "got": 0.26843317972350234,
+          "match": true
+        }
+      ],
+      "ok": true
+    },
+    {
+      "population": "confirmatory-backward",
+      "checks": [
+        {
+          "layer": "phase_b_rvol",
+          "metric": "n",
+          "published": 29374,
+          "got": 29374,
+          "match": true
+        },
+        {
+          "layer": "phase_b_rvol",
+          "metric": "qlike",
+          "published": -11.146412377643314,
+          "got": -11.146412377643314,
+          "match": true
+        },
+        {
+          "layer": "phase_b_rvol",
+          "metric": "mse_log",
+          "published": 0.14866538425361017,
+          "got": 0.14866538425361017,
+          "match": true
+        },
+        {
+          "layer": "phase_b_rvol",
+          "metric": "spearman",
+          "published": 0.7868165972629702,
+          "got": 0.7868165972629702,
+          "match": true
+        },
+        {
+          "layer": "phase_b_rvol",
+          "metric": "pi50_cover",
+          "published": 0.49754885272690136,
+          "got": 0.49754885272690136,
+          "match": true
+        },
+        {
+          "layer": "phase_b_rvol",
+          "metric": "pi90_cover",
+          "published": 0.8997412677878396,
+          "got": 0.8997412677878396,
+          "match": true
+        },
+        {
+          "layer": "phase_b_range",
+          "metric": "n",
+          "published": 29374,
+          "got": 29374,
+          "match": true
+        },
+        {
+          "layer": "phase_b_range",
+          "metric": "spearman",
+          "published": 0.7271270696840682,
+          "got": 0.7271270696840682,
+          "match": true
+        },
+        {
+          "layer": "phase_b_range",
+          "metric": "pi50_cover",
+          "published": 0.49710628446925853,
+          "got": 0.49710628446925853,
+          "match": true
+        },
+        {
+          "layer": "phase_b_range",
+          "metric": "pi90_cover",
+          "published": 0.9020562402124328,
+          "got": 0.9020562402124328,
+          "match": true
+        },
+        {
+          "layer": "mvc002_expansion_logit",
+          "metric": "n",
+          "published": 29087,
+          "got": 29087,
+          "match": true
+        },
+        {
+          "layer": "mvc002_expansion_logit",
+          "metric": "auc",
+          "published": 0.6621352027315999,
+          "got": 0.6621352027315999,
+          "match": true
+        },
+        {
+          "layer": "mvc002_expansion_logit",
+          "metric": "brier",
+          "published": 0.07316567290775297,
+          "got": 0.07316567290775297,
+          "match": true
+        },
+        {
+          "layer": "mvc002_expansion_logit",
+          "metric": "brier_skill_vs_base",
+          "published": 0.02946689337562347,
+          "got": 0.02946689337562347,
+          "match": true
+        },
+        {
+          "layer": "mvc002_expansion_state_conditional",
+          "metric": "n",
+          "published": 29374,
+          "got": 29374,
+          "match": true
+        },
+        {
+          "layer": "mvc002_expansion_state_conditional",
+          "metric": "auc",
+          "published": 0.598633622112879,
+          "got": 0.598633622112879,
+          "match": true
+        },
+        {
+          "layer": "mvc002_expansion_state_conditional",
+          "metric": "brier",
+          "published": 0.07458107257763083,
+          "got": 0.07458107257763083,
+          "match": true
+        },
+        {
+          "layer": "mvc002_expansion_state_conditional",
+          "metric": "brier_skill_vs_base",
+          "published": 0.010851520894959443,
+          "got": 0.010851520894959443,
+          "match": true
+        },
+        {
+          "layer": "mvc002_expansion_base_rate",
+          "metric": "n",
+          "published": 29374,
+          "got": 29374,
+          "match": true
+        },
+        {
+          "layer": "mvc002_expansion_base_rate",
+          "metric": "auc",
+          "published": 0.49111736707131093,
+          "got": 0.49111736707131093,
+          "match": true
+        },
+        {
+          "layer": "mvc002_expansion_base_rate",
+          "metric": "brier",
+          "published": 0.07548515251210754,
+          "got": 0.07548515251210754,
+          "match": true
+        },
+        {
+          "layer": "mvc002_expansion_base_rate",
+          "metric": "brier_skill_vs_base",
+          "published": -0.0011390453609252393,
+          "got": -0.0011390453609252393,
+          "match": true
+        },
+        {
+          "layer": "mvc002_contraction_logit",
+          "metric": "n",
+          "published": 29087,
+          "got": 29087,
+          "match": true
+        },
+        {
+          "layer": "mvc002_contraction_logit",
+          "metric": "auc",
+          "published": 0.7508764210977097,
+          "got": 0.7508764210977097,
+          "match": true
+        },
+        {
+          "layer": "mvc002_contraction_logit",
+          "metric": "brier",
+          "published": 0.07096314339501836,
+          "got": 0.07096314339501836,
+          "match": true
+        },
+        {
+          "layer": "mvc002_contraction_logit",
+          "metric": "brier_skill_vs_base",
+          "published": 0.0731420890564487,
+          "got": 0.0731420890564487,
+          "match": true
+        },
+        {
+          "layer": "mvc002_contraction_state_conditional",
+          "metric": "n",
+          "published": 29374,
+          "got": 29374,
+          "match": true
+        },
+        {
+          "layer": "mvc002_contraction_state_conditional",
+          "metric": "auc",
+          "published": 0.6361710550920289,
+          "got": 0.6361710550920289,
+          "match": true
+        },
+        {
+          "layer": "mvc002_contraction_state_conditional",
+          "metric": "brier",
+          "published": 0.07500894062783156,
+          "got": 0.07500894062783156,
+          "match": true
+        },
+        {
+          "layer": "mvc002_contraction_state_conditional",
+          "metric": "brier_skill_vs_base",
+          "published": 0.019581658979597516,
+          "got": 0.019581658979597516,
+          "match": true
+        },
+        {
+          "layer": "mvc002_contraction_base_rate",
+          "metric": "n",
+          "published": 29374,
+          "got": 29374,
+          "match": true
+        },
+        {
+          "layer": "mvc002_contraction_base_rate",
+          "metric": "auc",
+          "published": 0.5106494285406467,
+          "got": 0.5106494285406467,
+          "match": true
+        },
+        {
+          "layer": "mvc002_contraction_base_rate",
+          "metric": "brier",
+          "published": 0.0765757153272224,
+          "got": 0.0765757153272224,
+          "match": true
+        },
+        {
+          "layer": "mvc002_contraction_base_rate",
+          "metric": "brier_skill_vs_base",
+          "published": -0.0008971617939297349,
+          "got": -0.0008971617939297349,
+          "match": true
+        },
+        {
+          "layer": "mvc002_shock_logit",
+          "metric": "n",
+          "published": 28799,
+          "got": 28799,
+          "match": true
+        },
+        {
+          "layer": "mvc002_shock_logit",
+          "metric": "auc",
+          "published": 0.8650731072673029,
+          "got": 0.8650731072673029,
+          "match": true
+        },
+        {
+          "layer": "mvc002_shock_logit",
+          "metric": "brier",
+          "published": 0.011016287944499955,
+          "got": 0.011016287944499955,
+          "match": true
+        },
+        {
+          "layer": "mvc002_shock_logit",
+          "metric": "brier_skill_vs_base",
+          "published": 0.03325861719438339,
+          "got": 0.03325861719438339,
+          "match": true
+        },
+        {
+          "layer": "mvc002_shock_state_conditional",
+          "metric": "n",
+          "published": 29374,
+          "got": 29374,
+          "match": true
+        },
+        {
+          "layer": "mvc002_shock_state_conditional",
+          "metric": "auc",
+          "published": 0.8062519969176988,
+          "got": 0.8062519969176988,
+          "match": true
+        },
+        {
+          "layer": "mvc002_shock_state_conditional",
+          "metric": "brier",
+          "published": 0.01161588503079642,
+          "got": 0.01161588503079642,
+          "match": true
+        },
+        {
+          "layer": "mvc002_shock_state_conditional",
+          "metric": "brier_skill_vs_base",
+          "published": 0.018910823086170203,
+          "got": 0.018910823086170203,
+          "match": true
+        },
+        {
+          "layer": "mvc002_shock_base_rate",
+          "metric": "n",
+          "published": 29374,
+          "got": 29374,
+          "match": true
+        },
+        {
+          "layer": "mvc002_shock_base_rate",
+          "metric": "auc",
+          "published": 0.4669017743592635,
+          "got": 0.4669017743592635,
+          "match": true
+        },
+        {
+          "layer": "mvc002_shock_base_rate",
+          "metric": "brier",
+          "published": 0.01184704251609943,
+          "got": 0.01184704251609943,
+          "match": true
+        },
+        {
+          "layer": "mvc002_shock_base_rate",
+          "metric": "brier_skill_vs_base",
+          "published": -0.0006129675154187275,
+          "got": -0.0006129675154187275,
+          "match": true
+        },
+        {
+          "layer": "mvc002_hazard",
+          "metric": "quiet",
+          "published": 0.311942801659458,
+          "got": 0.311942801659458,
+          "match": true
+        },
+        {
+          "layer": "mvc002_hazard",
+          "metric": "normal",
+          "published": 0.5122144809947967,
+          "got": 0.5122144809947967,
+          "match": true
+        },
+        {
+          "layer": "mvc002_hazard",
+          "metric": "active",
+          "published": 0.2961182659169236,
+          "got": 0.2961182659169236,
+          "match": true
+        }
+      ],
+      "ok": true
+    }
+  ],
+  "all_ok": true
+}

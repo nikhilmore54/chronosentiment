@@ -1,0 +1,33 @@
+{
+  "description": "Minimal volatility-intelligence per-origin research schema (15m)",
+  "parts": {
+    "expected_magnitude": [
+      "ewma094_rvol_forecast",
+      "ewma094_rvol_pi50_*",
+      "ewma094_rvol_pi90_*",
+      "ewma094_range_bps_forecast",
+      "ewma094_range_pi50_*",
+      "ewma094_range_pi90_*"
+    ],
+    "transition_risk": [
+      "state",
+      "state_run_length_bars",
+      "state_leave_hazard_expanding",
+      "p_{expansion,contraction,shock}_{logit,state_cond,hour_cond,base}"
+    ],
+    "forecast_reliability": [
+      "flag_near_state_transition",
+      "flag_rvol_ge_trailing_p99",
+      "flag_weekend",
+      "hour_block_utc",
+      "flag_ewma_calib_error_top_quintile"
+    ]
+  },
+  "exclusions": [
+    "direction",
+    "triggers",
+    "new_thresholds",
+    "GARCH/ML",
+    "opportunity_engine"
+  ]
+}
