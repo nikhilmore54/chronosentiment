@@ -1,0 +1,29 @@
+{
+  "ok": true,
+  "confirmatory_backward": {
+    "ok": true,
+    "n_rows": 527040,
+    "units": [
+      "milliseconds"
+    ],
+    "missing": [],
+    "checksum_failures": [],
+    "parquet": "/tmp/mvc001_binance_data/parquet/BTCUSDT_1m_2023-11_2024-10.parquet"
+  },
+  "confirmatory_forward": {
+    "ok": true,
+    "n_rows": 48960,
+    "units": [
+      "microseconds"
+    ],
+    "n_days": 34,
+    "missing": [],
+    "checksum_failures": [],
+    "day_units_sample": {
+      "2026-11-01": "microseconds",
+      "2026-11-02": "microseconds",
+      "2026-11-03": "microseconds"
+    },
+    "parquet": "/tmp/mvc001_binance_data/parquet/BTCUSDT_1m_daily_2026-11-01_2026-12-04.parquet"
+  }
+}
