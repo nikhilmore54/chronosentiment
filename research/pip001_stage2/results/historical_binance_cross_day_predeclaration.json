@@ -1,0 +1,233 @@
+{
+  "predeclared_before_results": true,
+  "committed_at": "2026-12-05T08:30:00+05:30",
+  "rules_ref": ".cursor/rules/chronosentiment-core.mdc",
+  "universe": "BTCUSDT spot daily OHLC UTC days 2024-01-01..2025-11-30 from data.binance.vision monthly 1d klines",
+  "stratification_feature": "daily_range_bps=(high-low)/open*1e4 from public daily OHLC only",
+  "tercile_edges_range_bps": [
+    253.9848199354395,
+    410.5632196143172
+  ],
+  "n_universe_days": 700,
+  "selection_rule": "Partition universe into range-bps terciles at fixed percentiles (1/3,2/3). Within each tercile, split by close-open sign (flat\u2192up). Take 4 up + 4 down via chronological linspace indices (8/tercile, 24 total). AggTrades subset: 2 up + 2 down per tercile from the selected days (12 total).",
+  "signals_predeclared": {
+    "prior_return_sign": "sign of completed prior 60s close-to-close return (mid-sign analogue); causal; zero if flat",
+    "persist_return_n5_sign": "sign only if last 5 completed 60s returns share the same nonzero sign (persist_mid N=5 analogue)",
+    "signed_taker_flow_1m_sign": "sign of sum over prior completed 60s of aggTrade qty*(+1 if not is_buyer_maker else -1); aggTrades days only"
+  },
+  "analysis_predeclared": {
+    "hurdle_bps": 12.0,
+    "materiality_threshold": 0.58,
+    "horizons_s": {
+      "1m": 60,
+      "5m": 300,
+      "15m": 900
+    },
+    "horizon_roles": {
+      "1m": "primary",
+      "5m": "secondary",
+      "15m": "exploratory"
+    },
+    "decision_stride_s": 60,
+    "path_price": "1s candle close for marks; entry=decision candle close; no bid/ask reconstruction",
+    "first_passage": "LONG if close path first reaches +12bps; SHORT if first reaches -12bps",
+    "same_candle_ambiguity": "If a single 1s candle has high>=+12bps and low<=-12bps vs entry without trade-order resolution: count as ambiguous; report (a) excluded (b) adverse-first conservative",
+    "trade_ordering": "When aggTrades available, order path within seconds by aggregate trade id / trade time to resolve first passage",
+    "availability": "H4-style P(MFE>=12bps) undirected (either side) and per-side using high/low path at 1s; gross only",
+    "selection": "H5-style P(sign predicts first-passage side | clear winner); per day; day-level bootstrap CIs",
+    "overlap_handling": "decision_stride_s=60 \u2192 non-overlapping for 1m primary; 5m/15m still overlap \u2014 disclose; uncertainty via day-level bootstrap (not raw-n i.i.d.)",
+    "no_lookahead": true,
+    "no_gap_fill": true,
+    "drop_windows_crossing_gaps": true,
+    "gross_vs_12bps_only": true,
+    "no_exact_D5_net_claim": true
+  },
+  "n_klines_days": 24,
+  "n_agg_days": 12,
+  "klines_days": [
+    "2024-01-06",
+    "2024-01-13",
+    "2024-10-27",
+    "2024-11-23",
+    "2025-06-29",
+    "2025-06-30",
+    "2025-11-27",
+    "2025-11-30",
+    "2024-01-02",
+    "2024-01-14",
+    "2024-07-31",
+    "2024-08-19",
+    "2025-02-13",
+    "2025-04-03",
+    "2025-11-23",
+    "2025-11-28",
+    "2024-01-01",
+    "2024-01-03",
+    "2024-07-06",
+    "2024-08-02",
+    "2024-12-20",
+    "2025-02-25",
+    "2025-11-21",
+    "2025-11-26"
+  ],
+  "agg_days": [
+    "2024-01-06",
+    "2024-01-13",
+    "2024-10-27",
+    "2024-11-23",
+    "2024-01-02",
+    "2024-01-14",
+    "2024-07-31",
+    "2024-08-19",
+    "2024-01-01",
+    "2024-01-03",
+    "2024-07-06",
+    "2024-08-02"
+  ],
+  "day_meta": {
+    "2024-01-06": {
+      "tercile": 0,
+      "range_bps": 185.1552334663481,
+      "ret_bps": -40.049726900731706,
+      "sign": -1
+    },
+    "2024-01-13": {
+      "tercile": 0,
+      "range_bps": 191.8717688488389,
+      "ret_bps": 15.251477581847261,
+      "sign": 1
+    },
+    "2024-10-27": {
+      "tercile": 0,
+      "range_bps": 211.39687799399027,
+      "ret_bps": 138.45607186229967,
+      "sign": 1
+    },
+    "2024-11-23": {
+      "tercile": 0,
+      "range_bps": 179.2713262953531,
+      "ret_bps": -123.32645714516906,
+      "sign": -1
+    },
+    "2025-06-29": {
+      "tercile": 0,
+      "range_bps": 126.37656727661619,
+      "ret_bps": 98.80444699230979,
+      "sign": 1
+    },
+    "2025-06-30": {
+      "tercile": 0,
+      "range_bps": 189.8041961875446,
+      "ret_bps": -111.70766835125293,
+      "sign": -1
+    },
+    "2025-11-27": {
+      "tercile": 0,
+      "range_bps": 205.57112798161756,
+      "ret_bps": 93.93261859194816,
+      "sign": 1
+    },
+    "2025-11-30": {
+      "tercile": 0,
+      "range_bps": 183.15697243378045,
+      "ret_bps": -48.72556288135014,
+      "sign": -1
+    },
+    "2024-01-02": {
+      "tercile": 1,
+      "range_bps": 391.87587922466406,
+      "ret_bps": 173.6912213908925,
+      "sign": 1
+    },
+    "2024-01-14": {
+      "tercile": 1,
+      "range_bps": 317.1677364562492,
+      "ret_bps": -260.3716066961366,
+      "sign": -1
+    },
+    "2024-07-31": {
+      "tercile": 1,
+      "range_bps": 350.4018855381648,
+      "ret_bps": -235.69227050220582,
+      "sign": -1
+    },
+    "2024-08-19": {
+      "tercile": 1,
+      "range_bps": 313.2659619168068,
+      "ret_bps": 173.06107499313276,
+      "sign": 1
+    },
+    "2025-02-13": {
+      "tercile": 1,
+      "range_bps": 292.89363441299713,
+      "ret_bps": -128.93225707571273,
+      "sign": -1
+    },
+    "2025-04-03": {
+      "tercile": 1,
+      "range_bps": 337.72487077701504,
+      "ret_bps": 84.44515433802853,
+      "sign": 1
+    },
+    "2025-11-23": {
+      "tercile": 1,
+      "range_bps": 408.3172301074752,
+      "ret_bps": 246.66700102372263,
+      "sign": 1
+    },
+    "2025-11-28": {
+      "tercile": 1,
+      "range_bps": 318.76102136839773,
+      "ret_bps": -48.529604657371095,
+      "sign": -1
+    },
+    "2024-01-01": {
+      "tercile": 2,
+      "range_bps": 473.7843862794971,
+      "ret_bps": 448.39391555776524,
+      "sign": 1
+    },
+    "2024-01-03": {
+      "tercile": 2,
+      "range_bps": 1056.8023474806166,
+      "ret_bps": -467.59165424274994,
+      "sign": -1
+    },
+    "2024-07-06": {
+      "tercile": 2,
+      "range_bps": 433.87824461726973,
+      "ret_bps": 282.778424190239,
+      "sign": 1
+    },
+    "2024-08-02": {
+      "tercile": 2,
+      "range_bps": 668.0736701430145,
+      "ret_bps": -589.9698289408968,
+      "sign": -1
+    },
+    "2024-12-20": {
+      "tercile": 2,
+      "range_bps": 615.6726333767903,
+      "ret_bps": 35.25276451732008,
+      "sign": 1
+    },
+    "2025-02-25": {
+      "tercile": 2,
+      "range_bps": 708.8471711649046,
+      "ret_bps": -313.75091641027683,
+      "sign": -1
+    },
+    "2025-11-21": {
+      "tercile": 2,
+      "range_bps": 796.3020974126365,
+      "ret_bps": -174.0349009351879,
+      "sign": -1
+    },
+    "2025-11-26": {
+      "tercile": 2,
+      "range_bps": 497.80376484048213,
+      "ret_bps": 356.4210906790975,
+      "sign": 1
+    }
+  }
+}
