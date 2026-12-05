@@ -1,0 +1,1145 @@
+{
+  "predeclaration": "research/mvc004/MVC004_PREDECLARATION_2026-12-05.md",
+  "amendment": "Amendment 1 \u2014 PRE-RESULTS 2026-12-05 Asia/Calcutta",
+  "claim": "causal relative base volume F1 only; F2/F3 descriptive; F4 unused",
+  "f1_conclusion": "F1 has not shown incremental value over C for the 1h standardized range; this is not a rejection of trade count, taker-buy ratio, volume change or volume information in general (F2/F3/F4 untested).",
+  "window_correction": {
+    "label": "CORRECTED_origin_window_clip",
+    "rule": "Forecast origin open timestamp must lie in the predeclared population interval [lo, hi) UTC; target = next horizon bar; burn may use earlier data.",
+    "affected_population": "additional-historical-replication",
+    "root_cause": "Burn ends mid-2022-10-31 on the 2022-09 burn series; unclipped scoring included 2022-10-31 origins before declared 2022-11-01 start (same as MVC-002 reconciliation).",
+    "original_artifact": "research/mvc004/results/mvc004_report_ORIGINAL_unclipped.json"
+  },
+  "pins": {
+    "mvc003_pr32_head": "82241e0805f38569b7686a2f113233e39498ac45",
+    "mvc003_results_commit": "f4e3ab49a2e5a03bc660d8e41bfe23d764cf7f42",
+    "mvc003_script_blob": "bf05a70461a58f0dbafd01c455ef6fefcda58171",
+    "mvc003_script_blob_verified": "bf05a70461a58f0dbafd01c455ef6fefcda58171"
+  },
+  "frozen_ewma_lambda": 0.94,
+  "populations": {
+    "exploratory": {
+      "label": "exploratory",
+      "horizons": {
+        "15m": {
+          "horizon": "15m",
+          "n": 70079,
+          "burnin_bars": 5760,
+          "n_matched": 64318,
+          "n_days_matched": 670,
+          "availability_note": {
+            "n_c_gate_mask": 64318,
+            "n_days_c_gate": 670,
+            "n_matched": 64318,
+            "n_days_matched": 670,
+            "n_matched_minus_c_gate": 0
+          },
+          "window": {
+            "declared_origin_interval_utc": "[2024-11-01, 2026-11-01)",
+            "clip_to_declared_window": true,
+            "rule": "origin_open_ts in [lo, hi); target=next bar; burn may use pre-lo data",
+            "n_burn_mask_origins_outside_window_before_clip": 0,
+            "min_origin_matched": "2024-12-31 00:15:00+00:00",
+            "max_origin_matched": "2026-10-31 23:30:00+00:00",
+            "min_target_matched": "2024-12-31 00:30:00+00:00",
+            "max_target_matched": "2026-10-31 23:45:00+00:00"
+          },
+          "volume_qc": {
+            "n_zero_volume": 0,
+            "n_missing_volume": 0,
+            "n_invalid_f1": 95,
+            "n_valid_f1": 69984,
+            "n_f3_missing_on_matched": 0,
+            "n_zero_volume_on_matched": 0,
+            "n_missing_volume_on_matched": 0,
+            "n_invalid_f1_on_matched": 0,
+            "n_valid_f1_on_matched": 64318,
+            "pct_invalid_f1_on_matched": 0.0
+          },
+          "fallback_counts_matched": {
+            "C_full": 63416,
+            "C_state_only": 383,
+            "C_B2": 519,
+            "V_full": 62543,
+            "V_fallback_C": 1775,
+            "V0_full": 64318,
+            "V0_B2": 0,
+            "S_full": 64318,
+            "S_B2": 0
+          },
+          "fallback_notes": {
+            "V_fallback_C_reasons": "F1 invalid at origin; or F1 valid but state\u00d7contraction\u00d7F1 cell thin (n<n_min); or C-cell unlabelled so 3-way cell id invalid \u2014 then use frozen C prediction",
+            "V_fallback_C_rate": 0.027597251158307162
+          },
+          "skills": {
+            "C_vs_B2_gate": {
+              "n": 64318,
+              "n_days": 670,
+              "skill": 0.013945760524017525,
+              "skill_ci90_lo": 0.012803730390909674,
+              "skill_ci90_hi": 0.015094863107079231,
+              "ci_entirely_above_0": true,
+              "meets_min_effect": true
+            },
+            "C_vs_B2": {
+              "n": 64318,
+              "n_days": 670,
+              "skill": 0.013945760524017525,
+              "skill_ci90_lo": 0.012803730390909674,
+              "skill_ci90_hi": 0.015094863107079231,
+              "ci_entirely_above_0": true,
+              "meets_min_effect": true
+            },
+            "V_vs_C": {
+              "n": 64318,
+              "n_days": 670,
+              "skill": 0.0007921261987829942,
+              "skill_ci90_lo": 0.00021314138775579974,
+              "skill_ci90_hi": 0.0013229941341781402,
+              "ci_entirely_above_0": true,
+              "meets_min_effect": false
+            },
+            "V_vs_B2": {
+              "n": 64318,
+              "n_days": 670,
+              "skill": 0.01472683992052748,
+              "skill_ci90_lo": 0.013488794319874159,
+              "skill_ci90_hi": 0.016031759940091827,
+              "ci_entirely_above_0": true,
+              "meets_min_effect": true
+            },
+            "V0_vs_B2": {
+              "n": 64318,
+              "n_days": 670,
+              "skill": 0.0013987477552624972,
+              "skill_ci90_lo": 0.0010876109796593425,
+              "skill_ci90_hi": 0.0017248810822898415,
+              "ci_entirely_above_0": true,
+              "meets_min_effect": false
+            },
+            "V_vs_V0": {
+              "n": 64318,
+              "n_days": 670,
+              "skill": 0.013346760917137823,
+              "skill_ci90_lo": 0.012118167048779317,
+              "skill_ci90_hi": 0.014652212739794428,
+              "ci_entirely_above_0": true,
+              "meets_min_effect": true
+            },
+            "S_vs_B2": {
+              "n": 64318,
+              "n_days": 670,
+              "skill": 0.008611172965759528,
+              "skill_ci90_lo": 0.007631327308820446,
+              "skill_ci90_hi": 0.009603842324408612,
+              "ci_entirely_above_0": true,
+              "meets_min_effect": false
+            }
+          },
+          "cover90_C": 0.8836873037096925,
+          "cover50_C": 0.48075188905127647,
+          "cover90_V": 0.8818526695481824,
+          "cover50_V": 0.47879287291271494,
+          "f1_note": "global expanding median of horizon base volume; NOT UTC-hour adjusted",
+          "descriptive_f2_f3": {
+            "f2_finite_on_matched": 64318,
+            "f3_finite_on_matched": 64318,
+            "f2_mean_matched": -0.14384621088727578,
+            "f3_mean_matched": 0.4874444395692302
+          }
+        },
+        "1h": {
+          "horizon": "1h",
+          "n": 17519,
+          "burnin_bars": 1440,
+          "n_matched": 16078,
+          "n_days_matched": 670,
+          "availability_note": {
+            "n_c_gate_mask": 16078,
+            "n_days_c_gate": 670,
+            "n_matched": 16078,
+            "n_days_matched": 670,
+            "n_matched_minus_c_gate": 0
+          },
+          "window": {
+            "declared_origin_interval_utc": "[2024-11-01, 2026-11-01)",
+            "clip_to_declared_window": true,
+            "rule": "origin_open_ts in [lo, hi); target=next bar; burn may use pre-lo data",
+            "n_burn_mask_origins_outside_window_before_clip": 0,
+            "min_origin_matched": "2024-12-31 01:00:00+00:00",
+            "max_origin_matched": "2026-10-31 22:00:00+00:00",
+            "min_target_matched": "2024-12-31 02:00:00+00:00",
+            "max_target_matched": "2026-10-31 23:00:00+00:00"
+          },
+          "volume_qc": {
+            "n_zero_volume": 0,
+            "n_missing_volume": 0,
+            "n_invalid_f1": 47,
+            "n_valid_f1": 17472,
+            "n_f3_missing_on_matched": 0,
+            "n_zero_volume_on_matched": 0,
+            "n_missing_volume_on_matched": 0,
+            "n_invalid_f1_on_matched": 0,
+            "n_valid_f1_on_matched": 16078,
+            "pct_invalid_f1_on_matched": 0.0
+          },
+          "fallback_counts_matched": {
+            "C_full": 15452,
+            "C_state_only": 335,
+            "C_B2": 291,
+            "V_full": 14949,
+            "V_fallback_C": 1129,
+            "V0_full": 16078,
+            "V0_B2": 0,
+            "S_full": 16078,
+            "S_B2": 0
+          },
+          "fallback_notes": {
+            "V_fallback_C_reasons": "F1 invalid at origin; or F1 valid but state\u00d7contraction\u00d7F1 cell thin (n<n_min); or C-cell unlabelled so 3-way cell id invalid \u2014 then use frozen C prediction",
+            "V_fallback_C_rate": 0.07022017663888544
+          },
+          "skills": {
+            "C_vs_B2_gate": {
+              "n": 16078,
+              "n_days": 670,
+              "skill": 0.021340332476392887,
+              "skill_ci90_lo": 0.01848321411849386,
+              "skill_ci90_hi": 0.02414621686295222,
+              "ci_entirely_above_0": true,
+              "meets_min_effect": true
+            },
+            "C_vs_B2": {
+              "n": 16078,
+              "n_days": 670,
+              "skill": 0.021340332476392887,
+              "skill_ci90_lo": 0.01848321411849386,
+              "skill_ci90_hi": 0.02414621686295222,
+              "ci_entirely_above_0": true,
+              "meets_min_effect": true
+            },
+            "V_vs_C": {
+              "n": 16078,
+              "n_days": 670,
+              "skill": -0.0013368295832090205,
+              "skill_ci90_lo": -0.002402112582831606,
+              "skill_ci90_hi": -0.00034403236681888053,
+              "ci_entirely_above_0": false,
+              "meets_min_effect": false
+            },
+            "V_vs_B2": {
+              "n": 16078,
+              "n_days": 670,
+              "skill": 0.020032031280953877,
+              "skill_ci90_lo": 0.01698356187354353,
+              "skill_ci90_hi": 0.02305595309939965,
+              "ci_entirely_above_0": true,
+              "meets_min_effect": true
+            },
+            "V0_vs_B2": {
+              "n": 16078,
+              "n_days": 670,
+              "skill": 0.009276090897036071,
+              "skill_ci90_lo": 0.00771223875970572,
+              "skill_ci90_hi": 0.010986230518758378,
+              "ci_entirely_above_0": true,
+              "meets_min_effect": false
+            },
+            "V_vs_V0": {
+              "n": 16078,
+              "n_days": 670,
+              "skill": 0.010856647634209904,
+              "skill_ci90_lo": 0.008373822881057813,
+              "skill_ci90_hi": 0.013547366973455965,
+              "ci_entirely_above_0": true,
+              "meets_min_effect": true
+            },
+            "S_vs_B2": {
+              "n": 16078,
+              "n_days": 670,
+              "skill": 0.018331689364537884,
+              "skill_ci90_lo": 0.015812913317473993,
+              "skill_ci90_hi": 0.020911288385844544,
+              "ci_entirely_above_0": true,
+              "meets_min_effect": true
+            }
+          },
+          "cover90_C": 0.8844383629804702,
+          "cover50_C": 0.4807189948998632,
+          "cover90_V": 0.8820126881452917,
+          "cover50_V": 0.4771737778330638,
+          "f1_note": "global expanding median of horizon base volume; NOT UTC-hour adjusted",
+          "descriptive_f2_f3": {
+            "f2_finite_on_matched": 16078,
+            "f3_finite_on_matched": 16078,
+            "f2_mean_matched": -0.13732050356852502,
+            "f3_mean_matched": 0.4876763858784537
+          }
+        }
+      }
+    },
+    "confirmatory-forward": {
+      "label": "confirmatory-forward",
+      "horizons": {
+        "15m": {
+          "horizon": "15m",
+          "n": 3263,
+          "burnin_bars": 326,
+          "n_matched": 2936,
+          "n_days_matched": 31,
+          "availability_note": {
+            "n_c_gate_mask": 2936,
+            "n_days_c_gate": 31,
+            "n_matched": 2936,
+            "n_days_matched": 31,
+            "n_matched_minus_c_gate": 0
+          },
+          "window": {
+            "declared_origin_interval_utc": "[2026-11-01, 2026-12-05)",
+            "clip_to_declared_window": true,
+            "rule": "origin_open_ts in [lo, hi); target=next bar; burn may use pre-lo data",
+            "n_burn_mask_origins_outside_window_before_clip": 0,
+            "min_origin_matched": "2026-11-04 09:45:00+00:00",
+            "max_origin_matched": "2026-12-04 23:30:00+00:00",
+            "min_target_matched": "2026-11-04 10:00:00+00:00",
+            "max_target_matched": "2026-12-04 23:45:00+00:00"
+          },
+          "volume_qc": {
+            "n_zero_volume": 0,
+            "n_missing_volume": 0,
+            "n_invalid_f1": 95,
+            "n_valid_f1": 3168,
+            "n_f3_missing_on_matched": 0,
+            "n_zero_volume_on_matched": 0,
+            "n_missing_volume_on_matched": 0,
+            "n_invalid_f1_on_matched": 0,
+            "n_valid_f1_on_matched": 2936,
+            "pct_invalid_f1_on_matched": 0.0
+          },
+          "fallback_counts_matched": {
+            "C_full": 606,
+            "C_state_only": 465,
+            "C_B2": 1865,
+            "V_full": 303,
+            "V_fallback_C": 2633,
+            "V0_full": 2879,
+            "V0_B2": 57,
+            "S_full": 1616,
+            "S_B2": 1320
+          },
+          "fallback_notes": {
+            "V_fallback_C_reasons": "F1 invalid at origin; or F1 valid but state\u00d7contraction\u00d7F1 cell thin (n<n_min); or C-cell unlabelled so 3-way cell id invalid \u2014 then use frozen C prediction",
+            "V_fallback_C_rate": 0.8967983651226158
+          },
+          "skills": {
+            "C_vs_B2_gate": {
+              "n": 2936,
+              "n_days": 31,
+              "skill": -0.003111498413402858,
+              "skill_ci90_lo": -0.010389901351558439,
+              "skill_ci90_hi": 0.0037227155774764743,
+              "ci_entirely_above_0": false,
+              "meets_min_effect": false
+            },
+            "C_vs_B2": {
+              "n": 2936,
+              "n_days": 31,
+              "skill": -0.003111498413402858,
+              "skill_ci90_lo": -0.010389901351558439,
+              "skill_ci90_hi": 0.0037227155774764743,
+              "ci_entirely_above_0": false,
+              "meets_min_effect": false
+            },
+            "V_vs_C": {
+              "n": 2936,
+              "n_days": 31,
+              "skill": -0.0023679619357503956,
+              "skill_ci90_lo": -0.004943404498121473,
+              "skill_ci90_hi": 0.0003032008466185947,
+              "ci_entirely_above_0": false,
+              "meets_min_effect": false
+            },
+            "V_vs_B2": {
+              "n": 2936,
+              "n_days": 31,
+              "skill": -0.0054868282589590756,
+              "skill_ci90_lo": -0.014957441324813569,
+              "skill_ci90_hi": 0.003474405549225506,
+              "ci_entirely_above_0": false,
+              "meets_min_effect": false
+            },
+            "V0_vs_B2": {
+              "n": 2936,
+              "n_days": 31,
+              "skill": -0.005042529452278455,
+              "skill_ci90_lo": -0.010011358063216324,
+              "skill_ci90_hi": -0.000997925899109343,
+              "ci_entirely_above_0": false,
+              "meets_min_effect": false
+            },
+            "V_vs_V0": {
+              "n": 2936,
+              "n_days": 31,
+              "skill": -0.00044206965741322435,
+              "skill_ci90_lo": -0.009471886460137292,
+              "skill_ci90_hi": 0.008725341662104882,
+              "ci_entirely_above_0": false,
+              "meets_min_effect": false
+            },
+            "S_vs_B2": {
+              "n": 2936,
+              "n_days": 31,
+              "skill": 0.0023830457197683286,
+              "skill_ci90_lo": -0.004098937826132287,
+              "skill_ci90_hi": 0.00787865944801983,
+              "ci_entirely_above_0": false,
+              "meets_min_effect": false
+            }
+          },
+          "cover90_C": 0.8732970027247956,
+          "cover50_C": 0.473433242506812,
+          "cover90_V": 0.8712534059945504,
+          "cover50_V": 0.47002724795640327,
+          "f1_note": "global expanding median of horizon base volume; NOT UTC-hour adjusted",
+          "descriptive_f2_f3": {
+            "f2_finite_on_matched": 2936,
+            "f3_finite_on_matched": 2936,
+            "f2_mean_matched": 0.3000518410535383,
+            "f3_mean_matched": 0.509886732819882
+          }
+        },
+        "1h": {
+          "horizon": "1h",
+          "n": 815,
+          "burnin_bars": 81,
+          "n_matched": 719,
+          "n_days_matched": 30,
+          "availability_note": {
+            "n_c_gate_mask": 719,
+            "n_days_c_gate": 30,
+            "n_matched": 719,
+            "n_days_matched": 30,
+            "n_matched_minus_c_gate": 0
+          },
+          "window": {
+            "declared_origin_interval_utc": "[2026-11-01, 2026-12-05)",
+            "clip_to_declared_window": true,
+            "rule": "origin_open_ts in [lo, hi); target=next bar; burn may use pre-lo data",
+            "n_burn_mask_origins_outside_window_before_clip": 0,
+            "min_origin_matched": "2026-11-05 00:00:00+00:00",
+            "max_origin_matched": "2026-12-04 22:00:00+00:00",
+            "min_target_matched": "2026-11-05 01:00:00+00:00",
+            "max_target_matched": "2026-12-04 23:00:00+00:00"
+          },
+          "volume_qc": {
+            "n_zero_volume": 0,
+            "n_missing_volume": 0,
+            "n_invalid_f1": 47,
+            "n_valid_f1": 768,
+            "n_f3_missing_on_matched": 0,
+            "n_zero_volume_on_matched": 0,
+            "n_missing_volume_on_matched": 0,
+            "n_invalid_f1_on_matched": 0,
+            "n_valid_f1_on_matched": 719,
+            "pct_invalid_f1_on_matched": 0.0
+          },
+          "fallback_counts_matched": {
+            "C_full": 0,
+            "C_state_only": 339,
+            "C_B2": 380,
+            "V_full": 0,
+            "V_fallback_C": 719,
+            "V0_full": 590,
+            "V0_B2": 129,
+            "S_full": 339,
+            "S_B2": 380
+          },
+          "fallback_notes": {
+            "V_fallback_C_reasons": "F1 invalid at origin; or F1 valid but state\u00d7contraction\u00d7F1 cell thin (n<n_min); or C-cell unlabelled so 3-way cell id invalid \u2014 then use frozen C prediction",
+            "V_fallback_C_rate": 1.0
+          },
+          "skills": {
+            "C_vs_B2_gate": {
+              "n": 719,
+              "n_days": 30,
+              "skill": 0.009321533878004717,
+              "skill_ci90_lo": -0.0019643371609056157,
+              "skill_ci90_hi": 0.019642666857557254,
+              "ci_entirely_above_0": false,
+              "meets_min_effect": false
+            },
+            "C_vs_B2": {
+              "n": 719,
+              "n_days": 30,
+              "skill": 0.009321533878004717,
+              "skill_ci90_lo": -0.0019643371609056157,
+              "skill_ci90_hi": 0.019642666857557254,
+              "ci_entirely_above_0": false,
+              "meets_min_effect": false
+            },
+            "V_vs_C": {
+              "n": 719,
+              "n_days": 30,
+              "skill": 0.0,
+              "skill_ci90_lo": 0.0,
+              "skill_ci90_hi": 0.0,
+              "ci_entirely_above_0": false,
+              "meets_min_effect": false
+            },
+            "V_vs_B2": {
+              "n": 719,
+              "n_days": 30,
+              "skill": 0.009321533878004717,
+              "skill_ci90_lo": -0.0019643371609056157,
+              "skill_ci90_hi": 0.019642666857557254,
+              "ci_entirely_above_0": false,
+              "meets_min_effect": false
+            },
+            "V0_vs_B2": {
+              "n": 719,
+              "n_days": 30,
+              "skill": 0.00416518175195657,
+              "skill_ci90_lo": -0.007132589660960042,
+              "skill_ci90_hi": 0.016064013586913815,
+              "ci_entirely_above_0": false,
+              "meets_min_effect": false
+            },
+            "V_vs_V0": {
+              "n": 719,
+              "n_days": 30,
+              "skill": 0.005177919100197381,
+              "skill_ci90_lo": -0.004551434325126612,
+              "skill_ci90_hi": 0.014155986066198943,
+              "ci_entirely_above_0": false,
+              "meets_min_effect": false
+            },
+            "S_vs_B2": {
+              "n": 719,
+              "n_days": 30,
+              "skill": 0.009321533878004717,
+              "skill_ci90_lo": -0.0019643371609056157,
+              "skill_ci90_hi": 0.019642666857557254,
+              "ci_entirely_above_0": false,
+              "meets_min_effect": false
+            }
+          },
+          "cover90_C": 0.8929068150208623,
+          "cover50_C": 0.47844228094575797,
+          "cover90_V": 0.8929068150208623,
+          "cover50_V": 0.47844228094575797,
+          "f1_note": "global expanding median of horizon base volume; NOT UTC-hour adjusted",
+          "descriptive_f2_f3": {
+            "f2_finite_on_matched": 719,
+            "f3_finite_on_matched": 719,
+            "f2_mean_matched": 0.2784866923185285,
+            "f3_mean_matched": 0.5061778284486403
+          }
+        }
+      }
+    },
+    "confirmatory-backward": {
+      "label": "confirmatory-backward",
+      "horizons": {
+        "15m": {
+          "horizon": "15m",
+          "n": 35135,
+          "burnin_bars": 5760,
+          "n_matched": 29374,
+          "n_days_matched": 306,
+          "availability_note": {
+            "n_c_gate_mask": 29374,
+            "n_days_c_gate": 306,
+            "n_matched": 29374,
+            "n_days_matched": 306,
+            "n_matched_minus_c_gate": 0
+          },
+          "window": {
+            "declared_origin_interval_utc": "[2023-11-01, 2024-11-01)",
+            "clip_to_declared_window": true,
+            "rule": "origin_open_ts in [lo, hi); target=next bar; burn may use pre-lo data",
+            "n_burn_mask_origins_outside_window_before_clip": 0,
+            "min_origin_matched": "2023-12-31 00:15:00+00:00",
+            "max_origin_matched": "2024-10-31 23:30:00+00:00",
+            "min_target_matched": "2023-12-31 00:30:00+00:00",
+            "max_target_matched": "2024-10-31 23:45:00+00:00"
+          },
+          "volume_qc": {
+            "n_zero_volume": 0,
+            "n_missing_volume": 0,
+            "n_invalid_f1": 95,
+            "n_valid_f1": 35040,
+            "n_f3_missing_on_matched": 0,
+            "n_zero_volume_on_matched": 0,
+            "n_missing_volume_on_matched": 0,
+            "n_invalid_f1_on_matched": 0,
+            "n_valid_f1_on_matched": 29374,
+            "pct_invalid_f1_on_matched": 0.0
+          },
+          "fallback_counts_matched": {
+            "C_full": 28462,
+            "C_state_only": 383,
+            "C_B2": 529,
+            "V_full": 27640,
+            "V_fallback_C": 1734,
+            "V0_full": 29374,
+            "V0_B2": 0,
+            "S_full": 29374,
+            "S_B2": 0
+          },
+          "fallback_notes": {
+            "V_fallback_C_reasons": "F1 invalid at origin; or F1 valid but state\u00d7contraction\u00d7F1 cell thin (n<n_min); or C-cell unlabelled so 3-way cell id invalid \u2014 then use frozen C prediction",
+            "V_fallback_C_rate": 0.05903179682712603
+          },
+          "skills": {
+            "C_vs_B2_gate": {
+              "n": 29374,
+              "n_days": 306,
+              "skill": 0.00919539269950409,
+              "skill_ci90_lo": 0.007666214109419633,
+              "skill_ci90_hi": 0.010780267466526442,
+              "ci_entirely_above_0": true,
+              "meets_min_effect": false
+            },
+            "C_vs_B2": {
+              "n": 29374,
+              "n_days": 306,
+              "skill": 0.00919539269950409,
+              "skill_ci90_lo": 0.007666214109419633,
+              "skill_ci90_hi": 0.010780267466526442,
+              "ci_entirely_above_0": true,
+              "meets_min_effect": false
+            },
+            "V_vs_C": {
+              "n": 29374,
+              "n_days": 306,
+              "skill": 0.00045555308569944497,
+              "skill_ci90_lo": -0.00053606435387068,
+              "skill_ci90_hi": 0.0013661275179397523,
+              "ci_entirely_above_0": false,
+              "meets_min_effect": false
+            },
+            "V_vs_B2": {
+              "n": 29374,
+              "n_days": 306,
+              "skill": 0.009646756795685052,
+              "skill_ci90_lo": 0.007806606541295791,
+              "skill_ci90_hi": 0.011475542672641325,
+              "ci_entirely_above_0": true,
+              "meets_min_effect": false
+            },
+            "V0_vs_B2": {
+              "n": 29374,
+              "n_days": 306,
+              "skill": 0.0014316948425480147,
+              "skill_ci90_lo": 0.0009442410928964196,
+              "skill_ci90_hi": 0.0019048048380488237,
+              "ci_entirely_above_0": true,
+              "meets_min_effect": false
+            },
+            "V_vs_V0": {
+              "n": 29374,
+              "n_days": 306,
+              "skill": 0.008226840277933523,
+              "skill_ci90_lo": 0.0064459664652275536,
+              "skill_ci90_hi": 0.009915948914658045,
+              "ci_entirely_above_0": true,
+              "meets_min_effect": false
+            },
+            "S_vs_B2": {
+              "n": 29374,
+              "n_days": 306,
+              "skill": 0.007263145850901376,
+              "skill_ci90_lo": 0.005905259721096623,
+              "skill_ci90_hi": 0.008643929985134646,
+              "ci_entirely_above_0": true,
+              "meets_min_effect": false
+            }
+          },
+          "cover90_C": 0.8950432355144005,
+          "cover50_C": 0.49285082045346224,
+          "cover90_V": 0.8938857493021038,
+          "cover50_V": 0.49159120310478654,
+          "f1_note": "global expanding median of horizon base volume; NOT UTC-hour adjusted",
+          "descriptive_f2_f3": {
+            "f2_finite_on_matched": 29374,
+            "f3_finite_on_matched": 29374,
+            "f2_mean_matched": 0.2368899778556414,
+            "f3_mean_matched": 0.4908158315854059
+          }
+        },
+        "1h": {
+          "horizon": "1h",
+          "n": 8783,
+          "burnin_bars": 1440,
+          "n_matched": 7342,
+          "n_days_matched": 306,
+          "availability_note": {
+            "n_c_gate_mask": 7342,
+            "n_days_c_gate": 306,
+            "n_matched": 7342,
+            "n_days_matched": 306,
+            "n_matched_minus_c_gate": 0
+          },
+          "window": {
+            "declared_origin_interval_utc": "[2023-11-01, 2024-11-01)",
+            "clip_to_declared_window": true,
+            "rule": "origin_open_ts in [lo, hi); target=next bar; burn may use pre-lo data",
+            "n_burn_mask_origins_outside_window_before_clip": 0,
+            "min_origin_matched": "2023-12-31 01:00:00+00:00",
+            "max_origin_matched": "2024-10-31 22:00:00+00:00",
+            "min_target_matched": "2023-12-31 02:00:00+00:00",
+            "max_target_matched": "2024-10-31 23:00:00+00:00"
+          },
+          "volume_qc": {
+            "n_zero_volume": 0,
+            "n_missing_volume": 0,
+            "n_invalid_f1": 47,
+            "n_valid_f1": 8736,
+            "n_f3_missing_on_matched": 0,
+            "n_zero_volume_on_matched": 0,
+            "n_missing_volume_on_matched": 0,
+            "n_invalid_f1_on_matched": 0,
+            "n_valid_f1_on_matched": 7342,
+            "pct_invalid_f1_on_matched": 0.0
+          },
+          "fallback_counts_matched": {
+            "C_full": 6271,
+            "C_state_only": 791,
+            "C_B2": 280,
+            "V_full": 5891,
+            "V_fallback_C": 1451,
+            "V0_full": 7342,
+            "V0_B2": 0,
+            "S_full": 7342,
+            "S_B2": 0
+          },
+          "fallback_notes": {
+            "V_fallback_C_reasons": "F1 invalid at origin; or F1 valid but state\u00d7contraction\u00d7F1 cell thin (n<n_min); or C-cell unlabelled so 3-way cell id invalid \u2014 then use frozen C prediction",
+            "V_fallback_C_rate": 0.19763007354944157
+          },
+          "skills": {
+            "C_vs_B2_gate": {
+              "n": 7342,
+              "n_days": 306,
+              "skill": 0.020226469274005288,
+              "skill_ci90_lo": 0.015231668407147297,
+              "skill_ci90_hi": 0.025056186351947316,
+              "ci_entirely_above_0": true,
+              "meets_min_effect": true
+            },
+            "C_vs_B2": {
+              "n": 7342,
+              "n_days": 306,
+              "skill": 0.020226469274005288,
+              "skill_ci90_lo": 0.015231668407147297,
+              "skill_ci90_hi": 0.025056186351947316,
+              "ci_entirely_above_0": true,
+              "meets_min_effect": true
+            },
+            "V_vs_C": {
+              "n": 7342,
+              "n_days": 306,
+              "skill": -0.0021660092386002194,
+              "skill_ci90_lo": -0.003875839628102762,
+              "skill_ci90_hi": -0.0007661971644907567,
+              "ci_entirely_above_0": false,
+              "meets_min_effect": false
+            },
+            "V_vs_B2": {
+              "n": 7342,
+              "n_days": 306,
+              "skill": 0.018104270754716878,
+              "skill_ci90_lo": 0.012693171776463336,
+              "skill_ci90_hi": 0.02329126448646434,
+              "ci_entirely_above_0": true,
+              "meets_min_effect": true
+            },
+            "V0_vs_B2": {
+              "n": 7342,
+              "n_days": 306,
+              "skill": 0.013436751764938193,
+              "skill_ci90_lo": 0.010843104283944477,
+              "skill_ci90_hi": 0.015866182351610726,
+              "ci_entirely_above_0": true,
+              "meets_min_effect": true
+            },
+            "V_vs_V0": {
+              "n": 7342,
+              "n_days": 306,
+              "skill": 0.004731089464490745,
+              "skill_ci90_lo": 9.492037223397533e-05,
+              "skill_ci90_hi": 0.009067254611401425,
+              "ci_entirely_above_0": true,
+              "meets_min_effect": false
+            },
+            "S_vs_B2": {
+              "n": 7342,
+              "n_days": 306,
+              "skill": 0.020254282118109312,
+              "skill_ci90_lo": 0.016138536908937358,
+              "skill_ci90_hi": 0.02389092261126643,
+              "ci_entirely_above_0": true,
+              "meets_min_effect": true
+            }
+          },
+          "cover90_C": 0.8956687551076001,
+          "cover50_C": 0.49046581312993737,
+          "cover90_V": 0.8918550803595751,
+          "cover50_V": 0.4854263143557614,
+          "f1_note": "global expanding median of horizon base volume; NOT UTC-hour adjusted",
+          "descriptive_f2_f3": {
+            "f2_finite_on_matched": 7342,
+            "f3_finite_on_matched": 7342,
+            "f2_mean_matched": 0.23460053504621306,
+            "f3_mean_matched": 0.49203646595820444
+          }
+        }
+      }
+    },
+    "additional-historical-replication": {
+      "label": "additional-historical-replication",
+      "horizons": {
+        "15m": {
+          "horizon": "15m",
+          "n": 40888,
+          "burnin_bars": 5760,
+          "n_matched": 35032,
+          "n_days_matched": 365,
+          "availability_note": {
+            "n_c_gate_mask": 35032,
+            "n_days_c_gate": 365,
+            "n_matched": 35032,
+            "n_days_matched": 365,
+            "n_matched_minus_c_gate": 0
+          },
+          "window": {
+            "declared_origin_interval_utc": "[2022-11-01, 2023-11-01)",
+            "clip_to_declared_window": true,
+            "rule": "origin_open_ts in [lo, hi); target=next bar; burn may use pre-lo data",
+            "n_burn_mask_origins_outside_window_before_clip": 95,
+            "min_origin_matched": "2022-11-01 00:00:00+00:00",
+            "max_origin_matched": "2023-10-31 23:20:00+00:00",
+            "min_target_matched": "2022-11-01 00:15:00+00:00",
+            "max_target_matched": "2023-10-31 23:35:00+00:00"
+          },
+          "volume_qc": {
+            "n_zero_volume": 4,
+            "n_missing_volume": 0,
+            "n_invalid_f1": 99,
+            "n_valid_f1": 40789,
+            "n_f3_missing_on_matched": 4,
+            "n_zero_volume_on_matched": 4,
+            "n_missing_volume_on_matched": 0,
+            "n_invalid_f1_on_matched": 4,
+            "n_valid_f1_on_matched": 35028,
+            "pct_invalid_f1_on_matched": 0.00011418131993605846
+          },
+          "fallback_counts_matched": {
+            "C_full": 34167,
+            "C_state_only": 293,
+            "C_B2": 572,
+            "V_full": 33317,
+            "V_fallback_C": 1715,
+            "V0_full": 35028,
+            "V0_B2": 4,
+            "S_full": 35032,
+            "S_B2": 0
+          },
+          "fallback_notes": {
+            "V_fallback_C_reasons": "F1 invalid at origin; or F1 valid but state\u00d7contraction\u00d7F1 cell thin (n<n_min); or C-cell unlabelled so 3-way cell id invalid \u2014 then use frozen C prediction",
+            "V_fallback_C_rate": 0.04895524092258507
+          },
+          "skills": {
+            "C_vs_B2_gate": {
+              "n": 35032,
+              "n_days": 365,
+              "skill": 0.013796707897842597,
+              "skill_ci90_lo": 0.012364556792113391,
+              "skill_ci90_hi": 0.015231226448061292,
+              "ci_entirely_above_0": true,
+              "meets_min_effect": true
+            },
+            "C_vs_B2": {
+              "n": 35032,
+              "n_days": 365,
+              "skill": 0.013796707897842597,
+              "skill_ci90_lo": 0.012364556792113391,
+              "skill_ci90_hi": 0.015231226448061292,
+              "ci_entirely_above_0": true,
+              "meets_min_effect": true
+            },
+            "V_vs_C": {
+              "n": 35032,
+              "n_days": 365,
+              "skill": 0.0029016056805462043,
+              "skill_ci90_lo": 0.002189692615376271,
+              "skill_ci90_hi": 0.003642660676110565,
+              "ci_entirely_above_0": true,
+              "meets_min_effect": false
+            },
+            "V_vs_B2": {
+              "n": 35032,
+              "n_days": 365,
+              "skill": 0.016658280972379536,
+              "skill_ci90_lo": 0.015103815264875814,
+              "skill_ci90_hi": 0.018270494382010467,
+              "ci_entirely_above_0": true,
+              "meets_min_effect": true
+            },
+            "V0_vs_B2": {
+              "n": 35032,
+              "n_days": 365,
+              "skill": 0.0001022232533209877,
+              "skill_ci90_lo": -0.0007401297776756022,
+              "skill_ci90_hi": 0.0008161563119087834,
+              "ci_entirely_above_0": false,
+              "meets_min_effect": false
+            },
+            "V_vs_V0": {
+              "n": 35032,
+              "n_days": 365,
+              "skill": 0.016557750306162577,
+              "skill_ci90_lo": 0.01511335891939381,
+              "skill_ci90_hi": 0.018361027315604066,
+              "ci_entirely_above_0": true,
+              "meets_min_effect": true
+            },
+            "S_vs_B2": {
+              "n": 35032,
+              "n_days": 365,
+              "skill": 0.009875885841676313,
+              "skill_ci90_lo": 0.008304102051839263,
+              "skill_ci90_hi": 0.011481754025244633,
+              "ci_entirely_above_0": true,
+              "meets_min_effect": false
+            }
+          },
+          "cover90_C": 0.875028545329984,
+          "cover50_C": 0.4680292304179036,
+          "cover90_V": 0.8809945192966431,
+          "cover50_V": 0.4757650148435716,
+          "f1_note": "global expanding median of horizon base volume; NOT UTC-hour adjusted",
+          "descriptive_f2_f3": {
+            "f2_finite_on_matched": 35032,
+            "f3_finite_on_matched": 35028,
+            "f2_mean_matched": -0.8941035047130828,
+            "f3_mean_matched": 0.4862816665049865
+          }
+        },
+        "1h": {
+          "horizon": "1h",
+          "n": 10220,
+          "burnin_bars": 1440,
+          "n_matched": 8756,
+          "n_days_matched": 365,
+          "availability_note": {
+            "n_c_gate_mask": 8756,
+            "n_days_c_gate": 365,
+            "n_matched": 8756,
+            "n_days_matched": 365,
+            "n_matched_minus_c_gate": 0
+          },
+          "window": {
+            "declared_origin_interval_utc": "[2022-11-01, 2023-11-01)",
+            "clip_to_declared_window": true,
+            "rule": "origin_open_ts in [lo, hi); target=next bar; burn may use pre-lo data",
+            "n_burn_mask_origins_outside_window_before_clip": 23,
+            "min_origin_matched": "2022-11-01 00:00:00+00:00",
+            "max_origin_matched": "2023-10-31 21:20:00+00:00",
+            "min_target_matched": "2022-11-01 01:00:00+00:00",
+            "max_target_matched": "2023-10-31 22:20:00+00:00"
+          },
+          "volume_qc": {
+            "n_zero_volume": 0,
+            "n_missing_volume": 0,
+            "n_invalid_f1": 47,
+            "n_valid_f1": 10173,
+            "n_f3_missing_on_matched": 0,
+            "n_zero_volume_on_matched": 0,
+            "n_missing_volume_on_matched": 0,
+            "n_invalid_f1_on_matched": 0,
+            "n_valid_f1_on_matched": 8756,
+            "pct_invalid_f1_on_matched": 0.0
+          },
+          "fallback_counts_matched": {
+            "C_full": 8000,
+            "C_state_only": 480,
+            "C_B2": 276,
+            "V_full": 7565,
+            "V_fallback_C": 1191,
+            "V0_full": 8756,
+            "V0_B2": 0,
+            "S_full": 8756,
+            "S_B2": 0
+          },
+          "fallback_notes": {
+            "V_fallback_C_reasons": "F1 invalid at origin; or F1 valid but state\u00d7contraction\u00d7F1 cell thin (n<n_min); or C-cell unlabelled so 3-way cell id invalid \u2014 then use frozen C prediction",
+            "V_fallback_C_rate": 0.1360210141617177
+          },
+          "skills": {
+            "C_vs_B2_gate": {
+              "n": 8756,
+              "n_days": 365,
+              "skill": 0.02194354589749592,
+              "skill_ci90_lo": 0.01816463787582078,
+              "skill_ci90_hi": 0.025754528167491506,
+              "ci_entirely_above_0": true,
+              "meets_min_effect": true
+            },
+            "C_vs_B2": {
+              "n": 8756,
+              "n_days": 365,
+              "skill": 0.02194354589749592,
+              "skill_ci90_lo": 0.01816463787582078,
+              "skill_ci90_hi": 0.025754528167491506,
+              "ci_entirely_above_0": true,
+              "meets_min_effect": true
+            },
+            "V_vs_C": {
+              "n": 8756,
+              "n_days": 365,
+              "skill": -0.0014948067039801671,
+              "skill_ci90_lo": -0.003361610543307192,
+              "skill_ci90_hi": 0.00026683247384685574,
+              "ci_entirely_above_0": false,
+              "meets_min_effect": false
+            },
+            "V_vs_B2": {
+              "n": 8756,
+              "n_days": 365,
+              "skill": 0.020481540553032307,
+              "skill_ci90_lo": 0.016527655940342206,
+              "skill_ci90_hi": 0.024432077538686016,
+              "ci_entirely_above_0": true,
+              "meets_min_effect": true
+            },
+            "V0_vs_B2": {
+              "n": 8756,
+              "n_days": 365,
+              "skill": 0.0020939965819708473,
+              "skill_ci90_lo": 0.00038628903532271237,
+              "skill_ci90_hi": 0.0036656422197928586,
+              "ci_entirely_above_0": true,
+              "meets_min_effect": false
+            },
+            "V_vs_V0": {
+              "n": 8756,
+              "n_days": 365,
+              "skill": 0.018426128220574323,
+              "skill_ci90_lo": 0.014418667649362405,
+              "skill_ci90_hi": 0.022458099214086636,
+              "ci_entirely_above_0": true,
+              "meets_min_effect": true
+            },
+            "S_vs_B2": {
+              "n": 8756,
+              "n_days": 365,
+              "skill": 0.01928490646722314,
+              "skill_ci90_lo": 0.016189962133166463,
+              "skill_ci90_hi": 0.022587396428097022,
+              "ci_entirely_above_0": true,
+              "meets_min_effect": true
+            }
+          },
+          "cover90_C": 0.8839652809502055,
+          "cover50_C": 0.48469620831429877,
+          "cover90_V": 0.8821379625399726,
+          "cover50_V": 0.483325719506624,
+          "f1_note": "global expanding median of horizon base volume; NOT UTC-hour adjusted",
+          "descriptive_f2_f3": {
+            "f2_finite_on_matched": 8756,
+            "f3_finite_on_matched": 8756,
+            "f2_mean_matched": -0.8920883230210384,
+            "f3_mean_matched": 0.4873003269427202
+          }
+        }
+      }
+    }
+  },
+  "c_reproduction_gate": {
+    "pass": true,
+    "diffs": [],
+    "compared_fields": [
+      "skill",
+      "skill_ci90_lo",
+      "skill_ci90_hi",
+      "n",
+      "n_days"
+    ],
+    "compared_populations": [
+      "exploratory",
+      "confirmatory-forward",
+      "confirmatory-backward"
+    ],
+    "skipped_populations": [
+      "additional-historical-replication"
+    ],
+    "skip_reason": "Clipped replication sample cannot byte-match unclipped MVC-003 pin; C still uses pinned script blob; C_vs_B2_gate vs C_vs_B2 identity checked per block.",
+    "vs_original_mvc003_pin": "unclipped populations only",
+    "clipped_replication_gate": "Uses pinned C module; not compared to unclipped MVC-003 pin n/skill; internal C_gate vs C_matched identity recorded below",
+    "internal_C_gate_vs_matched": [
+      {
+        "pop": "exploratory",
+        "h": "15m",
+        "C_gate_equals_C_matched": true
+      },
+      {
+        "pop": "exploratory",
+        "h": "1h",
+        "C_gate_equals_C_matched": true
+      },
+      {
+        "pop": "confirmatory-forward",
+        "h": "15m",
+        "C_gate_equals_C_matched": true
+      },
+      {
+        "pop": "confirmatory-forward",
+        "h": "1h",
+        "C_gate_equals_C_matched": true
+      },
+      {
+        "pop": "confirmatory-backward",
+        "h": "15m",
+        "C_gate_equals_C_matched": true
+      },
+      {
+        "pop": "confirmatory-backward",
+        "h": "1h",
+        "C_gate_equals_C_matched": true
+      },
+      {
+        "pop": "additional-historical-replication",
+        "h": "15m",
+        "C_gate_equals_C_matched": true
+      },
+      {
+        "pop": "additional-historical-replication",
+        "h": "1h",
+        "C_gate_equals_C_matched": true
+      }
+    ]
+  },
+  "decision": {
+    "V_vs_C": {
+      "disposition": "NO IMPROVEMENT",
+      "horizon": "1h",
+      "flags_long": {
+        "confirmatory-backward": false,
+        "additional-historical-replication": false
+      },
+      "forward_meets_or_thin": false,
+      "replication_status": "agree"
+    },
+    "V_vs_B2": {
+      "disposition": "IMPROVES",
+      "horizon": "1h",
+      "flags_long": {
+        "confirmatory-backward": true,
+        "additional-historical-replication": true
+      },
+      "forward_meets_or_thin": false,
+      "replication_status": "agree"
+    },
+    "note_15m": "15m reported in horizons; flips only if 1h inconclusive per predeclaration"
+  }
+}

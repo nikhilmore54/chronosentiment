@@ -1,0 +1,2959 @@
+{
+  "predeclaration": "research/mvc003/MVC003_PREDECLARATION_2026-12-05.md",
+  "frozen_ewma_lambda": 0.94,
+  "populations": {
+    "exploratory": {
+      "label": "exploratory",
+      "horizons": {
+        "15m": {
+          "horizon": "15m",
+          "n": 70079,
+          "burnin_bars": 5760,
+          "n_scored": 64318,
+          "n_days": 670,
+          "outcomes": {
+            "z_return": {
+              "pinball_skill_C_vs_B2": {
+                "n": 64318,
+                "n_days": 670,
+                "skill": 0.003741463029816039,
+                "skill_ci90_lo": 0.0032526748142332473,
+                "skill_ci90_hi": 0.004246688425545952,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "pinball_skill_C_vs_B1": {
+                "n": 64318,
+                "n_days": 670,
+                "skill": 0.003741463029816039,
+                "skill_ci90_lo": 0.0032526748142332473,
+                "skill_ci90_hi": 0.004246688425545952,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "crps_proxy_B2": 0.3223425336891377,
+              "crps_proxy_C": 0.32168809560405176,
+              "crps_skill_C_vs_B2": 0.0020302566887342444,
+              "cover90_C": 0.8936378618738144,
+              "cover50_C": 0.5078516123013775,
+              "cover90_B2": 0.8960944059205821,
+              "cover50_B2": 0.5108989707391399,
+              "tail_brier_B2_base": {
+                "n": 64318,
+                "n_events": 3348,
+                "base_rate": 0.05205385739606331,
+                "brier": 0.0493472489968621,
+                "brier_skill_vs_base": -6.0709614728038375e-05
+              },
+              "tail_brier_state_cond": {
+                "n": 64318,
+                "n_events": 3348,
+                "base_rate": 0.05205385739606331,
+                "brier": 0.04916978640964688,
+                "brier_skill_vs_base": 0.0035357089193994717
+              },
+              "by_state_descriptive": {
+                "quiet": {
+                  "n": 22399,
+                  "mean_z": 0.01129674334870782,
+                  "p50_z": -0.005575175828001546
+                },
+                "normal": {
+                  "n": 21252,
+                  "mean_z": -0.0049810201032441945,
+                  "p50_z": -0.0017274285899004367
+                },
+                "active": {
+                  "n": 20667,
+                  "mean_z": -0.005324845756410019,
+                  "p50_z": -0.001353477842444604
+                }
+              },
+              "skill_thin_every_4": {
+                "n": 16080,
+                "n_days": 670,
+                "skill": 0.003030195018824511,
+                "skill_ci90_lo": 0.002012123583421999,
+                "skill_ci90_hi": 0.004099163476398237,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "skill_near_transition": {
+                "n": 48544,
+                "n_days": 666,
+                "skill": 0.004668514764284093,
+                "skill_ci90_lo": 0.004019007804454943,
+                "skill_ci90_hi": 0.0052731845541963305,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "skill_not_near_transition": {
+                "n": 15774,
+                "n_days": 664,
+                "skill": -0.000951233086115888,
+                "skill_ci90_lo": -0.002501318880774117,
+                "skill_ci90_hi": 0.0003298171249788261,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "mean_pinball_B2": 0.25548606174863914,
+              "mean_pinball_C": 0.2545301693052177
+            },
+            "z_range": {
+              "pinball_skill_C_vs_B2": {
+                "n": 64318,
+                "n_days": 670,
+                "skill": 0.013945760524017525,
+                "skill_ci90_lo": 0.012803730390909674,
+                "skill_ci90_hi": 0.015094863107079231,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": true
+              },
+              "pinball_skill_C_vs_B1": {
+                "n": 64318,
+                "n_days": 670,
+                "skill": 0.013945760524017525,
+                "skill_ci90_lo": 0.012803730390909674,
+                "skill_ci90_hi": 0.015094863107079231,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": true
+              },
+              "crps_proxy_B2": 0.15456285717341467,
+              "crps_proxy_C": 0.15246546388075963,
+              "crps_skill_C_vs_B2": 0.013569840329115013,
+              "cover90_C": 0.8836873037096925,
+              "cover50_C": 0.48075188905127647,
+              "cover90_B2": 0.8810286389502161,
+              "cover50_B2": 0.47355328212941944,
+              "tail_brier_B2_base": {
+                "n": 64318,
+                "n_events": 3621,
+                "base_rate": 0.056298392362946606,
+                "brier": 0.05313171010806159,
+                "brier_skill_vs_base": -5.3205104030285e-05
+              },
+              "tail_brier_state_cond": {
+                "n": 64318,
+                "n_events": 3621,
+                "base_rate": 0.056298392362946606,
+                "brier": 0.052839944003457255,
+                "brier_skill_vs_base": 0.005438461312443965
+              },
+              "by_state_descriptive": {
+                "quiet": {
+                  "n": 22399,
+                  "mean_z": 1.160842976242262,
+                  "p50_z": 0.9935436734399385
+                },
+                "normal": {
+                  "n": 21252,
+                  "mean_z": 1.064619613394903,
+                  "p50_z": 0.9251771848029329
+                },
+                "active": {
+                  "n": 20667,
+                  "mean_z": 0.9891910972424431,
+                  "p50_z": 0.8634554282159719
+                }
+              },
+              "skill_thin_every_4": {
+                "n": 16080,
+                "n_days": 670,
+                "skill": 0.009130600399118283,
+                "skill_ci90_lo": 0.006809165982210702,
+                "skill_ci90_hi": 0.01125623084476649,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "skill_near_transition": {
+                "n": 48544,
+                "n_days": 666,
+                "skill": 0.016898400516736634,
+                "skill_ci90_lo": 0.015580296049288012,
+                "skill_ci90_hi": 0.018230488734120403,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": true
+              },
+              "skill_not_near_transition": {
+                "n": 15774,
+                "n_days": 664,
+                "skill": 0.0017617313415707603,
+                "skill_ci90_lo": -0.0014846874029435851,
+                "skill_ci90_hi": 0.004826503619377598,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "mean_pinball_B2": 0.1238825419361403,
+              "mean_pinball_C": 0.12215494642804174
+            },
+            "z_upside": {
+              "pinball_skill_C_vs_B2": {
+                "n": 64318,
+                "n_days": 670,
+                "skill": 0.004433087662458535,
+                "skill_ci90_lo": 0.0036696862544277342,
+                "skill_ci90_hi": 0.005252558116710398,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "pinball_skill_C_vs_B1": {
+                "n": 64318,
+                "n_days": 670,
+                "skill": 0.004433087662458535,
+                "skill_ci90_lo": 0.0036696862544277342,
+                "skill_ci90_hi": 0.005252558116710398,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "crps_proxy_B2": 0.16131719280430923,
+              "crps_proxy_C": 0.1609493249130009,
+              "crps_skill_C_vs_B2": 0.0022804010218214765,
+              "cover90_C": 0.946158151683821,
+              "cover50_C": 0.7543144998289748,
+              "cover90_B2": 0.9479461426039367,
+              "cover50_B2": 0.7571130943126341,
+              "tail_brier_B2_base": {
+                "n": 64318,
+                "n_events": 3348,
+                "base_rate": 0.05205385739606331,
+                "brier": 0.0493472489968621,
+                "brier_skill_vs_base": -6.0709614728038375e-05
+              },
+              "tail_brier_state_cond": {
+                "n": 64318,
+                "n_events": 3348,
+                "base_rate": 0.05205385739606331,
+                "brier": 0.04916978640964688,
+                "brier_skill_vs_base": 0.0035357089193994717
+              },
+              "by_state_descriptive": {
+                "quiet": {
+                  "n": 22399,
+                  "mean_z": 0.4824554865897807,
+                  "p50_z": 0.0
+                },
+                "normal": {
+                  "n": 21252,
+                  "mean_z": 0.41116910081352104,
+                  "p50_z": 0.0
+                },
+                "active": {
+                  "n": 20667,
+                  "mean_z": 0.36976276010405695,
+                  "p50_z": 0.0
+                }
+              },
+              "skill_thin_every_4": {
+                "n": 16080,
+                "n_days": 670,
+                "skill": 0.003999817334872091,
+                "skill_ci90_lo": 0.0022826305687728256,
+                "skill_ci90_hi": 0.005782317328565889,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "skill_near_transition": {
+                "n": 48544,
+                "n_days": 666,
+                "skill": 0.005672842446905246,
+                "skill_ci90_lo": 0.004723404945535209,
+                "skill_ci90_hi": 0.006639780162902764,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "skill_not_near_transition": {
+                "n": 15774,
+                "n_days": 664,
+                "skill": 0.0008652297102440532,
+                "skill_ci90_lo": -0.0012379662792598388,
+                "skill_ci90_hi": 0.0029521660623951273,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "mean_pinball_B2": 0.12793493941030437,
+              "mean_pinball_C": 0.12736775610159506
+            },
+            "z_downside": {
+              "pinball_skill_C_vs_B2": {
+                "n": 64318,
+                "n_days": 670,
+                "skill": 0.0030477522053442563,
+                "skill_ci90_lo": 0.002387291495085087,
+                "skill_ci90_hi": 0.0037724668299136174,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "pinball_skill_C_vs_B1": {
+                "n": 64318,
+                "n_days": 670,
+                "skill": 0.0030477522053442563,
+                "skill_ci90_lo": 0.002387291495085087,
+                "skill_ci90_hi": 0.0037724668299136174,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "crps_proxy_B2": 0.16102534088482842,
+              "crps_proxy_C": 0.1607387899605988,
+              "crps_skill_C_vs_B2": 0.001779539311359657,
+              "cover90_C": 0.9474797101899934,
+              "cover50_C": 0.7535371124724027,
+              "cover90_B2": 0.9481482633166454,
+              "cover50_B2": 0.7537858764265059,
+              "tail_brier_B2_base": {
+                "n": 64318,
+                "n_events": 3335,
+                "base_rate": 0.051851736683354584,
+                "brier": 0.049165051176146654,
+                "brier_skill_vs_base": -3.899446013044816e-05
+              },
+              "tail_brier_state_cond": {
+                "n": 64318,
+                "n_events": 3335,
+                "base_rate": 0.051851736683354584,
+                "brier": 0.049031277034828034,
+                "brier_skill_vs_base": 0.002682031036003729
+              },
+              "by_state_descriptive": {
+                "quiet": {
+                  "n": 22399,
+                  "mean_z": 0.47115874324107293,
+                  "p50_z": 0.005575175828001546
+                },
+                "normal": {
+                  "n": 21252,
+                  "mean_z": 0.4161501209167652,
+                  "p50_z": 0.0017274285899004367
+                },
+                "active": {
+                  "n": 20667,
+                  "mean_z": 0.37508760586046697,
+                  "p50_z": 0.001353477842444604
+                }
+              },
+              "skill_thin_every_4": {
+                "n": 16080,
+                "n_days": 670,
+                "skill": 0.0020920768389621758,
+                "skill_ci90_lo": 0.0006778010593938511,
+                "skill_ci90_hi": 0.003620429797405653,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "skill_near_transition": {
+                "n": 48544,
+                "n_days": 666,
+                "skill": 0.0036655209679912204,
+                "skill_ci90_lo": 0.0027399148249266647,
+                "skill_ci90_hi": 0.004570903394591729,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "skill_not_near_transition": {
+                "n": 15774,
+                "n_days": 664,
+                "skill": -0.0027058589714488157,
+                "skill_ci90_lo": -0.004977655902828259,
+                "skill_ci90_hi": -0.0006398629327472707,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "mean_pinball_B2": 0.12755112233833474,
+              "mean_pinball_C": 0.12716241320362268
+            }
+          },
+          "p_up_brier_skill_state_vs_base": {
+            "n": 64318,
+            "brier_state": 0.2500294302769847,
+            "brier_base": 0.25000986909671247,
+            "skill": -7.824163239211757e-05
+          }
+        },
+        "1h": {
+          "horizon": "1h",
+          "n": 17519,
+          "burnin_bars": 1440,
+          "n_scored": 16078,
+          "n_days": 670,
+          "outcomes": {
+            "z_return": {
+              "pinball_skill_C_vs_B2": {
+                "n": 16078,
+                "n_days": 670,
+                "skill": 0.002161996305474867,
+                "skill_ci90_lo": 0.0011038992974490903,
+                "skill_ci90_hi": 0.003181474049285146,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "pinball_skill_C_vs_B1": {
+                "n": 16078,
+                "n_days": 670,
+                "skill": 0.002161996305474867,
+                "skill_ci90_lo": 0.0011038992974490903,
+                "skill_ci90_hi": 0.003181474049285146,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "crps_proxy_B2": 0.34351452155041545,
+              "crps_proxy_C": 0.3431473564164241,
+              "crps_skill_C_vs_B2": 0.0010688489451164962,
+              "cover90_C": 0.8953849981340963,
+              "cover50_C": 0.49776091553675833,
+              "cover90_B2": 0.9008583157109094,
+              "cover50_B2": 0.503607413857445,
+              "tail_brier_B2_base": {
+                "n": 16078,
+                "n_events": 825,
+                "base_rate": 0.051312352282622216,
+                "brier": 0.048687918452906626,
+                "brier_skill_vs_base": -0.00017509804914039862
+              },
+              "tail_brier_state_cond": {
+                "n": 16078,
+                "n_events": 825,
+                "base_rate": 0.051312352282622216,
+                "brier": 0.048452215555464286,
+                "brier_skill_vs_base": 0.004666845826276744
+              },
+              "by_state_descriptive": {
+                "quiet": {
+                  "n": 5680,
+                  "mean_z": 0.024409945588267996,
+                  "p50_z": 5.822202710263676e-05
+                },
+                "normal": {
+                  "n": 5260,
+                  "mean_z": -0.033733331914379557,
+                  "p50_z": -0.00648918828449342
+                },
+                "active": {
+                  "n": 5138,
+                  "mean_z": 0.009259078578935624,
+                  "p50_z": 0.011622298207311189
+                }
+              },
+              "skill_thin_every_4": {
+                "n": 4020,
+                "n_days": 670,
+                "skill": 0.0027430983340225312,
+                "skill_ci90_lo": 0.0005436114270165993,
+                "skill_ci90_hi": 0.004873263224795941,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "skill_near_transition": {
+                "n": 12362,
+                "n_days": 648,
+                "skill": 0.003695013180507356,
+                "skill_ci90_lo": 0.0022001679530535335,
+                "skill_ci90_hi": 0.005032067484310991,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "skill_not_near_transition": {
+                "n": 3716,
+                "n_days": 515,
+                "skill": -0.005736601651676443,
+                "skill_ci90_lo": -0.008407548692934853,
+                "skill_ci90_hi": -0.002787311532440064,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "mean_pinball_B2": 0.2745321829012486,
+              "mean_pinball_C": 0.2739384370319319
+            },
+            "z_range": {
+              "pinball_skill_C_vs_B2": {
+                "n": 16078,
+                "n_days": 670,
+                "skill": 0.021340332476392887,
+                "skill_ci90_lo": 0.01848321411849386,
+                "skill_ci90_hi": 0.02414621686295222,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": true
+              },
+              "pinball_skill_C_vs_B1": {
+                "n": 16078,
+                "n_days": 670,
+                "skill": 0.021340332476392887,
+                "skill_ci90_lo": 0.01848321411849386,
+                "skill_ci90_hi": 0.02414621686295222,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": true
+              },
+              "crps_proxy_B2": 0.18239729695294,
+              "crps_proxy_C": 0.1785827021225547,
+              "crps_skill_C_vs_B2": 0.02091365877735285,
+              "cover90_C": 0.8844383629804702,
+              "cover50_C": 0.4807189948998632,
+              "cover90_B2": 0.8873616121408135,
+              "cover50_B2": 0.4837666376414977,
+              "tail_brier_B2_base": {
+                "n": 16078,
+                "n_events": 858,
+                "base_rate": 0.053364846373927105,
+                "brier": 0.05052494133617055,
+                "brier_skill_vs_base": -0.00015641832592327987
+              },
+              "tail_brier_state_cond": {
+                "n": 16078,
+                "n_events": 858,
+                "base_rate": 0.053364846373927105,
+                "brier": 0.05007308421849962,
+                "brier_skill_vs_base": 0.00878822929668166
+              },
+              "by_state_descriptive": {
+                "quiet": {
+                  "n": 5680,
+                  "mean_z": 1.374581877317221,
+                  "p50_z": 1.156739037807073
+                },
+                "normal": {
+                  "n": 5260,
+                  "mean_z": 1.2311675571922882,
+                  "p50_z": 1.0376351702271278
+                },
+                "active": {
+                  "n": 5138,
+                  "mean_z": 1.0566436556451402,
+                  "p50_z": 0.9163565951367747
+                }
+              },
+              "skill_thin_every_4": {
+                "n": 4020,
+                "n_days": 670,
+                "skill": 0.01533468629685275,
+                "skill_ci90_lo": 0.009777358497706112,
+                "skill_ci90_hi": 0.02120973290596351,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": true
+              },
+              "skill_near_transition": {
+                "n": 12362,
+                "n_days": 648,
+                "skill": 0.027908058578402728,
+                "skill_ci90_lo": 0.024534440921938922,
+                "skill_ci90_hi": 0.030548439321112102,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": true
+              },
+              "skill_not_near_transition": {
+                "n": 3716,
+                "n_days": 515,
+                "skill": -0.00666286665523641,
+                "skill_ci90_lo": -0.01577787579515726,
+                "skill_ci90_hi": 0.003771169344569874,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "mean_pinball_B2": 0.14649980905578028,
+              "mean_pinball_C": 0.14337376700376633
+            },
+            "z_upside": {
+              "pinball_skill_C_vs_B2": {
+                "n": 16078,
+                "n_days": 670,
+                "skill": 0.0032169804552698578,
+                "skill_ci90_lo": 0.0015232913428394502,
+                "skill_ci90_hi": 0.004900238108369174,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "pinball_skill_C_vs_B1": {
+                "n": 16078,
+                "n_days": 670,
+                "skill": 0.0032169804552698578,
+                "skill_ci90_lo": 0.0015232913428394502,
+                "skill_ci90_hi": 0.004900238108369174,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "crps_proxy_B2": 0.17142598358012512,
+              "crps_proxy_C": 0.1711887947416666,
+              "crps_skill_C_vs_B2": 0.0013836224445383793,
+              "cover90_C": 0.9455156113944521,
+              "cover50_C": 0.7518348053240452,
+              "cover90_B2": 0.9486876477173778,
+              "cover50_B2": 0.755006841646971,
+              "tail_brier_B2_base": {
+                "n": 16078,
+                "n_events": 825,
+                "base_rate": 0.051312352282622216,
+                "brier": 0.048687918452906626,
+                "brier_skill_vs_base": -0.00017509804914039862
+              },
+              "tail_brier_state_cond": {
+                "n": 16078,
+                "n_events": 825,
+                "base_rate": 0.051312352282622216,
+                "brier": 0.048452215555464286,
+                "brier_skill_vs_base": 0.004666845826276744
+              },
+              "by_state_descriptive": {
+                "quiet": {
+                  "n": 5680,
+                  "mean_z": 0.5179332001614498,
+                  "p50_z": 5.822202710263676e-05
+                },
+                "normal": {
+                  "n": 5260,
+                  "mean_z": 0.42415898286563813,
+                  "p50_z": 0.0
+                },
+                "active": {
+                  "n": 5138,
+                  "mean_z": 0.3842883655447632,
+                  "p50_z": 0.011622298207311189
+                }
+              },
+              "skill_thin_every_4": {
+                "n": 4020,
+                "n_days": 670,
+                "skill": 0.0030019106213751146,
+                "skill_ci90_lo": -0.0007541094162069715,
+                "skill_ci90_hi": 0.00655652781857423,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "skill_near_transition": {
+                "n": 12362,
+                "n_days": 648,
+                "skill": 0.005006654592658033,
+                "skill_ci90_lo": 0.002759389802535356,
+                "skill_ci90_hi": 0.007290405757756668,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "skill_not_near_transition": {
+                "n": 3716,
+                "n_days": 515,
+                "skill": -0.004137354231362744,
+                "skill_ci90_lo": -0.008307035505247362,
+                "skill_ci90_hi": -3.8893491211508055e-05,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "mean_pinball_B2": 0.1369864290922934,
+              "mean_pinball_C": 0.1365459210709349
+            },
+            "z_downside": {
+              "pinball_skill_C_vs_B2": {
+                "n": 16078,
+                "n_days": 670,
+                "skill": 0.0011112158481213497,
+                "skill_ci90_lo": -0.0005190669314904971,
+                "skill_ci90_hi": 0.002559253747185173,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "pinball_skill_C_vs_B1": {
+                "n": 16078,
+                "n_days": 670,
+                "skill": 0.0011112158481213497,
+                "skill_ci90_lo": -0.0005190669314904971,
+                "skill_ci90_hi": 0.002559253747185173,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "crps_proxy_B2": 0.17208853797029044,
+              "crps_proxy_C": 0.17195867928731803,
+              "crps_skill_C_vs_B2": 0.0007546039062452659,
+              "cover90_C": 0.9498693867396443,
+              "cover50_C": 0.745926110212713,
+              "cover90_B2": 0.9521706679935316,
+              "cover50_B2": 0.7486005722104739,
+              "tail_brier_B2_base": {
+                "n": 16078,
+                "n_events": 768,
+                "base_rate": 0.04776713521582286,
+                "brier": 0.04549576200545132,
+                "brier_skill_vs_base": -0.00022701764039578798
+              },
+              "tail_brier_state_cond": {
+                "n": 16078,
+                "n_events": 768,
+                "base_rate": 0.04776713521582286,
+                "brier": 0.04541861692917705,
+                "brier_skill_vs_base": 0.001469021422719874
+              },
+              "by_state_descriptive": {
+                "quiet": {
+                  "n": 5680,
+                  "mean_z": 0.4935232545731819,
+                  "p50_z": 0.0
+                },
+                "normal": {
+                  "n": 5260,
+                  "mean_z": 0.4578923147800176,
+                  "p50_z": 0.00648918828449342
+                },
+                "active": {
+                  "n": 5138,
+                  "mean_z": 0.3750292869658276,
+                  "p50_z": 0.0
+                }
+              },
+              "skill_thin_every_4": {
+                "n": 4020,
+                "n_days": 670,
+                "skill": 0.0024891304836239803,
+                "skill_ci90_lo": -0.0006658296805193585,
+                "skill_ci90_hi": 0.005422207292659106,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "skill_near_transition": {
+                "n": 12362,
+                "n_days": 648,
+                "skill": 0.002422278950856893,
+                "skill_ci90_lo": 0.0003145998808980255,
+                "skill_ci90_hi": 0.004165602104416971,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "skill_not_near_transition": {
+                "n": 3716,
+                "n_days": 515,
+                "skill": -0.0072344256835643606,
+                "skill_ci90_lo": -0.011243621555300908,
+                "skill_ci90_hi": -0.002743057804391848,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "mean_pinball_B2": 0.13754575380895526,
+              "mean_pinball_C": 0.137392515960997
+            }
+          },
+          "p_up_brier_skill_state_vs_base": {
+            "n": 16078,
+            "brier_state": 0.2501913783100128,
+            "brier_base": 0.25009220254372366,
+            "skill": -0.0003965568109698392
+          }
+        }
+      }
+    },
+    "confirmatory-forward": {
+      "label": "confirmatory-forward",
+      "horizons": {
+        "15m": {
+          "horizon": "15m",
+          "n": 3263,
+          "burnin_bars": 326,
+          "n_scored": 2936,
+          "n_days": 31,
+          "outcomes": {
+            "z_return": {
+              "pinball_skill_C_vs_B2": {
+                "n": 2936,
+                "n_days": 31,
+                "skill": -0.002391612788877895,
+                "skill_ci90_lo": -0.005319709503340542,
+                "skill_ci90_hi": 0.0003732502829205324,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "pinball_skill_C_vs_B1": {
+                "n": 2936,
+                "n_days": 31,
+                "skill": -0.002391612788877895,
+                "skill_ci90_lo": -0.005319709503340542,
+                "skill_ci90_hi": 0.0003732502829205324,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "crps_proxy_B2": 0.32192486884736277,
+              "crps_proxy_C": 0.3225686264481836,
+              "crps_skill_C_vs_B2": -0.001999713793860769,
+              "cover90_C": 0.8865803814713896,
+              "cover50_C": 0.4843324250681199,
+              "cover90_B2": 0.8974795640326976,
+              "cover50_B2": 0.5020435967302452,
+              "tail_brier_B2_base": {
+                "n": 2936,
+                "n_events": 138,
+                "base_rate": 0.04700272479564033,
+                "brier": 0.04483817794559021,
+                "brier_skill_vs_base": -0.0009981206971607648
+              },
+              "tail_brier_state_cond": {
+                "n": 2886,
+                "n_events": 135,
+                "base_rate": 0.04677754677754678,
+                "brier": 0.04473160517048347,
+                "brier_skill_vs_base": -0.0031890370869478435
+              },
+              "by_state_descriptive": {
+                "quiet": {
+                  "n": 306,
+                  "mean_z": -0.1093675781057995,
+                  "p50_z": -0.03145376974939163
+                },
+                "normal": {
+                  "n": 648,
+                  "mean_z": -0.02819507181215512,
+                  "p50_z": -0.03958908882597899
+                },
+                "active": {
+                  "n": 868,
+                  "mean_z": -0.06228736858607647,
+                  "p50_z": -0.12003857643463445
+                }
+              },
+              "skill_thin_every_4": {
+                "n": 734,
+                "n_days": 31,
+                "skill": -0.0028255868939699447,
+                "skill_ci90_lo": -0.005234299155002009,
+                "skill_ci90_hi": -0.0007723734709020452,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "skill_near_transition": {
+                "n": 1345,
+                "n_days": 18,
+                "skill": -0.0031653150039276934,
+                "skill_ci90_lo": -0.009853801271486273,
+                "skill_ci90_hi": 0.0022798870627459586,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "skill_not_near_transition": {
+                "n": 1591,
+                "n_days": 31,
+                "skill": -0.0029200382169451977,
+                "skill_ci90_lo": -0.008840444285517035,
+                "skill_ci90_hi": 0.003427763843387733,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "mean_pinball_B2": 0.2585224400177331,
+              "mean_pinball_C": 0.2591489336415654
+            },
+            "z_range": {
+              "pinball_skill_C_vs_B2": {
+                "n": 2936,
+                "n_days": 31,
+                "skill": -0.003111498413402858,
+                "skill_ci90_lo": -0.010389901351558439,
+                "skill_ci90_hi": 0.0037227155774764743,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "pinball_skill_C_vs_B1": {
+                "n": 2936,
+                "n_days": 31,
+                "skill": -0.003111498413402858,
+                "skill_ci90_lo": -0.010389901351558439,
+                "skill_ci90_hi": 0.0037227155774764743,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "crps_proxy_B2": 0.16920009381281886,
+              "crps_proxy_C": 0.16957082569718254,
+              "crps_skill_C_vs_B2": -0.0021910855721736233,
+              "cover90_C": 0.8732970027247956,
+              "cover50_C": 0.473433242506812,
+              "cover90_B2": 0.8923705722070845,
+              "cover50_B2": 0.4853542234332425,
+              "tail_brier_B2_base": {
+                "n": 2936,
+                "n_events": 166,
+                "base_rate": 0.05653950953678474,
+                "brier": 0.05348677534811431,
+                "brier_skill_vs_base": -0.0026991827914812916
+              },
+              "tail_brier_state_cond": {
+                "n": 2886,
+                "n_events": 165,
+                "base_rate": 0.057172557172557176,
+                "brier": 0.05415619944643627,
+                "brier_skill_vs_base": -0.004681363947234063
+              },
+              "by_state_descriptive": {
+                "quiet": {
+                  "n": 306,
+                  "mean_z": 1.3275886816359634,
+                  "p50_z": 1.0818244043915992
+                },
+                "normal": {
+                  "n": 648,
+                  "mean_z": 1.1729293547828465,
+                  "p50_z": 0.9944886543928877
+                },
+                "active": {
+                  "n": 868,
+                  "mean_z": 1.0459746493554785,
+                  "p50_z": 0.8683980575259922
+                }
+              },
+              "skill_thin_every_4": {
+                "n": 734,
+                "n_days": 31,
+                "skill": -0.0046112464895979866,
+                "skill_ci90_lo": -0.014413734086868269,
+                "skill_ci90_hi": 0.0037271403124855044,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "skill_near_transition": {
+                "n": 1345,
+                "n_days": 18,
+                "skill": 0.0019055817771619354,
+                "skill_ci90_lo": -0.00930618736176958,
+                "skill_ci90_hi": 0.011966119770550279,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "skill_not_near_transition": {
+                "n": 1591,
+                "n_days": 31,
+                "skill": -0.011200358372445152,
+                "skill_ci90_lo": -0.021286942203130498,
+                "skill_ci90_hi": -0.0011161146611215567,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "mean_pinball_B2": 0.13707693109921562,
+              "mean_pinball_C": 0.13750581642999235
+            },
+            "z_upside": {
+              "pinball_skill_C_vs_B2": {
+                "n": 2936,
+                "n_days": 31,
+                "skill": -0.002756711689376079,
+                "skill_ci90_lo": -0.0053731929175157124,
+                "skill_ci90_hi": -0.00015663664442408043,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "pinball_skill_C_vs_B1": {
+                "n": 2936,
+                "n_days": 31,
+                "skill": -0.002756711689376079,
+                "skill_ci90_lo": -0.0053731929175157124,
+                "skill_ci90_hi": -0.00015663664442408043,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "crps_proxy_B2": 0.15020803358926593,
+              "crps_proxy_C": 0.15048542179117033,
+              "crps_skill_C_vs_B2": -0.001846693517491227,
+              "cover90_C": 0.9478882833787466,
+              "cover50_C": 0.7496594005449592,
+              "cover90_B2": 0.9526566757493188,
+              "cover50_B2": 0.7571525885558583,
+              "tail_brier_B2_base": {
+                "n": 2936,
+                "n_events": 138,
+                "base_rate": 0.04700272479564033,
+                "brier": 0.04483817794559021,
+                "brier_skill_vs_base": -0.0009981206971607648
+              },
+              "tail_brier_state_cond": {
+                "n": 2886,
+                "n_events": 135,
+                "base_rate": 0.04677754677754678,
+                "brier": 0.04473160517048347,
+                "brier_skill_vs_base": -0.0031890370869478435
+              },
+              "by_state_descriptive": {
+                "quiet": {
+                  "n": 306,
+                  "mean_z": 0.43106269990752727,
+                  "p50_z": 0.0
+                },
+                "normal": {
+                  "n": 648,
+                  "mean_z": 0.40479346040295183,
+                  "p50_z": 0.0
+                },
+                "active": {
+                  "n": 868,
+                  "mean_z": 0.35574456413248,
+                  "p50_z": 0.0
+                }
+              },
+              "skill_thin_every_4": {
+                "n": 734,
+                "n_days": 31,
+                "skill": -0.005761698771502566,
+                "skill_ci90_lo": -0.011676982047681883,
+                "skill_ci90_hi": -0.0006245079833525859,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "skill_near_transition": {
+                "n": 1345,
+                "n_days": 18,
+                "skill": -0.0025883604322232134,
+                "skill_ci90_lo": -0.008043888839035906,
+                "skill_ci90_hi": 0.001494590619582325,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "skill_not_near_transition": {
+                "n": 1591,
+                "n_days": 31,
+                "skill": -0.004661620739768946,
+                "skill_ci90_lo": -0.011212907720610853,
+                "skill_ci90_hi": 0.0013731254390476064,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "mean_pinball_B2": 0.12105120456103098,
+              "mean_pinball_C": 0.12139172203165008
+            },
+            "z_downside": {
+              "pinball_skill_C_vs_B2": {
+                "n": 2936,
+                "n_days": 31,
+                "skill": -0.002066623241626653,
+                "skill_ci90_lo": -0.0071556169998580384,
+                "skill_ci90_hi": 0.0024250046555983726,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "pinball_skill_C_vs_B1": {
+                "n": 2936,
+                "n_days": 31,
+                "skill": -0.002066623241626653,
+                "skill_ci90_lo": -0.0071556169998580384,
+                "skill_ci90_hi": 0.0024250046555983726,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "crps_proxy_B2": 0.1717168352580968,
+              "crps_proxy_C": 0.17208326166280338,
+              "crps_skill_C_vs_B2": -0.0021338991261736773,
+              "cover90_C": 0.9386920980926431,
+              "cover50_C": 0.7346730245231607,
+              "cover90_B2": 0.9448228882833788,
+              "cover50_B2": 0.7448910081743869,
+              "tail_brier_B2_base": {
+                "n": 2936,
+                "n_events": 162,
+                "base_rate": 0.055177111716621256,
+                "brier": 0.05225204650767291,
+                "brier_skill_vs_base": -0.0022912429628858533
+              },
+              "tail_brier_state_cond": {
+                "n": 2886,
+                "n_events": 158,
+                "base_rate": 0.05474705474705475,
+                "brier": 0.051973605569718126,
+                "brier_skill_vs_base": -0.004324475889416979
+              },
+              "by_state_descriptive": {
+                "quiet": {
+                  "n": 306,
+                  "mean_z": 0.5404302780133267,
+                  "p50_z": 0.03145376974939163
+                },
+                "normal": {
+                  "n": 648,
+                  "mean_z": 0.4329885322151069,
+                  "p50_z": 0.03958908882597899
+                },
+                "active": {
+                  "n": 868,
+                  "mean_z": 0.41803193271855654,
+                  "p50_z": 0.12003857643463445
+                }
+              },
+              "skill_thin_every_4": {
+                "n": 734,
+                "n_days": 31,
+                "skill": -0.00042540655994471877,
+                "skill_ci90_lo": -0.0037207110232204466,
+                "skill_ci90_hi": 0.0026524585236504528,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "skill_near_transition": {
+                "n": 1345,
+                "n_days": 18,
+                "skill": -0.003679255125847325,
+                "skill_ci90_lo": -0.015437885669552951,
+                "skill_ci90_hi": 0.006879907099340733,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "skill_not_near_transition": {
+                "n": 1591,
+                "n_days": 31,
+                "skill": -0.001355754684983168,
+                "skill_ci90_lo": -0.009046412119829827,
+                "skill_ci90_hi": 0.008522224461986624,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "mean_pinball_B2": 0.13747123545670215,
+              "mean_pinball_C": 0.13775721160991533
+            }
+          },
+          "p_up_brier_skill_state_vs_base": {
+            "n": 2886,
+            "brier_state": 0.2495167668957171,
+            "brier_base": 0.24927083441915282,
+            "skill": -0.0009866075072013647
+          }
+        },
+        "1h": {
+          "horizon": "1h",
+          "n": 815,
+          "burnin_bars": 81,
+          "n_scored": 733,
+          "n_days": 31,
+          "outcomes": {
+            "z_return": {
+              "pinball_skill_C_vs_B2": {
+                "n": 733,
+                "n_days": 31,
+                "skill": -0.005316497972869483,
+                "skill_ci90_lo": -0.012954317381416901,
+                "skill_ci90_hi": 0.0014115875317021115,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "pinball_skill_C_vs_B1": {
+                "n": 733,
+                "n_days": 31,
+                "skill": -0.005316497972869483,
+                "skill_ci90_lo": -0.012954317381416901,
+                "skill_ci90_hi": 0.0014115875317021115,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "crps_proxy_B2": 0.35174941205640514,
+              "crps_proxy_C": 0.3541651827400286,
+              "crps_skill_C_vs_B2": -0.006867874119534045,
+              "cover90_C": 0.8813096862210096,
+              "cover50_C": 0.5034106412005457,
+              "cover90_B2": 0.8840381991814461,
+              "cover50_B2": 0.5129604365620737,
+              "tail_brier_B2_base": {
+                "n": 733,
+                "n_events": 43,
+                "base_rate": 0.058663028649386086,
+                "brier": 0.05548912652716077,
+                "brier_skill_vs_base": -0.004843185124761895
+              },
+              "tail_brier_state_cond": {
+                "n": 693,
+                "n_events": 39,
+                "base_rate": 0.05627705627705628,
+                "brier": 0.05364750590233756,
+                "brier_skill_vs_base": -0.010121581670654356
+              },
+              "by_state_descriptive": {
+                "quiet": {
+                  "n": 72,
+                  "mean_z": -0.22430539612344236,
+                  "p50_z": -0.2064078610984198
+                },
+                "normal": {
+                  "n": 157,
+                  "mean_z": -0.2172203972432069,
+                  "p50_z": -0.14115074523642554
+                },
+                "active": {
+                  "n": 225,
+                  "mean_z": -0.06367433115745572,
+                  "p50_z": -0.07160886903948317
+                }
+              },
+              "skill_thin_every_4": {
+                "n": 183,
+                "n_days": 31,
+                "skill": -0.0033284401497017946,
+                "skill_ci90_lo": -0.01146662176953912,
+                "skill_ci90_hi": 0.0037039366166760315,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "skill_near_transition": {
+                "n": 346,
+                "n_days": 18,
+                "skill": -0.0010299952226449083,
+                "skill_ci90_lo": -0.012826855403493698,
+                "skill_ci90_hi": 0.009393004554164062,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "skill_not_near_transition": {
+                "n": 387,
+                "n_days": 28,
+                "skill": -0.009612481939841988,
+                "skill_ci90_lo": -0.026992523092709008,
+                "skill_ci90_hi": 0.007903779723912794,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "mean_pinball_B2": 0.2861340189891426,
+              "mean_pinball_C": 0.28767189722065145
+            },
+            "z_range": {
+              "pinball_skill_C_vs_B2": {
+                "n": 719,
+                "n_days": 30,
+                "skill": 0.009321533878004717,
+                "skill_ci90_lo": -0.0019643371609056157,
+                "skill_ci90_hi": 0.019642666857557254,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "pinball_skill_C_vs_B1": {
+                "n": 719,
+                "n_days": 30,
+                "skill": 0.009321533878004717,
+                "skill_ci90_lo": -0.0019643371609056157,
+                "skill_ci90_hi": 0.019642666857557254,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "crps_proxy_B2": 0.20882313713412412,
+              "crps_proxy_C": 0.20726136663416703,
+              "crps_skill_C_vs_B2": 0.007478915034946465,
+              "cover90_C": 0.8929068150208623,
+              "cover50_C": 0.47844228094575797,
+              "cover90_B2": 0.894297635605007,
+              "cover50_B2": 0.47009735744089015,
+              "tail_brier_B2_base": {
+                "n": 733,
+                "n_events": 47,
+                "base_rate": 0.06412005457025921,
+                "brier": 0.06060292837094796,
+                "brier_skill_vs_base": -0.009902821831718311
+              },
+              "tail_brier_state_cond": {
+                "n": 693,
+                "n_events": 45,
+                "base_rate": 0.06493506493506493,
+                "brier": 0.061185306966616726,
+                "brier_skill_vs_base": -0.0076880139029738
+              },
+              "by_state_descriptive": {
+                "quiet": {
+                  "n": 72,
+                  "mean_z": 1.609324555898685,
+                  "p50_z": 1.4188278830659002
+                },
+                "normal": {
+                  "n": 157,
+                  "mean_z": 1.414438523026543,
+                  "p50_z": 1.174057915750832
+                },
+                "active": {
+                  "n": 225,
+                  "mean_z": 1.1353123457086227,
+                  "p50_z": 0.9468524253547747
+                }
+              },
+              "skill_thin_every_4": {
+                "n": 180,
+                "n_days": 30,
+                "skill": 0.006257933317994513,
+                "skill_ci90_lo": -0.01483011132904991,
+                "skill_ci90_hi": 0.021767455295213477,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "skill_near_transition": {
+                "n": 346,
+                "n_days": 18,
+                "skill": 0.027112455505826416,
+                "skill_ci90_lo": 0.005272909572967682,
+                "skill_ci90_hi": 0.0490345434140347,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": true
+              },
+              "skill_not_near_transition": {
+                "n": 373,
+                "n_days": 27,
+                "skill": -0.02276335730235579,
+                "skill_ci90_lo": -0.03797508737223765,
+                "skill_ci90_hi": -0.009438611840678547,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "mean_pinball_B2": 0.16989149527060624,
+              "mean_pinball_C": 0.16829860988467174
+            },
+            "z_upside": {
+              "pinball_skill_C_vs_B2": {
+                "n": 733,
+                "n_days": 31,
+                "skill": -0.0033096073070550958,
+                "skill_ci90_lo": -0.008006551913651449,
+                "skill_ci90_hi": 0.0016693217904661926,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "pinball_skill_C_vs_B1": {
+                "n": 733,
+                "n_days": 31,
+                "skill": -0.0033096073070550958,
+                "skill_ci90_lo": -0.008006551913651449,
+                "skill_ci90_hi": 0.0016693217904661926,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "crps_proxy_B2": 0.1454833544144832,
+              "crps_proxy_C": 0.1461936984792077,
+              "crps_skill_C_vs_B2": -0.004882648379832766,
+              "cover90_C": 0.9481582537517054,
+              "cover50_C": 0.7598908594815825,
+              "cover90_B2": 0.9413369713506139,
+              "cover50_B2": 0.7667121418826739,
+              "tail_brier_B2_base": {
+                "n": 733,
+                "n_events": 43,
+                "base_rate": 0.058663028649386086,
+                "brier": 0.05548912652716077,
+                "brier_skill_vs_base": -0.004843185124761895
+              },
+              "tail_brier_state_cond": {
+                "n": 693,
+                "n_events": 39,
+                "base_rate": 0.05627705627705628,
+                "brier": 0.05364750590233756,
+                "brier_skill_vs_base": -0.010121581670654356
+              },
+              "by_state_descriptive": {
+                "quiet": {
+                  "n": 72,
+                  "mean_z": 0.4510948590899656,
+                  "p50_z": 0.0
+                },
+                "normal": {
+                  "n": 157,
+                  "mean_z": 0.3933262345650609,
+                  "p50_z": 0.0
+                },
+                "active": {
+                  "n": 225,
+                  "mean_z": 0.3535636222343323,
+                  "p50_z": 0.0
+                }
+              },
+              "skill_thin_every_4": {
+                "n": 183,
+                "n_days": 31,
+                "skill": -0.003485158567984037,
+                "skill_ci90_lo": -0.00911798640381033,
+                "skill_ci90_hi": 0.0019469254844456773,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "skill_near_transition": {
+                "n": 346,
+                "n_days": 18,
+                "skill": -0.006027527499733676,
+                "skill_ci90_lo": -0.014708256989288127,
+                "skill_ci90_hi": 0.0024708714588600493,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "skill_not_near_transition": {
+                "n": 387,
+                "n_days": 28,
+                "skill": 0.006611958288581854,
+                "skill_ci90_lo": -0.009081390924500044,
+                "skill_ci90_hi": 0.021438167881223304,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "mean_pinball_B2": 0.11787698167773175,
+              "mean_pinball_C": 0.11827786521086363
+            },
+            "z_downside": {
+              "pinball_skill_C_vs_B2": {
+                "n": 733,
+                "n_days": 31,
+                "skill": -0.006768700197458566,
+                "skill_ci90_lo": -0.01754608970158562,
+                "skill_ci90_hi": 0.0026084486709803787,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "pinball_skill_C_vs_B1": {
+                "n": 733,
+                "n_days": 31,
+                "skill": -0.006768700197458566,
+                "skill_ci90_lo": -0.01754608970158562,
+                "skill_ci90_hi": 0.0026084486709803787,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "crps_proxy_B2": 0.20626605764192196,
+              "crps_proxy_C": 0.20797278772263605,
+              "crps_skill_C_vs_B2": -0.008274410730615633,
+              "cover90_C": 0.9331514324693042,
+              "cover50_C": 0.7435197817189632,
+              "cover90_B2": 0.9427012278308322,
+              "cover50_B2": 0.7462482946793997,
+              "tail_brier_B2_base": {
+                "n": 733,
+                "n_events": 46,
+                "base_rate": 0.06275579809004093,
+                "brier": 0.059012053086580626,
+                "brier_skill_vs_base": -0.0033076068234862976
+              },
+              "tail_brier_state_cond": {
+                "n": 693,
+                "n_events": 45,
+                "base_rate": 0.06493506493506493,
+                "brier": 0.060760351765613105,
+                "brier_skill_vs_base": -0.0006892378286667
+              },
+              "by_state_descriptive": {
+                "quiet": {
+                  "n": 72,
+                  "mean_z": 0.675400255213408,
+                  "p50_z": 0.2064078610984198
+                },
+                "normal": {
+                  "n": 157,
+                  "mean_z": 0.6105466318082677,
+                  "p50_z": 0.14115074523642554
+                },
+                "active": {
+                  "n": 225,
+                  "mean_z": 0.41723795339178804,
+                  "p50_z": 0.07160886903948317
+                }
+              },
+              "skill_thin_every_4": {
+                "n": 183,
+                "n_days": 31,
+                "skill": -0.003200604839650678,
+                "skill_ci90_lo": -0.017599758975788814,
+                "skill_ci90_hi": 0.008476402122080727,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "skill_near_transition": {
+                "n": 346,
+                "n_days": 18,
+                "skill": 0.002586200598698296,
+                "skill_ci90_lo": -0.011931340108001363,
+                "skill_ci90_hi": 0.018266348060045172,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "skill_not_near_transition": {
+                "n": 387,
+                "n_days": 28,
+                "skill": -0.024389756528101714,
+                "skill_ci90_lo": -0.048493462840217195,
+                "skill_ci90_hi": -0.0033449663146196294,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "mean_pinball_B2": 0.16825703731141084,
+              "mean_pinball_C": 0.16939730607495845
+            }
+          },
+          "p_up_brier_skill_state_vs_base": {
+            "n": 693,
+            "brier_state": 0.24714315235173026,
+            "brier_base": 0.24590356423424825,
+            "skill": -0.005040952217761241
+          }
+        }
+      }
+    },
+    "confirmatory-backward": {
+      "label": "confirmatory-backward",
+      "horizons": {
+        "15m": {
+          "horizon": "15m",
+          "n": 35135,
+          "burnin_bars": 5760,
+          "n_scored": 29374,
+          "n_days": 306,
+          "outcomes": {
+            "z_return": {
+              "pinball_skill_C_vs_B2": {
+                "n": 29374,
+                "n_days": 306,
+                "skill": 0.002634732420295993,
+                "skill_ci90_lo": 0.0018270525874942989,
+                "skill_ci90_hi": 0.0033350319856965682,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "pinball_skill_C_vs_B1": {
+                "n": 29374,
+                "n_days": 306,
+                "skill": 0.002634732420295993,
+                "skill_ci90_lo": 0.0018270525874942989,
+                "skill_ci90_hi": 0.0033350319856965682,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "crps_proxy_B2": 0.31865566977751597,
+              "crps_proxy_C": 0.3182156631061994,
+              "crps_skill_C_vs_B2": 0.0013808217240376397,
+              "cover90_C": 0.8997072240757132,
+              "cover50_C": 0.49731054674201675,
+              "cover90_B2": 0.902907333015592,
+              "cover50_B2": 0.5035405460611425,
+              "tail_brier_B2_base": {
+                "n": 29374,
+                "n_events": 1399,
+                "base_rate": 0.04762715326479199,
+                "brier": 0.04536482028428543,
+                "brier_skill_vs_base": -0.00013255964889635763
+              },
+              "tail_brier_state_cond": {
+                "n": 29374,
+                "n_events": 1399,
+                "base_rate": 0.04762715326479199,
+                "brier": 0.04516394080264417,
+                "brier_skill_vs_base": 0.004296116776928871
+              },
+              "by_state_descriptive": {
+                "quiet": {
+                  "n": 10036,
+                  "mean_z": 0.005593383297321156,
+                  "p50_z": -0.011301628941530348
+                },
+                "normal": {
+                  "n": 9746,
+                  "mean_z": 0.024020724244605097,
+                  "p50_z": 0.0008861472475155123
+                },
+                "active": {
+                  "n": 9592,
+                  "mean_z": 0.0051593853553910584,
+                  "p50_z": 0.034428032814913787
+                }
+              },
+              "skill_thin_every_4": {
+                "n": 7344,
+                "n_days": 306,
+                "skill": 0.0021632901148649353,
+                "skill_ci90_lo": 0.000418556381374835,
+                "skill_ci90_hi": 0.0036474782695786073,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "skill_near_transition": {
+                "n": 22393,
+                "n_days": 306,
+                "skill": 0.0032066221016923135,
+                "skill_ci90_lo": 0.0021978606559329983,
+                "skill_ci90_hi": 0.004084832876727729,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "skill_not_near_transition": {
+                "n": 6981,
+                "n_days": 303,
+                "skill": 0.0006945839699094014,
+                "skill_ci90_lo": -0.0015792956244260136,
+                "skill_ci90_hi": 0.0027260588555318315,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "mean_pinball_B2": 0.25129644724900974,
+              "mean_pinball_C": 0.25063447466624733
+            },
+            "z_range": {
+              "pinball_skill_C_vs_B2": {
+                "n": 29374,
+                "n_days": 306,
+                "skill": 0.00919539269950409,
+                "skill_ci90_lo": 0.007666214109419633,
+                "skill_ci90_hi": 0.010780267466526442,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "pinball_skill_C_vs_B1": {
+                "n": 29374,
+                "n_days": 306,
+                "skill": 0.00919539269950409,
+                "skill_ci90_lo": 0.007666214109419633,
+                "skill_ci90_hi": 0.010780267466526442,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "crps_proxy_B2": 0.1500978255215685,
+              "crps_proxy_C": 0.1485880477155479,
+              "crps_skill_C_vs_B2": 0.010058625438272295,
+              "cover90_C": 0.8950432355144005,
+              "cover50_C": 0.49285082045346224,
+              "cover90_B2": 0.90198815278818,
+              "cover50_B2": 0.4970381970450058,
+              "tail_brier_B2_base": {
+                "n": 29374,
+                "n_events": 1478,
+                "base_rate": 0.05031660652277525,
+                "brier": 0.04778956222606412,
+                "brier_skill_vs_base": -9.870483401996921e-05
+              },
+              "tail_brier_state_cond": {
+                "n": 29374,
+                "n_events": 1478,
+                "base_rate": 0.05031660652277525,
+                "brier": 0.04762212087153126,
+                "brier_skill_vs_base": 0.003405363293070729
+              },
+              "by_state_descriptive": {
+                "quiet": {
+                  "n": 10036,
+                  "mean_z": 1.1549321025459203,
+                  "p50_z": 0.9966384296741579
+                },
+                "normal": {
+                  "n": 9746,
+                  "mean_z": 1.0641675618050608,
+                  "p50_z": 0.9227364557624387
+                },
+                "active": {
+                  "n": 9592,
+                  "mean_z": 0.9942920393791886,
+                  "p50_z": 0.8661805645110907
+                }
+              },
+              "skill_thin_every_4": {
+                "n": 7344,
+                "n_days": 306,
+                "skill": 0.0057576625377926405,
+                "skill_ci90_lo": 0.0027994558903335466,
+                "skill_ci90_hi": 0.00885642283323466,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "skill_near_transition": {
+                "n": 22393,
+                "n_days": 306,
+                "skill": 0.01092570575634677,
+                "skill_ci90_lo": 0.008156666031307219,
+                "skill_ci90_hi": 0.013439789191852446,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": true
+              },
+              "skill_not_near_transition": {
+                "n": 6981,
+                "n_days": 303,
+                "skill": -0.0024530266125382116,
+                "skill_ci90_lo": -0.0062805032617528015,
+                "skill_ci90_hi": 0.0014956691024085522,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "mean_pinball_B2": 0.11981875694042735,
+              "mean_pinball_C": 0.11871703525443932
+            },
+            "z_upside": {
+              "pinball_skill_C_vs_B2": {
+                "n": 29374,
+                "n_days": 306,
+                "skill": 0.0034934052064387044,
+                "skill_ci90_lo": 0.0023084820133732367,
+                "skill_ci90_hi": 0.004712710805018399,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "pinball_skill_C_vs_B1": {
+                "n": 29374,
+                "n_days": 306,
+                "skill": 0.0034934052064387044,
+                "skill_ci90_lo": 0.0023084820133732367,
+                "skill_ci90_hi": 0.004712710805018399,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "crps_proxy_B2": 0.1613598676462141,
+              "crps_proxy_C": 0.16111861277429163,
+              "crps_skill_C_vs_B2": 0.0014951355342670558,
+              "cover90_C": 0.9518962347654388,
+              "cover50_C": 0.7498808470075577,
+              "cover90_B2": 0.9523728467352081,
+              "cover50_B2": 0.7533533056444475,
+              "tail_brier_B2_base": {
+                "n": 29374,
+                "n_events": 1399,
+                "base_rate": 0.04762715326479199,
+                "brier": 0.04536482028428543,
+                "brier_skill_vs_base": -0.00013255964889635763
+              },
+              "tail_brier_state_cond": {
+                "n": 29374,
+                "n_events": 1399,
+                "base_rate": 0.04762715326479199,
+                "brier": 0.04516394080264417,
+                "brier_skill_vs_base": 0.004296116776928871
+              },
+              "by_state_descriptive": {
+                "quiet": {
+                  "n": 10036,
+                  "mean_z": 0.4743662766192719,
+                  "p50_z": 0.0
+                },
+                "normal": {
+                  "n": 9746,
+                  "mean_z": 0.42847359561237247,
+                  "p50_z": 0.0008861472475155123
+                },
+                "active": {
+                  "n": 9592,
+                  "mean_z": 0.37532111343000707,
+                  "p50_z": 0.034428032814913787
+                }
+              },
+              "skill_thin_every_4": {
+                "n": 7344,
+                "n_days": 306,
+                "skill": 0.0017662553722538332,
+                "skill_ci90_lo": -0.0004923219576222658,
+                "skill_ci90_hi": 0.003920602183146148,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "skill_near_transition": {
+                "n": 22393,
+                "n_days": 306,
+                "skill": 0.003902131569806455,
+                "skill_ci90_lo": 0.0026402464276304325,
+                "skill_ci90_hi": 0.0051519756864636486,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "skill_not_near_transition": {
+                "n": 6981,
+                "n_days": 303,
+                "skill": 0.004158389678500907,
+                "skill_ci90_lo": 0.0012041152476609418,
+                "skill_ci90_hi": 0.0070874087576099235,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "mean_pinball_B2": 0.12732144148516772,
+              "mean_pinball_C": 0.12687676458023928
+            },
+            "z_downside": {
+              "pinball_skill_C_vs_B2": {
+                "n": 29374,
+                "n_days": 306,
+                "skill": 0.0017528794761293431,
+                "skill_ci90_lo": 0.0005944377659884203,
+                "skill_ci90_hi": 0.0028636823952630894,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "pinball_skill_C_vs_B1": {
+                "n": 29374,
+                "n_days": 306,
+                "skill": 0.0017528794761293431,
+                "skill_ci90_lo": 0.0005944377659884203,
+                "skill_ci90_hi": 0.0028636823952630894,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "crps_proxy_B2": 0.15729580213130187,
+              "crps_proxy_C": 0.15709705063608032,
+              "crps_skill_C_vs_B2": 0.0012635524440484103,
+              "cover90_C": 0.9478109893102744,
+              "cover50_C": 0.747429699734459,
+              "cover90_B2": 0.9505344862803841,
+              "cover50_B2": 0.750187240416695,
+              "tail_brier_B2_base": {
+                "n": 29374,
+                "n_events": 1452,
+                "base_rate": 0.04943147000748962,
+                "brier": 0.04699091082110818,
+                "brier_skill_vs_base": -6.195285463328482e-05
+              },
+              "tail_brier_state_cond": {
+                "n": 29374,
+                "n_events": 1452,
+                "base_rate": 0.04943147000748962,
+                "brier": 0.04690398032540076,
+                "brier_skill_vs_base": 0.0017881045241380233
+              },
+              "by_state_descriptive": {
+                "quiet": {
+                  "n": 10036,
+                  "mean_z": 0.4687728933219507,
+                  "p50_z": 0.011301628941530348
+                },
+                "normal": {
+                  "n": 9746,
+                  "mean_z": 0.40445287136776736,
+                  "p50_z": 0.0
+                },
+                "active": {
+                  "n": 9592,
+                  "mean_z": 0.370161728074616,
+                  "p50_z": 0.0
+                }
+              },
+              "skill_thin_every_4": {
+                "n": 7344,
+                "n_days": 306,
+                "skill": 0.002562583611192326,
+                "skill_ci90_lo": 0.0002744086112596967,
+                "skill_ci90_hi": 0.004749658424608876,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "skill_near_transition": {
+                "n": 22393,
+                "n_days": 306,
+                "skill": 0.0024722210756863428,
+                "skill_ci90_lo": 0.0006155443972905407,
+                "skill_ci90_hi": 0.004034908463452174,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "skill_not_near_transition": {
+                "n": 6981,
+                "n_days": 303,
+                "skill": -0.0026252326993487785,
+                "skill_ci90_lo": -0.0059101806545596046,
+                "skill_ci90_hi": 0.0006889824966454332,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "mean_pinball_B2": 0.123975005763842,
+              "mean_pinball_C": 0.12375771091161902
+            }
+          },
+          "p_up_brier_skill_state_vs_base": {
+            "n": 29374,
+            "brier_state": 0.25000773135111126,
+            "brier_base": 0.2500164440644791,
+            "skill": 3.4848561263345346e-05
+          }
+        },
+        "1h": {
+          "horizon": "1h",
+          "n": 8783,
+          "burnin_bars": 1440,
+          "n_scored": 7342,
+          "n_days": 306,
+          "outcomes": {
+            "z_return": {
+              "pinball_skill_C_vs_B2": {
+                "n": 7342,
+                "n_days": 306,
+                "skill": 0.0013796032607734654,
+                "skill_ci90_lo": -0.0010448016164452234,
+                "skill_ci90_hi": 0.00361391655157236,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "pinball_skill_C_vs_B1": {
+                "n": 7342,
+                "n_days": 306,
+                "skill": 0.0013796032607734654,
+                "skill_ci90_lo": -0.0010448016164452234,
+                "skill_ci90_hi": 0.00361391655157236,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "crps_proxy_B2": 0.339694397567416,
+              "crps_proxy_C": 0.3394858610886771,
+              "crps_skill_C_vs_B2": 0.0006138943716240686,
+              "cover90_C": 0.8923998910378643,
+              "cover50_C": 0.4942794878779624,
+              "cover90_B2": 0.901934077907927,
+              "cover50_B2": 0.494960501225824,
+              "tail_brier_B2_base": {
+                "n": 7342,
+                "n_events": 350,
+                "base_rate": 0.04767093435031327,
+                "brier": 0.04541667258855602,
+                "brier_skill_vs_base": -0.00040213341202122166
+              },
+              "tail_brier_state_cond": {
+                "n": 7342,
+                "n_events": 350,
+                "base_rate": 0.04767093435031327,
+                "brier": 0.04522665589641739,
+                "brier_skill_vs_base": 0.003783402281478443
+              },
+              "by_state_descriptive": {
+                "quiet": {
+                  "n": 2534,
+                  "mean_z": 0.02449114237609691,
+                  "p50_z": 0.02088113949510395
+                },
+                "normal": {
+                  "n": 2385,
+                  "mean_z": 0.01832046007381707,
+                  "p50_z": 0.003219365989473117
+                },
+                "active": {
+                  "n": 2423,
+                  "mean_z": 0.02752225532309287,
+                  "p50_z": 0.02766019212370287
+                }
+              },
+              "skill_thin_every_4": {
+                "n": 1836,
+                "n_days": 306,
+                "skill": 0.00040833976721155185,
+                "skill_ci90_lo": -0.0037637163955154145,
+                "skill_ci90_hi": 0.004438214958318937,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "skill_near_transition": {
+                "n": 5741,
+                "n_days": 298,
+                "skill": 0.0046337690467623815,
+                "skill_ci90_lo": 0.0018805842478745395,
+                "skill_ci90_hi": 0.007050283347912427,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "skill_not_near_transition": {
+                "n": 1601,
+                "n_days": 232,
+                "skill": -0.011451788031673349,
+                "skill_ci90_lo": -0.018741974942372463,
+                "skill_ci90_hi": -0.004114630794825675,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "mean_pinball_B2": 0.27253642341803275,
+              "mean_pinball_C": 0.2721619623535505
+            },
+            "z_range": {
+              "pinball_skill_C_vs_B2": {
+                "n": 7342,
+                "n_days": 306,
+                "skill": 0.020226469274005288,
+                "skill_ci90_lo": 0.015231668407147297,
+                "skill_ci90_hi": 0.025056186351947316,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": true
+              },
+              "pinball_skill_C_vs_B1": {
+                "n": 7342,
+                "n_days": 306,
+                "skill": 0.020226469274005288,
+                "skill_ci90_lo": 0.015231668407147297,
+                "skill_ci90_hi": 0.025056186351947316,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": true
+              },
+              "crps_proxy_B2": 0.17978703224954057,
+              "crps_proxy_C": 0.17605070108692228,
+              "crps_skill_C_vs_B2": 0.02078198363846584,
+              "cover90_C": 0.8956687551076001,
+              "cover50_C": 0.49046581312993737,
+              "cover90_B2": 0.9004358485426315,
+              "cover50_B2": 0.5002724053391446,
+              "tail_brier_B2_base": {
+                "n": 7342,
+                "n_events": 363,
+                "base_rate": 0.04944156905475347,
+                "brier": 0.04701282982115603,
+                "brier_skill_vs_base": -0.000334691223430994
+              },
+              "tail_brier_state_cond": {
+                "n": 7342,
+                "n_events": 363,
+                "base_rate": 0.04944156905475347,
+                "brier": 0.046701469955938574,
+                "brier_skill_vs_base": 0.00629039549899213
+              },
+              "by_state_descriptive": {
+                "quiet": {
+                  "n": 2534,
+                  "mean_z": 1.3536035859199718,
+                  "p50_z": 1.1477578307044034
+                },
+                "normal": {
+                  "n": 2385,
+                  "mean_z": 1.2328272215142104,
+                  "p50_z": 1.0179242057863709
+                },
+                "active": {
+                  "n": 2423,
+                  "mean_z": 1.0328262876286725,
+                  "p50_z": 0.9000944128728089
+                }
+              },
+              "skill_thin_every_4": {
+                "n": 1836,
+                "n_days": 306,
+                "skill": 0.01696034355409992,
+                "skill_ci90_lo": 0.007784199565737582,
+                "skill_ci90_hi": 0.02687934473837444,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": true
+              },
+              "skill_near_transition": {
+                "n": 5741,
+                "n_days": 298,
+                "skill": 0.029889137829444135,
+                "skill_ci90_lo": 0.02485737432477541,
+                "skill_ci90_hi": 0.034884911564442074,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": true
+              },
+              "skill_not_near_transition": {
+                "n": 1601,
+                "n_days": 232,
+                "skill": -0.036634992511938025,
+                "skill_ci90_lo": -0.05160507113254463,
+                "skill_ci90_hi": -0.019267626046237777,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "mean_pinball_B2": 0.144297714548398,
+              "mean_pinball_C": 0.1413815061479642
+            },
+            "z_upside": {
+              "pinball_skill_C_vs_B2": {
+                "n": 7342,
+                "n_days": 306,
+                "skill": 0.002580846517455493,
+                "skill_ci90_lo": -0.0006948477849706867,
+                "skill_ci90_hi": 0.0058365111175083615,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "pinball_skill_C_vs_B1": {
+                "n": 7342,
+                "n_days": 306,
+                "skill": 0.002580846517455493,
+                "skill_ci90_lo": -0.0006948477849706867,
+                "skill_ci90_hi": 0.0058365111175083615,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "crps_proxy_B2": 0.1732365721945578,
+              "crps_proxy_C": 0.17308497809635917,
+              "crps_skill_C_vs_B2": 0.0008750698324160311,
+              "cover90_C": 0.9485153909016617,
+              "cover50_C": 0.7541541814219559,
+              "cover90_B2": 0.9523290656496868,
+              "cover50_B2": 0.7508853173522201,
+              "tail_brier_B2_base": {
+                "n": 7342,
+                "n_events": 350,
+                "base_rate": 0.04767093435031327,
+                "brier": 0.04541667258855602,
+                "brier_skill_vs_base": -0.00040213341202122166
+              },
+              "tail_brier_state_cond": {
+                "n": 7342,
+                "n_events": 350,
+                "base_rate": 0.04767093435031327,
+                "brier": 0.04522665589641739,
+                "brier_skill_vs_base": 0.003783402281478443
+              },
+              "by_state_descriptive": {
+                "quiet": {
+                  "n": 2534,
+                  "mean_z": 0.5086546508288022,
+                  "p50_z": 0.02088113949510395
+                },
+                "normal": {
+                  "n": 2385,
+                  "mean_z": 0.4639725178639102,
+                  "p50_z": 0.003219365989473117
+                },
+                "active": {
+                  "n": 2423,
+                  "mean_z": 0.3737985644559178,
+                  "p50_z": 0.02766019212370287
+                }
+              },
+              "skill_thin_every_4": {
+                "n": 1836,
+                "n_days": 306,
+                "skill": 0.002759519812497113,
+                "skill_ci90_lo": -0.002982518393658151,
+                "skill_ci90_hi": 0.009603039027702098,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "skill_near_transition": {
+                "n": 5741,
+                "n_days": 298,
+                "skill": 0.006552300241819409,
+                "skill_ci90_lo": 0.002415832730918316,
+                "skill_ci90_hi": 0.009997377518228927,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "skill_not_near_transition": {
+                "n": 1601,
+                "n_days": 232,
+                "skill": -0.01399419643519173,
+                "skill_ci90_lo": -0.02394978949574885,
+                "skill_ci90_hi": -0.004322056919534626,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "mean_pinball_B2": 0.1388740707392765,
+              "mean_pinball_C": 0.1385170017886144
+            },
+            "z_downside": {
+              "pinball_skill_C_vs_B2": {
+                "n": 7342,
+                "n_days": 306,
+                "skill": 0.0001314801930617504,
+                "skill_ci90_lo": -0.0032103127718312806,
+                "skill_ci90_hi": 0.0035824649946123595,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "pinball_skill_C_vs_B1": {
+                "n": 7342,
+                "n_days": 306,
+                "skill": 0.0001314801930617504,
+                "skill_ci90_lo": -0.0032103127718312806,
+                "skill_ci90_hi": 0.0035824649946123595,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "crps_proxy_B2": 0.1664578253728582,
+              "crps_proxy_C": 0.1664009142591204,
+              "crps_skill_C_vs_B2": 0.00034189509330850854,
+              "cover90_C": 0.9438845001362026,
+              "cover50_C": 0.7401253064560065,
+              "cover90_B2": 0.9496050122582402,
+              "cover50_B2": 0.7440751838736039,
+              "tail_brier_B2_base": {
+                "n": 7342,
+                "n_events": 370,
+                "base_rate": 0.05039498774175974,
+                "brier": 0.047866964583274565,
+                "brier_skill_vs_base": -0.00024305819831083042
+              },
+              "tail_brier_state_cond": {
+                "n": 7342,
+                "n_events": 370,
+                "base_rate": 0.05039498774175974,
+                "brier": 0.04775749313507512,
+                "brier_skill_vs_base": 0.0020444914110216983
+              },
+              "by_state_descriptive": {
+                "quiet": {
+                  "n": 2534,
+                  "mean_z": 0.48416350845270534,
+                  "p50_z": 0.0
+                },
+                "normal": {
+                  "n": 2385,
+                  "mean_z": 0.44565205779009315,
+                  "p50_z": 0.0
+                },
+                "active": {
+                  "n": 2423,
+                  "mean_z": 0.34627630913282487,
+                  "p50_z": 0.0
+                }
+              },
+              "skill_thin_every_4": {
+                "n": 1836,
+                "n_days": 306,
+                "skill": -0.002161562221843605,
+                "skill_ci90_lo": -0.008881124032372666,
+                "skill_ci90_hi": 0.004159660955226852,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "skill_near_transition": {
+                "n": 5741,
+                "n_days": 298,
+                "skill": 0.0026325630210680684,
+                "skill_ci90_lo": -0.000834018574282902,
+                "skill_ci90_hi": 0.006302213491649159,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "skill_not_near_transition": {
+                "n": 1601,
+                "n_days": 232,
+                "skill": -0.008822729321085632,
+                "skill_ci90_lo": -0.019317478447384007,
+                "skill_ci90_hi": 0.0016715418588583357,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "mean_pinball_B2": 0.13366235267875623,
+              "mean_pinball_C": 0.13364496056493605
+            }
+          },
+          "p_up_brier_skill_state_vs_base": {
+            "n": 7342,
+            "brier_state": 0.2501427481291559,
+            "brier_base": 0.2500265798632559,
+            "skill": -0.0004646236650660551
+          }
+        }
+      }
+    },
+    "additional-historical-replication": {
+      "label": "additional-historical-replication",
+      "horizons": {
+        "15m": {
+          "horizon": "15m",
+          "n": 40888,
+          "burnin_bars": 5760,
+          "n_scored": 35127,
+          "n_days": 366,
+          "outcomes": {
+            "z_return": {
+              "pinball_skill_C_vs_B2": {
+                "n": 35127,
+                "n_days": 366,
+                "skill": 0.00421617275327868,
+                "skill_ci90_lo": 0.0034223965090448226,
+                "skill_ci90_hi": 0.005011640220254404,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "pinball_skill_C_vs_B1": {
+                "n": 35127,
+                "n_days": 366,
+                "skill": 0.00421617275327868,
+                "skill_ci90_lo": 0.0034223965090448226,
+                "skill_ci90_hi": 0.005011640220254404,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "crps_proxy_B2": 0.32663813691262883,
+              "crps_proxy_C": 0.3258978009268143,
+              "crps_skill_C_vs_B2": 0.0022665326003024067,
+              "cover90_C": 0.8956073675520255,
+              "cover50_C": 0.4945198849887551,
+              "cover90_B2": 0.8960913257608107,
+              "cover50_B2": 0.4974521023713952,
+              "tail_brier_B2_base": {
+                "n": 35127,
+                "n_events": 1875,
+                "base_rate": 0.053377743616021864,
+                "brier": 0.05053244634745067,
+                "brier_skill_vs_base": -7.691184863922729e-05
+              },
+              "tail_brier_state_cond": {
+                "n": 35127,
+                "n_events": 1875,
+                "base_rate": 0.053377743616021864,
+                "brier": 0.050364012950678896,
+                "brier_skill_vs_base": 0.0032565177292103176
+              },
+              "by_state_descriptive": {
+                "quiet": {
+                  "n": 11971,
+                  "mean_z": -0.010476355560483156,
+                  "p50_z": -0.008937669350299585
+                },
+                "normal": {
+                  "n": 11375,
+                  "mean_z": 0.019738265380788836,
+                  "p50_z": 0.001811370040993887
+                },
+                "active": {
+                  "n": 11781,
+                  "mean_z": 0.0156896410245287,
+                  "p50_z": 0.019102057663655754
+                }
+              },
+              "skill_thin_every_4": {
+                "n": 8782,
+                "n_days": 366,
+                "skill": 0.0034854833531579033,
+                "skill_ci90_lo": 0.002090790266403131,
+                "skill_ci90_hi": 0.0047290409141457655,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "skill_near_transition": {
+                "n": 26296,
+                "n_days": 361,
+                "skill": 0.0053102416152852605,
+                "skill_ci90_lo": 0.004509801041786943,
+                "skill_ci90_hi": 0.0061945920158494915,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "skill_not_near_transition": {
+                "n": 8831,
+                "n_days": 365,
+                "skill": 0.0011659051137481447,
+                "skill_ci90_lo": -0.0007953233927087022,
+                "skill_ci90_hi": 0.0033188537653327677,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "mean_pinball_B2": 0.2628923449184945,
+              "mean_pinball_C": 0.26178348626857945
+            },
+            "z_range": {
+              "pinball_skill_C_vs_B2": {
+                "n": 35127,
+                "n_days": 366,
+                "skill": 0.013831908108473456,
+                "skill_ci90_lo": 0.012349124163899517,
+                "skill_ci90_hi": 0.015274157011074091,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": true
+              },
+              "pinball_skill_C_vs_B1": {
+                "n": 35127,
+                "n_days": 366,
+                "skill": 0.013831908108473456,
+                "skill_ci90_lo": 0.012349124163899517,
+                "skill_ci90_hi": 0.015274157011074091,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": true
+              },
+              "crps_proxy_B2": 0.1707293512165432,
+              "crps_proxy_C": 0.16826314754934613,
+              "crps_skill_C_vs_B2": 0.014445106536304264,
+              "cover90_C": 0.8751672502633302,
+              "cover50_C": 0.46844307797420787,
+              "cover90_B2": 0.8696159649272639,
+              "cover50_B2": 0.4642582628747118,
+              "tail_brier_B2_base": {
+                "n": 35127,
+                "n_events": 1713,
+                "base_rate": 0.04876590656759758,
+                "brier": 0.0463911128215627,
+                "brier_skill_vs_base": -7.156833976162957e-05
+              },
+              "tail_brier_state_cond": {
+                "n": 35127,
+                "n_events": 1713,
+                "base_rate": 0.04876590656759758,
+                "brier": 0.04623321939861446,
+                "brier_skill_vs_base": 0.0033322026308926223
+              },
+              "by_state_descriptive": {
+                "quiet": {
+                  "n": 11971,
+                  "mean_z": 1.1522707543699746,
+                  "p50_z": 0.9401146200789
+                },
+                "normal": {
+                  "n": 11375,
+                  "mean_z": 1.0163765036430208,
+                  "p50_z": 0.8514556860444163
+                },
+                "active": {
+                  "n": 11781,
+                  "mean_z": 0.94515870588889,
+                  "p50_z": 0.7794696962018725
+                }
+              },
+              "skill_thin_every_4": {
+                "n": 8782,
+                "n_days": 366,
+                "skill": 0.011399789015709927,
+                "skill_ci90_lo": 0.008220691097030459,
+                "skill_ci90_hi": 0.014333872663825757,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": true
+              },
+              "skill_near_transition": {
+                "n": 26296,
+                "n_days": 361,
+                "skill": 0.018977035683703347,
+                "skill_ci90_lo": 0.017315840993348104,
+                "skill_ci90_hi": 0.020473096252863903,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": true
+              },
+              "skill_not_near_transition": {
+                "n": 8831,
+                "n_days": 365,
+                "skill": -0.0022426141234039854,
+                "skill_ci90_lo": -0.0071170144425837245,
+                "skill_ci90_hi": 0.00285552068956389,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "mean_pinball_B2": 0.13887807932218957,
+              "mean_pinball_C": 0.13695695365534144
+            },
+            "z_upside": {
+              "pinball_skill_C_vs_B2": {
+                "n": 35127,
+                "n_days": 366,
+                "skill": 0.0031010135579312426,
+                "skill_ci90_lo": 0.0020302242697535556,
+                "skill_ci90_hi": 0.004000726156810369,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "pinball_skill_C_vs_B1": {
+                "n": 35127,
+                "n_days": 366,
+                "skill": 0.0031010135579312426,
+                "skill_ci90_lo": 0.0020302242697535556,
+                "skill_ci90_hi": 0.004000726156810369,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "crps_proxy_B2": 0.16509386545571983,
+              "crps_proxy_C": 0.16486694596552137,
+              "crps_skill_C_vs_B2": 0.0013744877168638814,
+              "cover90_C": 0.945312722407265,
+              "cover50_C": 0.7480001138725197,
+              "cover90_B2": 0.9465937882540496,
+              "cover50_B2": 0.7509323312551599,
+              "tail_brier_B2_base": {
+                "n": 35127,
+                "n_events": 1875,
+                "base_rate": 0.053377743616021864,
+                "brier": 0.05053244634745067,
+                "brier_skill_vs_base": -7.691184863922729e-05
+              },
+              "tail_brier_state_cond": {
+                "n": 35127,
+                "n_events": 1875,
+                "base_rate": 0.053377743616021864,
+                "brier": 0.050364012950678896,
+                "brier_skill_vs_base": 0.0032565177292103176
+              },
+              "by_state_descriptive": {
+                "quiet": {
+                  "n": 11971,
+                  "mean_z": 0.47834640589834276,
+                  "p50_z": 0.0
+                },
+                "normal": {
+                  "n": 11375,
+                  "mean_z": 0.4192413175704758,
+                  "p50_z": 0.001811370040993887
+                },
+                "active": {
+                  "n": 11781,
+                  "mean_z": 0.3734583298587079,
+                  "p50_z": 0.019102057663655754
+                }
+              },
+              "skill_thin_every_4": {
+                "n": 8782,
+                "n_days": 366,
+                "skill": 0.0012622478645445412,
+                "skill_ci90_lo": -0.0005853074158012617,
+                "skill_ci90_hi": 0.0030481743174696485,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "skill_near_transition": {
+                "n": 26296,
+                "n_days": 361,
+                "skill": 0.0037422272834010117,
+                "skill_ci90_lo": 0.002586755454742595,
+                "skill_ci90_hi": 0.004809413807590212,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "skill_not_near_transition": {
+                "n": 8831,
+                "n_days": 365,
+                "skill": 0.0018278896973229486,
+                "skill_ci90_lo": -0.0006250141353092874,
+                "skill_ci90_hi": 0.003949808797878895,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "mean_pinball_B2": 0.13314778049033563,
+              "mean_pinball_C": 0.13273458223865003
+            },
+            "z_downside": {
+              "pinball_skill_C_vs_B2": {
+                "n": 35127,
+                "n_days": 366,
+                "skill": 0.005359811503275136,
+                "skill_ci90_lo": 0.0041547017738491785,
+                "skill_ci90_hi": 0.006576614081277584,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "pinball_skill_C_vs_B1": {
+                "n": 35127,
+                "n_days": 366,
+                "skill": 0.005359811503275136,
+                "skill_ci90_lo": 0.0041547017738491785,
+                "skill_ci90_hi": 0.006576614081277584,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "crps_proxy_B2": 0.16154427145690903,
+              "crps_proxy_C": 0.16103091613373666,
+              "crps_skill_C_vs_B2": 0.0031777996120977425,
+              "cover90_C": 0.9502946451447605,
+              "cover50_C": 0.7465197711162354,
+              "cover90_B2": 0.9494975375067611,
+              "cover50_B2": 0.7465197711162354,
+              "tail_brier_B2_base": {
+                "n": 35127,
+                "n_events": 1775,
+                "base_rate": 0.05053093062316737,
+                "brier": 0.047980308693094664,
+                "brier_skill_vs_base": -5.738140536770686e-05
+              },
+              "tail_brier_state_cond": {
+                "n": 35127,
+                "n_events": 1775,
+                "base_rate": 0.05053093062316737,
+                "brier": 0.04778945181687719,
+                "brier_skill_vs_base": 0.003920663610435415
+              },
+              "by_state_descriptive": {
+                "quiet": {
+                  "n": 11971,
+                  "mean_z": 0.48882276145882597,
+                  "p50_z": 0.008937669350299585
+                },
+                "normal": {
+                  "n": 11375,
+                  "mean_z": 0.3995030521896869,
+                  "p50_z": 0.0
+                },
+                "active": {
+                  "n": 11781,
+                  "mean_z": 0.3577686888341792,
+                  "p50_z": 0.0
+                }
+              },
+              "skill_thin_every_4": {
+                "n": 8782,
+                "n_days": 366,
+                "skill": 0.00590580130901297,
+                "skill_ci90_lo": 0.003800106767526512,
+                "skill_ci90_hi": 0.00802461336396543,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "skill_near_transition": {
+                "n": 26296,
+                "n_days": 361,
+                "skill": 0.006903258993046446,
+                "skill_ci90_lo": 0.005559528710414863,
+                "skill_ci90_hi": 0.008525629540246967,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "skill_not_near_transition": {
+                "n": 8831,
+                "n_days": 365,
+                "skill": 0.0005068890795225656,
+                "skill_ci90_lo": -0.00249400326963658,
+                "skill_ci90_hi": 0.004057293704256053,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "mean_pinball_B2": 0.1297445644281589,
+              "mean_pinball_C": 0.12904902164109133
+            }
+          },
+          "p_up_brier_skill_state_vs_base": {
+            "n": 35127,
+            "brier_state": 0.2500129072386869,
+            "brier_base": 0.25001314754307263,
+            "skill": 9.61166994994933e-07
+          }
+        },
+        "1h": {
+          "horizon": "1h",
+          "n": 10220,
+          "burnin_bars": 1440,
+          "n_scored": 8779,
+          "n_days": 366,
+          "outcomes": {
+            "z_return": {
+              "pinball_skill_C_vs_B2": {
+                "n": 8779,
+                "n_days": 366,
+                "skill": 0.0015712774483290781,
+                "skill_ci90_lo": 1.265608426866407e-05,
+                "skill_ci90_hi": 0.003277565110139873,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "pinball_skill_C_vs_B1": {
+                "n": 8779,
+                "n_days": 366,
+                "skill": 0.0015712774483290781,
+                "skill_ci90_lo": 1.265608426866407e-05,
+                "skill_ci90_hi": 0.003277565110139873,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "crps_proxy_B2": 0.334294122312903,
+              "crps_proxy_C": 0.3341379280417033,
+              "crps_skill_C_vs_B2": 0.0004672360678047438,
+              "cover90_C": 0.8939514751110604,
+              "cover50_C": 0.49299464631507006,
+              "cover90_B2": 0.9014694156509853,
+              "cover50_B2": 0.4975509739150245,
+              "tail_brier_B2_base": {
+                "n": 8779,
+                "n_events": 443,
+                "base_rate": 0.05046132816949539,
+                "brier": 0.04792616142741451,
+                "brier_skill_vs_base": -0.0002333069524109721
+              },
+              "tail_brier_state_cond": {
+                "n": 8779,
+                "n_events": 443,
+                "base_rate": 0.05046132816949539,
+                "brier": 0.047705762997376305,
+                "brier_skill_vs_base": 0.004366474126616282
+              },
+              "by_state_descriptive": {
+                "quiet": {
+                  "n": 3008,
+                  "mean_z": 0.04722041634992778,
+                  "p50_z": 0.006297419466728486
+                },
+                "normal": {
+                  "n": 2810,
+                  "mean_z": 0.00546160873620723,
+                  "p50_z": -0.004381954646144434
+                },
+                "active": {
+                  "n": 2961,
+                  "mean_z": 0.015455063214367674,
+                  "p50_z": 0.019032414386810206
+                }
+              },
+              "skill_thin_every_4": {
+                "n": 2195,
+                "n_days": 366,
+                "skill": 0.0025988257406772686,
+                "skill_ci90_lo": -0.0011166161129271934,
+                "skill_ci90_hi": 0.006103220740356901,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "skill_near_transition": {
+                "n": 6894,
+                "n_days": 356,
+                "skill": 0.0027335673694187657,
+                "skill_ci90_lo": 0.0007258618048814115,
+                "skill_ci90_hi": 0.00484401844975521,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "skill_not_near_transition": {
+                "n": 1885,
+                "n_days": 279,
+                "skill": -0.009117653548164961,
+                "skill_ci90_lo": -0.0141822225969082,
+                "skill_ci90_hi": -0.004119457654595425,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "mean_pinball_B2": 0.2726371815751094,
+              "mean_pinball_C": 0.27221212165087244
+            },
+            "z_range": {
+              "pinball_skill_C_vs_B2": {
+                "n": 8779,
+                "n_days": 366,
+                "skill": 0.022000299981262517,
+                "skill_ci90_lo": 0.018312789332364448,
+                "skill_ci90_hi": 0.025861312841260004,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": true
+              },
+              "pinball_skill_C_vs_B1": {
+                "n": 8779,
+                "n_days": 366,
+                "skill": 0.022000299981262517,
+                "skill_ci90_lo": 0.018312789332364448,
+                "skill_ci90_hi": 0.025861312841260004,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": true
+              },
+              "crps_proxy_B2": 0.210048601948558,
+              "crps_proxy_C": 0.20528484218993243,
+              "crps_skill_C_vs_B2": 0.022679321425773002,
+              "cover90_C": 0.8839275543911608,
+              "cover50_C": 0.4850210730151498,
+              "cover90_B2": 0.8784599612712154,
+              "cover50_B2": 0.468504385465315,
+              "tail_brier_B2_base": {
+                "n": 8779,
+                "n_events": 445,
+                "base_rate": 0.05068914454949311,
+                "brier": 0.04813338918520114,
+                "brier_skill_vs_base": -0.0002833350007298563
+              },
+              "tail_brier_state_cond": {
+                "n": 8779,
+                "n_events": 445,
+                "base_rate": 0.05068914454949311,
+                "brier": 0.047774964688301745,
+                "brier_skill_vs_base": 0.007165258526000473
+              },
+              "by_state_descriptive": {
+                "quiet": {
+                  "n": 3008,
+                  "mean_z": 1.3962080460107869,
+                  "p50_z": 1.102551312169128
+                },
+                "normal": {
+                  "n": 2810,
+                  "mean_z": 1.2078373366064,
+                  "p50_z": 0.9648978572859257
+                },
+                "active": {
+                  "n": 2961,
+                  "mean_z": 1.0311010514728143,
+                  "p50_z": 0.8214593074951647
+                }
+              },
+              "skill_thin_every_4": {
+                "n": 2195,
+                "n_days": 366,
+                "skill": 0.016318834403903137,
+                "skill_ci90_lo": 0.007096807336130268,
+                "skill_ci90_hi": 0.02470826959329401,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": true
+              },
+              "skill_near_transition": {
+                "n": 6894,
+                "n_days": 356,
+                "skill": 0.02914329299593965,
+                "skill_ci90_lo": 0.0249182452023614,
+                "skill_ci90_hi": 0.033482069770846695,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": true
+              },
+              "skill_not_near_transition": {
+                "n": 1885,
+                "n_days": 279,
+                "skill": -0.01702254419504423,
+                "skill_ci90_lo": -0.029435298965677734,
+                "skill_ci90_hi": -0.004813118355717873,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "mean_pinball_B2": 0.17025987153561284,
+              "mean_pinball_C": 0.16651982382457073
+            },
+            "z_upside": {
+              "pinball_skill_C_vs_B2": {
+                "n": 8779,
+                "n_days": 366,
+                "skill": 0.0021686846617382516,
+                "skill_ci90_lo": -1.5413554976717424e-05,
+                "skill_ci90_hi": 0.004546620821143221,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "pinball_skill_C_vs_B1": {
+                "n": 8779,
+                "n_days": 366,
+                "skill": 0.0021686846617382516,
+                "skill_ci90_lo": -1.5413554976717424e-05,
+                "skill_ci90_hi": 0.004546620821143221,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "crps_proxy_B2": 0.17180915650726997,
+              "crps_proxy_C": 0.17173383640013248,
+              "crps_skill_C_vs_B2": 0.00043839402199907784,
+              "cover90_C": 0.9465770588905342,
+              "cover50_C": 0.7487185328625128,
+              "cover90_B2": 0.9493108554505069,
+              "cover50_B2": 0.7464403690625356,
+              "tail_brier_B2_base": {
+                "n": 8779,
+                "n_events": 443,
+                "base_rate": 0.05046132816949539,
+                "brier": 0.04792616142741451,
+                "brier_skill_vs_base": -0.0002333069524109721
+              },
+              "tail_brier_state_cond": {
+                "n": 8779,
+                "n_events": 443,
+                "base_rate": 0.05046132816949539,
+                "brier": 0.047705762997376305,
+                "brier_skill_vs_base": 0.004366474126616282
+              },
+              "by_state_descriptive": {
+                "quiet": {
+                  "n": 3008,
+                  "mean_z": 0.5104434330158584,
+                  "p50_z": 0.006297419466728486
+                },
+                "normal": {
+                  "n": 2810,
+                  "mean_z": 0.42684095989303966,
+                  "p50_z": 0.0
+                },
+                "active": {
+                  "n": 2961,
+                  "mean_z": 0.3658308423303736,
+                  "p50_z": 0.019032414386810206
+                }
+              },
+              "skill_thin_every_4": {
+                "n": 2195,
+                "n_days": 366,
+                "skill": 0.005045028940321328,
+                "skill_ci90_lo": 0.00013574981653666275,
+                "skill_ci90_hi": 0.009776142846422522,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "skill_near_transition": {
+                "n": 6894,
+                "n_days": 356,
+                "skill": 0.003835917684750112,
+                "skill_ci90_lo": 0.001208523840292902,
+                "skill_ci90_hi": 0.006422528309473512,
+                "ci_entirely_above_0": true,
+                "meets_min_effect": false
+              },
+              "skill_not_near_transition": {
+                "n": 1885,
+                "n_days": 279,
+                "skill": -0.011299925386156318,
+                "skill_ci90_lo": -0.01866551216403044,
+                "skill_ci90_hi": -0.004445041461505243,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "mean_pinball_B2": 0.14032048594878446,
+              "mean_pinball_C": 0.14001608852699354
+            },
+            "z_downside": {
+              "pinball_skill_C_vs_B2": {
+                "n": 8779,
+                "n_days": 366,
+                "skill": 0.0009379705729780641,
+                "skill_ci90_lo": -0.0018376379156385902,
+                "skill_ci90_hi": 0.0038660860218118873,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "pinball_skill_C_vs_B1": {
+                "n": 8779,
+                "n_days": 366,
+                "skill": 0.0009379705729780641,
+                "skill_ci90_lo": -0.0018376379156385902,
+                "skill_ci90_hi": 0.0038660860218118873,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "crps_proxy_B2": 0.16248496580563307,
+              "crps_proxy_C": 0.16240438652427489,
+              "crps_skill_C_vs_B2": 0.0004959183821017232,
+              "cover90_C": 0.9473744162205262,
+              "cover50_C": 0.7442761134525573,
+              "cover90_B2": 0.9521585602004784,
+              "cover50_B2": 0.7511106048524889,
+              "tail_brier_B2_base": {
+                "n": 8779,
+                "n_events": 419,
+                "base_rate": 0.04772753160952273,
+                "brier": 0.045460499529772685,
+                "brier_skill_vs_base": -0.00023950024542518378
+              },
+              "tail_brier_state_cond": {
+                "n": 8779,
+                "n_events": 419,
+                "base_rate": 0.04772753160952273,
+                "brier": 0.045411056048484624,
+                "brier_skill_vs_base": 0.0008483743605626204
+              },
+              "by_state_descriptive": {
+                "quiet": {
+                  "n": 3008,
+                  "mean_z": 0.46322301666593063,
+                  "p50_z": 0.0
+                },
+                "normal": {
+                  "n": 2810,
+                  "mean_z": 0.4213793511568325,
+                  "p50_z": 0.004381954646144434
+                },
+                "active": {
+                  "n": 2961,
+                  "mean_z": 0.35037577911600587,
+                  "p50_z": 0.0
+                }
+              },
+              "skill_thin_every_4": {
+                "n": 2195,
+                "n_days": 366,
+                "skill": -0.0003767403734511454,
+                "skill_ci90_lo": -0.006520505824993861,
+                "skill_ci90_hi": 0.004556144486484453,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "skill_near_transition": {
+                "n": 6894,
+                "n_days": 356,
+                "skill": 0.001490109634175174,
+                "skill_ci90_lo": -0.0020858074685790257,
+                "skill_ci90_hi": 0.004564501959019606,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "skill_not_near_transition": {
+                "n": 1885,
+                "n_days": 279,
+                "skill": -0.007208173095122339,
+                "skill_ci90_lo": -0.014208763371409416,
+                "skill_ci90_hi": -2.0659550806523933e-05,
+                "ci_entirely_above_0": false,
+                "meets_min_effect": false
+              },
+              "mean_pinball_B2": 0.13231669562632498,
+              "mean_pinball_C": 0.13219603312387893
+            }
+          },
+          "p_up_brier_skill_state_vs_base": {
+            "n": 8779,
+            "brier_state": 0.2501671852422327,
+            "brier_base": 0.25004482340316436,
+            "skill": -0.0004893596172197423
+          }
+        }
+      }
+    }
+  },
+  "decision": {
+    "disposition": "IMPROVES",
+    "via": "1h_secondary_flip",
+    "flags_meets_min_effect_15m": {
+      "z_return": {
+        "confirmatory-backward": false,
+        "additional-historical-replication": false
+      },
+      "z_range": {
+        "confirmatory-backward": false,
+        "additional-historical-replication": true
+      }
+    },
+    "flags_meets_min_effect_1h": {
+      "z_return": {
+        "confirmatory-backward": false,
+        "additional-historical-replication": false
+      },
+      "z_range": {
+        "confirmatory-backward": true,
+        "additional-historical-replication": true
+      }
+    },
+    "replication_status_15m": {
+      "z_return": "agree",
+      "z_range": "disagree_or_thin"
+    },
+    "note_1h": "1h z_range meets min-effect on both long confirmatory windows; used only if 15m inconclusive per predeclaration \u00a79."
+  }
+}
