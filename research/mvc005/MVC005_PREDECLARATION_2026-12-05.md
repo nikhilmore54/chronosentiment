@@ -2,7 +2,7 @@
 
 **As of:** 2026-12-05 Asia/Calcutta (recovered 2026-12-31 Asia/Calcutta)  
 **Rules:** `.cursor/rules/chronosentiment-core.mdc`  
-**Status:** LOCKED BEFORE RESULTS + **Amendment 1** (2026-12-31 Asia/Calcutta) — Anuj-approved preparation only. Amendment committed **before** any run.  
+**Status:** Corrected follow-up predeclaration + **Amendment 1** + **Amendment 2** (2026-12-31 Asia/Calcutta). Anuj-approved preparation only. This is **not** the first MVC-005 lock.  
 **Phase:** **A — characterization only.**  
 **Frozen inputs (reproduce, do not retune):** Phase B EWMA λ=**0.94**; MVC-002 quiet/normal/active (trailing 30d P33/P67).  
 **Immutable:** Freeze v1.0.0, labeler, CDR/PIP-001, MVC-001/002/003/004 result artifacts — **not modified**.  
@@ -26,11 +26,21 @@ Focus: first characterize each condition on the completed observation candle; on
 
 ---
 
+## Provenance (prior MVC-005 research)
+
+Prior MVC-005 research provenance: An earlier MVC-005 characterization results artifact is present in the project conversation history as `Pasted text(20261216-014614).txt`. Its metadata references `research/mvc005/MVC005_PREDECLARATION_2026-12-08.md`, but the original predeclaration, execution audit and source implementation have not been located in the current repository or project store. The results artifact contains earlier characterization outputs using the labels Agree-Up, Agree-Down, Disagree-1 and Disagree-2 across four historical windows and two horizons. Their exact mapping to the corrected G+S/R+B definitions has not been independently established. The present predeclaration therefore governs a corrected follow-up characterization, not an untouched first examination of these data. Previously examined windows must not be represented as untouched confirmatory holdouts.
+
+The pasted-text artifact was **not reachable** on this worker VM or in the project store during Amendment 2. The JSON was **not re-opened** in this amendment. The paragraph above is Anuj’s provenance statement. This document does **not** claim that the 8 December predeclaration, the execution audit, or the source implementation was recovered. This document does **not** map Agree-Up / Agree-Down / Disagree-1 / Disagree-2 onto G+B / R+S / G+S / R+B.
+
+This amendment locks the corrected aggregation and characterization methodology for the follow-up run. A historical period does not become an untouched holdout because the analysis now uses corrected definitions.
+
+---
+
 ## 0. Data availability (field presence only — no condition frequencies)
 
 **This lock does not compute condition frequencies, disagreement shares, or any characterization statistic.** Counts of the four conditions, doji, invalid flow, and activity cells are **deferred to the authorized run**.
 
-Source: Binance Vision BTCUSDT Spot **1m** klines, same frozen pipeline as MVC-001/002/003/004. Cached parquets were **not mounted** on the recovery VM (`/tmp/mvc001_binance_data` absent). Presence was confirmed by downloading **one source archive per population** and checking that required columns exist and contain at least one finite value. Probe archives: monthly `2022-09`, `2022-11`, `2023-11`, `2024-11`; daily `2026-11-01`. **No** imbalance, candle-direction, or condition labels were computed on those files.
+Source: Binance Vision BTCUSDT Spot **1m** klines, same frozen pipeline as MVC-001/002/003/004. Cached parquets were **not mounted** on the recovery VM (`/tmp/mvc001_binance_data` absent). Presence was confirmed by downloading **one source archive per window** and checking that required columns exist and contain at least one finite value. Probe archives: monthly `2022-09`, `2022-11`, `2023-11`, `2024-11`; daily `2026-11-01`. **No** imbalance, candle-direction, or condition labels were computed on those files.
 
 Canonical kline schema (`research/mvc001/binance_io.py`): `open_time, open, high, low, close, volume, close_time, quote_volume, n_trades, taker_buy_base, taker_buy_quote, ignore`. All five probe archives had **12** columns and finite values for every field in the table below.
 
@@ -39,15 +49,15 @@ Canonical kline schema (`research/mvc001/binance_io.py`): `open_time, open, high
 | Field | REPL burn 2022-09 | REPL 2022-11 | BACK 2023-11 | EXPL 2024-11 | FWD 2026-11-01 | Role in MVC-005 |
 | --- | :---: | :---: | :---: | :---: | :---: | --- |
 | open, high, low, close | yes | yes | yes | yes | yes | candle OHLC; direction; range/return/rvol |
-| `volume` (base asset) | yes | yes | yes | yes | yes | **confirmatory** |
-| `n_trades` | yes | yes | yes | yes | yes | **confirmatory** |
-| `taker_buy_base` | yes | yes | yes | yes | yes | **confirmatory** (`V_buy`) |
+| `volume` (base asset) | yes | yes | yes | yes | yes | **characterization input** |
+| `n_trades` | yes | yes | yes | yes | yes | **characterization input** |
+| `taker_buy_base` | yes | yes | yes | yes | yes | **characterization input** (`V_buy`) |
 | `quote_volume` | yes | yes | yes | yes | yes | **exploratory-only** |
 | `taker_buy_quote` | yes | yes | yes | yes | yes | **exploratory-only** |
 
 ### 0b. Frozen parquet keep-lists (pipeline, not re-audited caches)
 
-The frozen writers drop quote fields on confirmatory caches. MVC-005 **does not rebuild** those caches to add quote fields.
+The frozen writers drop quote fields on the backward, forward, and historical-replication caches. MVC-005 **does not rebuild** those caches to add quote fields.
 
 | Writer | Populations | Quote fields kept? |
 | --- | --- | --- |
@@ -55,7 +65,7 @@ The frozen writers drop quote fields on confirmatory caches. MVC-005 **does not 
 | `scripts/mvc001_phase_b_forecast_validate.py` | BACK monthly; FWD daily | **no** |
 | `scripts/mvc002_additional_historical_replication.py` | REPL 2022-09…2023-10 | **no** |
 
-**Role lock (same spirit as MVC-004):** confirmatory MVC-005 uses **base** `volume`, `taker_buy_base`, and `n_trades` only. Quote analogues remain **exploratory-only** design probes on the EXPL cache, labelled EXPLORATORY. They **must not** enter confirmatory tables or replication claims. Archive presence of quote fields on confirmatory windows **does not** authorize adding them to confirmatory caches.
+**Role lock (same spirit as MVC-004):** MVC-005 characterization uses **base** `volume`, `taker_buy_base`, and `n_trades` only. Quote analogues remain **exploratory-only** design probes on the 2024-11…2026-10 cache, labelled EXPLORATORY. They **must not** enter the four-window characterization tables. Archive presence of quote fields **does not** authorize adding them to the caches that currently omit them.
 
 **Unit / format awareness (locked, not re-measured here):**
 
@@ -65,16 +75,22 @@ The frozen writers drop quote fields on confirmatory caches. MVC-005 **does not 
 
 ---
 
-## 1. Windows (same as MVC-003/004; separate; no pooling)
+## 1. Windows (separate; no pooling; not untouched holdouts)
+
+These four date windows are retained from the MVC-003/004 split so tables stay comparable. They are **not** labelled as untouched confirmatory holdouts. Earlier MVC-005 characterization already examined historical windows, including forward-period results. A corrected definition does not restore untouched-holdout status.
 
 | Label | Declared half-open window (UTC) | Load / burn | Role |
 | --- | --- | --- | --- |
-| **EXPLORATORY** | `[2024-11-01, 2026-11-01)` | burn inside window | Design / sanity only; no confirmatory claims |
-| **CONFIRMATORY-FORWARD** | `[2026-11-01, 2026-12-05)` | daily klines; short-window burn (below) | Holdout (thin). Window **locked** at the MVC-003/004 end date; later complete days are **not** added in this predeclaration |
-| **CONFIRMATORY-BACKWARD** | `[2023-11-01, 2024-11-01)` | burn inside window | Primary long confirmatory |
-| **ADDITIONAL HISTORICAL REPLICATION** | `[2022-11-01, 2023-11-01)` | load from **2022-09-01** for burn | Independent replication |
+| **PREVIOUSLY EXAMINED — 2024-11…2026-10** | `[2024-11-01, 2026-11-01)` | burn inside window | Previously examined window. Not an untouched holdout. Design/sanity use only; no holdout claim |
+| **PREVIOUSLY EXAMINED — FORWARD** | `[2026-11-01, 2026-12-05)` | daily klines; short-window burn (below) | Previously examined forward-period window (thin). **Not** an untouched confirmatory-forward holdout. Window **locked** at the MVC-003/004 end date; later complete days are **not** added in this predeclaration |
+| **PREVIOUSLY EXAMINED — BACKWARD** | `[2023-11-01, 2024-11-01)` | burn inside window | Previously examined long window. **Not** a primary untouched confirmatory holdout |
+| **PREVIOUSLY EXAMINED — HISTORICAL** | `[2022-11-01, 2023-11-01)` | load from **2022-09-01** for burn | Previously examined historical window. **Not** an independent untouched replication holdout |
 
-Every metric labelled by population. **Never pool.** The four populations stay separate in every frequency table, every activity summary, and every subsequent-behaviour table.
+Every metric labelled by window. **Never pool.** The four windows stay separate in every frequency table, every activity summary, and every subsequent-behaviour table.
+
+**What the new run can claim:** a corrected follow-up characterization on these previously examined windows, using the aggregation and definitions locked here.
+
+**What the new run cannot claim:** an untouched first examination; confirmatory holdout confirmation; independent replication of previously unseen data.
 
 ### 1a. Scored-origin window clip (hard — 2022-10-31 leak must not recur)
 
@@ -82,20 +98,20 @@ A scored **origin** is eligible iff **all** of the following hold:
 
 1. The origin is a completed horizon bar after burn, with a next horizon bar `t+1` that exists (needed for subsequent-behaviour outcomes).
 2. The origin bar **open timestamp** (UTC) lies in the declared half-open interval **`[lo, hi)`**.
-3. For additional replication, bars on **2022-10-31** (and any other timestamp `< 2022-11-01`) may be used **only** as burn / causal history. They **must not** be scored origins.
+3. For the previously examined historical window, bars on **2022-10-31** (and any other timestamp `< 2022-11-01`) may be used **only** as burn / causal history. They **must not** be scored origins.
 
-Burn may use data before `lo` for warm-up only. The known MVC-002/003/004 leak — scoring **95** (15m) / **23** (1h) origins on **2022-10-31** after a 60-day burn from 2022-09-01 — is **forbidden**. Implementation must emit a window audit (`n_origins_outside_declared_[lo,hi)` must be **0** on every population×horizon) **before** any characterization table is interpreted.
+Burn may use data before `lo` for warm-up only. The known MVC-002/003/004 leak — scoring **95** (15m) / **23** (1h) origins on **2022-10-31** after a 60-day burn from 2022-09-01 — is **forbidden**. Implementation must emit a window audit (`n_origins_outside_declared_[lo,hi)` must be **0** on every window×horizon) **before** any characterization table is interpreted.
 
 The **target** is the next horizon bar. The last origin whose `t+1` would fall on or after `hi` is dropped because `t+1` must exist inside the loaded series; scored origins themselves remain clipped to `[lo, hi)`.
 
 ### 1b. Burn-in (frozen pipeline)
 
 - Default: **60 days** of horizon bars, as `burn = min(60 × bars_per_day, max(0, n // 5))` (MVC-003).
-- **CONFIRMATORY-FORWARD** only: same short-window rule as MVC-003/004 — `burn = min(burn, max(2 × bars_per_day, n // 10))` — because a 60-day burn would consume the thin holdout. This is warm-up length, not a threshold search.
+- **PREVIOUSLY EXAMINED — FORWARD** only: same short-window rule as MVC-003/004 — `burn = min(burn, max(2 × bars_per_day, n // 10))` — because a 60-day burn would consume the thin forward window. This is warm-up length, not a threshold search.
 
 ### 1c. Thin forward — sufficient-sample rule (locked)
 
-If a population×horizon table has **unique scored days < 60**, mark that population **INCONCLUSIVE / thin**. Forward thinness **does not veto** long-window characterization. Same spirit as MVC-003 §9.
+If a window×horizon table has **unique scored days < 60**, mark that window **INCONCLUSIVE / thin**. Forward thinness **does not veto** long-window characterization. Same spirit as MVC-003 §9. Thinness does **not** make the forward window an untouched holdout.
 
 ---
 
@@ -173,9 +189,9 @@ An origin has **invalid flow** (and cannot enter the four conditions) if **any**
 5. `taker_buy_base > volume` (would make `V_sell < 0`).
 6. `V_buy + V_sell ≤ 0` (equivalent to `volume ≤ 0` when `V_sell = volume − V_buy` and (5) is already excluded).
 
-**No additive epsilon** is applied to volume, to `V_buy + V_sell`, or inside `I`. Invalid-flow origins, including **zero volume**, stay in QC counts and **drop** from the four conditions and from condition-conditional outcome tables. They are **not** reassigned to a nearest valid neighbour, **not** treated as doji, and **not** forced into G+B / G+S / R+S / R+B. Zero and invalid cases are **preserved** in every population’s QC report.
+**No additive epsilon** is applied to volume, to `V_buy + V_sell`, or inside `I`. Invalid-flow origins, including **zero volume**, stay in QC counts and **drop** from the four conditions and from condition-conditional outcome tables. They are **not** reassigned to a nearest valid neighbour, **not** treated as doji, and **not** forced into G+B / G+S / R+S / R+B. Zero and invalid cases are **preserved** in every window’s QC report.
 
-**Counts to report later** (authorized run only), per population×horizon:
+**Counts to report later** (authorized run only), per window×horizon:
 
 - zero volume (`volume = 0`)
 - negative / missing / non-finite volume
@@ -199,7 +215,7 @@ The same rule labels the **next** bar’s direction for persistence-versus-rever
 
 ### 3d. Flow direction and neutral band (a priori)
 
-Flow direction is the **sign of `I`**. The neutral rule is fixed **now**, before any numbers:
+Flow direction is the **sign of `I`**. The neutral rule is fixed **now**:
 
 | Label | Rule |
 | --- | --- |
@@ -253,7 +269,7 @@ On the completed origin bar:
 
 Invalid activity does **not** by itself drop an otherwise eligible four-condition origin from unconditioned tables. It drops that origin only from the corresponding activity-conditioned slice. Report invalid-activity counts later.
 
-**Activity terciles (conditioning, not a search):** for each relative measure, causal expanding **P33/P67** of **prior** valid relative values, day-refit, labelled low/mid/high. **Headline** activity conditioner = **`R_vol` terciles**. `R_n` and `R_avpt` terciles are **supporting** slices, reported in parallel. Confirmatory data **must not** be used to pick a winning activity measure.
+**Activity terciles (conditioning, not a search):** for each relative measure, causal expanding **P33/P67** of **prior** valid relative values, day-refit, labelled low/mid/high. **Headline** activity conditioner = **`R_vol` terciles**. `R_n` and `R_avpt` terciles are **supporting** slices, reported in parallel. Previously examined windows **must not** be used to pick a winning activity measure.
 
 Baselines are **global historical**, not time-of-day surprises. Reports must not describe them as hour-adjusted.
 
@@ -283,10 +299,10 @@ Phase A has two stages. Stage 2 **must not** be interpreted before Stage 1 table
 
 1. Frequency of **each** of the four conditions, with **G+S** and **R+B** shown separately as the headline.
 2. Volume and trade-count characteristics of each condition (raw and causal relative activity; §3f).
-3. Distribution of those frequencies and activity characteristics across the **four populations, unpooled**.
+3. Distribution of those frequencies and activity characteristics across the **four previously examined windows, unpooled**.
 4. QC rows for doji, exactly balanced flow, zero/invalid volume, and invalid candles — preserved, not forced into the four conditions.
 
-**Stage 2 — subsequent behaviour** (only after Stage 1), still unpooled by population:
+**Stage 2 — subsequent behaviour** (only after Stage 1), still unpooled by window:
 
 - subsequent range and volatility
 - upside / downside movement
@@ -334,7 +350,7 @@ Available at origin `t` only:
 2. **Volatility state** ∈ {quiet, normal, active} — frozen MVC-002 trailing 30d P33/P67 on same-horizon rvol. No retune.
 3. **Activity terciles** of `R_vol` (headline) and of `R_n` / `R_avpt` (supporting), §3f.
 
-Hour and state slices are descriptive context. They are not a licence to search a “best hour” or “best state” on confirmatory data.
+Hour and state slices are descriptive context. They are not a licence to search a “best hour” or “best state” on previously examined windows.
 
 ---
 
@@ -342,13 +358,13 @@ Hour and state slices are descriptive context. They are not a licence to search 
 
 Phase A reports **descriptive characterization**. It does **not** score pinball skill, does **not** declare IMPROVES / NO IMPROVEMENT, and does **not** fit a predictive model of `z`.
 
-Apply every question **separately** to each population and each scored horizon (15m primary, 1h secondary). Exploratory never drives a confirmatory reading. **Q1 is Stage 1. Q2–Q5 are Stage 2** and are interpreted only after Q1.
+Apply every question **separately** to each of the four previously examined windows and each scored horizon (15m primary, 1h secondary). No window is treated as an untouched confirmatory holdout. **Q1 is Stage 1. Q2–Q5 are Stage 2** and are interpreted only after Q1.
 
 Headline of every question: **G+S** and **R+B**, reported **separately**. G+B and R+S remain in the tables. Pooled agreement vs disagreement is supporting only.
 
 ### Q1 — Stage 1: frequency and activity characteristics of each condition
 
-- Counts and shares of **G+S, R+B, G+B, R+S** among eligible origins, **unpooled** across the four populations.
+- Counts and shares of **G+S, R+B, G+B, R+S** among eligible origins, **unpooled** across the four previously examined windows.
 - Volume and trade-count characteristics of each condition: `volume`, `n_trades`, `avpt`, and the causal relative measures `R_vol`, `R_n`, `R_avpt` (median and the declared Q grid).
 - QC counts, preserved separately: doji, exactly balanced flow (`I = 0`), zero/invalid volume and flow, invalid candle, unscored scale.
 - Same frequencies and activity summaries **by UTC hour** and **by volatility state**.
@@ -383,12 +399,21 @@ For **G+S** and **R+B** separately (headline), and for G+B and R+S:
 
 ### Q5 — Stage 2: persistence versus reversal
 
-On origins already classified from the completed observation candle:
+On origins already classified from the completed observation candle. The one-bar-ahead principle is retained: `t+1` is the **immediately following chronological horizon bar**. Do **not** skip an ineligible next bar to find a later eligible bar.
 
-- **Condition persistence:** 1-step transition matrix `P(C_{t+1} | C_t)` on consecutive eligible bars; mean and median run length of each condition; share of origins whose next eligible bar repeats the same condition. Headline rows: **G+S** and **R+B**.
-- **Candle-direction persistence:** `P(dir_{t+1} = dir_t | C_t)`
-- **Candle-direction reversal:** `P(dir_{t+1} = −dir_t | C_t)`
-- Next-bar doji rate, counted separately
+**Next-bar eligibility (hard):**
+
+- For **condition** persistence / transition: the next chronological bar is eligible only if it is itself one of the four conditions (green or red, valid flow, `I ≠ 0`).
+- For **candle-direction** persistence versus reversal: the next chronological bar is eligible only if its candle direction is green or red.
+- If the immediately following chronological bar is a doji, flow-neutral (`I = 0`), invalid, missing, or otherwise ineligible for that outcome, record **no transition** for that origin and report the ineligible next bar **separately**.
+- The same immediate-next-bar rule applies to condition persistence **and** to candle-direction persistence versus reversal.
+
+Then report:
+
+- **Condition persistence:** 1-step transition matrix `P(C_{t+1} | C_t)` using only origins whose immediately following chronological bar is condition-eligible; mean and median run length of each condition, ending a run when the immediately following chronological bar is ineligible or changes condition; share of origins whose immediately following chronological bar repeats the same condition. Headline rows: **G+S** and **R+B**.
+- **Candle-direction persistence:** `P(dir_{t+1} = dir_t | C_t)` only when the immediately following chronological bar is green or red
+- **Candle-direction reversal:** `P(dir_{t+1} = −dir_t | C_t)` only when the immediately following chronological bar is green or red
+- Next-bar doji, flow-neutral, invalid, or otherwise ineligible counts, reported separately; these origins contribute **no** transition
 - Same rates by hour, by volatility state, and by `R_vol` tercile
 - Supporting only: pooled disagreement vs pooled agreement persistence/reversal rates
 
@@ -396,26 +421,26 @@ Q5 is a characterization of next-bar condition and candle direction **given** th
 
 ---
 
-## 8. Uncertainty, dependence, and replication reading
+## 8. Uncertainty, dependence, and separate-window reading
 
 - Score **non-overlapping** horizon bars only.
 - Report **n scored** and **unique scored days**.
 - **Day-block bootstrap** (block = 1 calendar day of scored origins), **B = 500**, 90% CI on: **G+S** and **R+B** shares (headline), supporting disagreement share, Stage 2 median-`z` summaries, and persistence/reversal rates (Q5). These CIs describe sampling uncertainty. They are **not** a forecast-skill gate.
 - Secondary thin-every-4th-bar check on long windows: sign of the Stage 2 **G+S** and **R+B** median-`z` and persistence contrasts versus the matching agreement condition should agree for a “consistent” descriptive reading. Supporting pooled disagreement-versus-agreement signs are reported beside them.
 
-**Replication reading (locked labels, applied only after an authorized run):**
+**Separate-window reading (locked labels, applied only after an authorized run).** These labels compare previously examined windows. They are **not** untouched-holdout confirmation or independent replication of unseen data.
 
 | Label | Rule |
 | --- | --- |
 | **DESCRIBED** | Long-window tables complete; cell counts reported; window audit clean |
 | **INCONCLUSIVE / thin** | Unique scored days < 60, or required cells thinner than `n_min` so a contrast is undefined |
-| **REPLICATION-AGREES** | Additional replication matches confirmatory-backward on **all** of: (i) ranking of the four condition shares, with **G+S** and **R+B** compared separately, (ii) **G+S** share and **R+B** share each within overlapping 90% CIs **or** absolute difference ≤ 0.02, (iii) same **sign**, separately for **G+S** versus G+B and for **R+B** versus R+S, of the Stage 2 contrasts on median `z^ρ`, median `z^σ`, and candle-direction persistence |
-| **REPLICATION-DISAGREES** | Any of (i)–(iii) fails on the long windows |
-| **REPLICATION-MIXED** | Some of (i)–(iii) agree and some fail |
+| **WINDOWS-AGREE** | The previously examined historical window matches the previously examined backward window on **all** of: (i) ranking of the four condition shares, with **G+S** and **R+B** compared separately, (ii) **G+S** share and **R+B** share each within overlapping 90% CIs **or** absolute difference ≤ 0.02, (iii) same **sign**, separately for **G+S** versus G+B and for **R+B** versus R+S, of the Stage 2 contrasts on median `z^ρ`, median `z^σ`, and candle-direction persistence |
+| **WINDOWS-DISAGREE** | Any of (i)–(iii) fails on those two long windows |
+| **WINDOWS-MIXED** | Some of (i)–(iii) agree and some fail |
 
-Pooled disagreement share and pooled disagreement-minus-agreement contrasts may be reported as supporting replication notes. They **do not** replace (i)–(iii).
+Pooled disagreement share and pooled disagreement-minus-agreement contrasts may be reported as supporting notes. They **do not** replace (i)–(iii).
 
-Forward, if thin, is reported and **does not** decide the replication label. Exploratory is labelled EXPLORATORY only.
+Forward, if thin, is reported and **does not** decide the separate-window label. The 2024-11…2026-10 window is labelled previously examined only.
 
 A negative or null characterization (a disagreement condition looks like its matching agreement condition) is a **valid** Phase A result.
 
@@ -436,10 +461,11 @@ MVC-005 **does not reopen F1**, does **not** retune V/V0/C, and does **not** tre
 - No executable-range / BBO claims.
 - No PIP-001 reactivation.
 - No GARCH / HAR / ML / new model families.
-- No threshold selection on confirmatory (or replication) data.
-- No pooling of populations or of the four books / other research lines.
+- No threshold selection on the previously examined windows.
+- No pooling of windows or of the four books / other research lines.
+- No untouched-holdout, confirmatory-forward, or independent-replication claim for previously examined data.
 - No Freeze / labeler / CDR edits; no retune of EWMA λ, MVC-002 states, MVC-003 C, or MVC-004 F1.
-- Quote fields confirmatory-forbidden.
+- Quote fields forbidden in the four-window characterization tables.
 - No absorption / failed-auction / hidden-liquidity labels from candle aggregates (§3g).
 - No averaging of 1-minute imbalance ratios to form horizon `I`.
 - Zero/invalid volume, doji, and exactly balanced flow stay in QC rows; they are not forced into the four conditions.
@@ -449,28 +475,28 @@ MVC-005 **does not reopen F1**, does **not** retune V/V0/C, and does **not** tre
 
 ## 11. Deliverables (gated)
 
-1. **This predeclaration + Amendment 1** → `research/mvc005/MVC005_PREDECLARATION_2026-12-05.md`  
+1. **This predeclaration + Amendment 1 + Amendment 2** → `research/mvc005/MVC005_PREDECLARATION_2026-12-05.md`  
    Store copy → `docs/CHRONOSENTIMENT_MVC005_PREDECLARATION_2026-12-05.md`
-2. **Stop.** Anuj reviews. **No** characterization script run, **no** confirmatory scoring, **no** results artifacts in this PR.
-3. **Only after Anuj authorizes a run:** implementation + characterization under `research/mvc005/results/` and a store findings report. Results must include the window audit (§1a), Stage 1 Q1 tables, and the QC counts in §3b / §3c / §3d **before** Stage 2 (Q2–Q5) tables are interpreted.
+2. **Stop.** Anuj reviews. **No** characterization script run, **no** scoring of the previously examined windows, **no** results artifacts in this PR.
+3. **Only after Anuj authorizes a run:** implementation + corrected follow-up characterization under `research/mvc005/results/` and a store findings report. Results must include the window audit (§1a), Stage 1 Q1 tables, and the QC counts in §3b / §3c / §3d **before** Stage 2 (Q2–Q5) tables are interpreted.
 
-Any methodology change after this lock requires a labelled pre-results amendment **before** a run.
+Any methodology change after this lock requires a labelled amendment **before** a run.
 
 ---
 
 ## 12. Approval gate
 
-Anuj approved **preparation only** on 2026-12-31 Asia/Calcutta. This document locks definitions, populations, horizons, QC rules, and questions **before any MVC-005 numbers**. Characterization, confirmatory scoring, and results generation are **not** authorized by this PR. Anuj reviews Amendment 1 before any run.
+Anuj approved **preparation only** on 2026-12-31 Asia/Calcutta. This document locks corrected definitions, previously examined windows, horizons, QC rules, and questions for a **follow-up** characterization. It is **not** the first MVC-005 lock. Characterization and results generation are **not** authorized by this PR. Anuj reviews Amendment 2 before any run.
 
 ---
 
-## Amendment 1 — PRE-RESULTS (2026-12-31 Asia/Calcutta)
+## Amendment 1 — (2026-12-31 Asia/Calcutta)
 
-**Label:** PRE-RESULTS AMENDMENT 1  
-**Timestamp:** 2026-12-31 Asia/Calcutta (committed before any MVC-005 characterization or scoring)  
+**Label:** AMENDMENT 1  
+**Timestamp:** 2026-12-31 Asia/Calcutta  
 **Trigger:** Anuj review of the MVC-005 predeclaration; preparation only.
 
-Locked design preserved: Phase A characterization only; four unpooled populations; 15m primary / 1h secondary; origin clip `[lo, hi)`; 2022-10-31 leak forbidden; no UP/DOWN / trading / forecast / absorption claim; F1 not reopened; quote fields exploratory-only.
+Locked design preserved: Phase A characterization only; four unpooled previously examined windows; 15m primary / 1h secondary; origin clip `[lo, hi)`; 2022-10-31 leak forbidden; no UP/DOWN / trading / forecast / absorption claim; F1 not reopened; quote fields exploratory-only.
 
 ### A1. Classification remains unambiguous
 
@@ -484,12 +510,34 @@ Locked design preserved: Phase A characterization only; four unpooled population
 
 ### A3. Characterization before subsequent behaviour
 
-Stage 1 first: frequency of each condition, its volume and trade-count characteristics, and its distribution across the four populations (unpooled). Only then Stage 2: subsequent range, upside/downside movement, returns, tails, persistence and reversal. All conditioning information comes from completed candles at the observation origin. The future candle is not used to classify the present condition.
+Stage 1 first: frequency of each condition, its volume and trade-count characteristics, and its distribution across the four previously examined windows (unpooled). Only then Stage 2: subsequent range, upside/downside movement, returns, tails, persistence and reversal. All conditioning information comes from completed candles at the observation origin. The future candle is not used to classify the present condition.
 
 ### A4. Disagreement is not absorption
 
-G+S and R+B are observations. Candle aggregates alone cannot prove that passive buyers absorbed selling. Trade ordering, liquidity replenishment, and order-book information would be needed to investigate that mechanism.
+G+S and R+B are observations. Candle aggregates alone cannot prove that passive buyers absorbed selling or that passive sellers absorbed buying. Trade ordering, liquidity replenishment, and order-book information would be needed to investigate that mechanism.
 
 ### A5. Headline focus
 
-The two disagreement conditions, **G+S** and **R+B**, are the central focus and are reported separately. Pooled agreement vs disagreement may remain supporting, not the headline. Zero/invalid cases are preserved. The four populations stay separate.
+The two disagreement conditions, **G+S** and **R+B**, are the central focus and are reported separately. Pooled agreement vs disagreement may remain supporting, not the headline. Zero/invalid cases are preserved. The four windows stay separate.
+
+---
+
+## Amendment 2 — (2026-12-31 Asia/Calcutta)
+
+**Label:** AMENDMENT 2  
+**Timestamp:** 2026-12-31 Asia/Calcutta  
+**Trigger:** Anuj review of PR #34 and Amendment 1; provenance correction; preparation only.
+
+### B1. Provenance
+
+Prior MVC-005 research provenance is recorded in the Provenance section above, in Anuj’s statement, without strengthening it. The pasted-text JSON was not re-opened in this amendment. The 8 December predeclaration, execution audit, and source implementation are **not** claimed as recovered. Agree-Up / Agree-Down / Disagree-1 / Disagree-2 are **not** mapped onto G+S / R+B.
+
+This document governs a corrected follow-up characterization. Previously examined windows are not untouched confirmatory holdouts.
+
+### B2. A4 symmetry
+
+Amendment 1 A4 now matches §3g: candle aggregates alone cannot prove that passive buyers absorbed selling **or** that passive sellers absorbed buying.
+
+### B3. Q5 immediate next bar
+
+Q5 uses the immediately following chronological horizon bar. If that next bar is ineligible, record no transition and report it separately. Do not skip to a later eligible bar. The same rule applies to condition persistence and to candle-direction persistence versus reversal.
