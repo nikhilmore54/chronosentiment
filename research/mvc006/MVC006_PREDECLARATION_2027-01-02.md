@@ -210,9 +210,9 @@ Volatility state is valid only when the frozen MVC-002 label is quiet, normal, o
 | green or red, valid state, valid hour, but `I = 0` or invalid flow | no A cell | M cell = state × class × hour | yes, subject to target score rules |
 | **doji**, valid state, valid hour | no A cell | M cell = state × **doji** × hour | yes for T1–T4; T5 uses §4 denominators |
 | **invalid** candle, valid state, valid hour | no A cell | no M cell; start at **state × hour** | yes, subject to target score rules |
-| valid candle class, invalid/missing state, valid hour | no A cell | no M cell; start at **candle class × hour** | yes, subject to target score rules |
+| green or red, invalid/missing state, valid hour | no A cell | no M cell; start at **candle class × hour** | yes, subject to target score rules |
 | invalid candle and invalid/missing state, valid hour | no A cell | no M cell; start at **hour** | yes, subject to target score rules |
-| valid state and candle class, invalid hour | no A cell | no full M cell; start at **state × candle class** | yes, subject to target score rules |
+| green or red, valid state, invalid hour | no A cell | no full M cell; start at **state × candle class** | yes, subject to target score rules |
 | doji, invalid/missing state, valid hour | no A cell | no M cell; start at **doji × hour** | yes, subject to target score rules |
 | doji, valid state, invalid hour | no A cell | no full M cell; start at **state × doji** | yes, subject to target score rules |
 | doji, invalid/missing state, invalid hour | no A cell | start at **candle class = doji** | yes, subject to target score rules |
