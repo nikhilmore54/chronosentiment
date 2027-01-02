@@ -2,7 +2,7 @@
 
 **As of:** 2027-01-02 Asia/Calcutta  
 **Rules:** `.cursor/rules/chronosentiment-core.mdc` · `.cursor/rules/rp608-ofx.mdc` · `.cursor/rules/rp608-tick-volume-trade-filter.mdc`  
-**Status:** DRAFT amendment for review on PR #37. Architecture approved in principle. **Not locked. Not merged. Not authorized to run.**  
+**Status:** DRAFT specification-check revision for review on PR #37. Design accepted in principle. **Not locked. Not merged. Not authorized to run.**  
 **Phase:** Predeclaration only. No fit, score, download, trading signal, recommendation integration, or Gate 5.  
 **PR:** https://github.com/nikhilmore54/chronosentiment/pull/37  
 **Branch:** `cursor/mvc006-predictive-predeclaration-359e`  
@@ -94,11 +94,23 @@ If `σ̂_t` or `ρ̂_t` is ≤ 0 or non-finite, standardized targets that need t
 
 ### T1 — Direction probability
 
+T1 is the **conditional** probability
+
 \[
-\hat p_t = P(r_{t+1} > 0 \mid r_{t+1} \neq 0,\ F_t)
+\hat p_t = P(r_{t+1} > 0 \mid r_{t+1} \neq 0,\ F_t).
 \]
 
+T1 is **not** the unconditional probability `P(r_{t+1} > 0 | F_t)`. The conditioning event `r_{t+1} ≠ 0` is part of the target definition.
+
 The T1 score denominator is origins whose next bar has valid OHLC and `r_{t+1} ≠ 0`. Next-bar **doji / flat** (`close = open`, hence `r_{t+1} = 0`) is counted separately and is **excluded** from that denominator. T1 is a calibrated probability, **not** a trading side.
+
+**Required report field — T1 non-doji eligibility rate**, separately by window and horizon:
+
+\[
+R^{\mathrm{T1}}_t = \frac{n(\text{T1-eligible origins})}{n(\text{window-clipped post-burn origins with an existing next scheduled bar})}.
+\]
+
+A T1-eligible origin has valid next-bar OHLC and `r_{t+1} ≠ 0`. The report must print `R^{T1}` and the numerator/denominator counts. T1 scores use only the T1-eligible set.
 
 ### T2 — Standardized range
 
@@ -106,26 +118,25 @@ Forecast the seven locked quantiles of `z^ρ_{t+1}` on `Q`. Score **mean pinball
 
 ### T3 — Volatility
 
-`rvol_{t+1}` and `σ̂_t` are **volatility**, not variance. Variance inputs are their squares:
-
-- realized variance `v_{t+1} = rvol_{t+1}^2`
-- forecast variance `f_t = (rvolhat_{t+1})^2`
-
-QLIKE (variance form):
+`rvol_{t+1}` and the issued forecast volatility `σ̂_{t+1}` are **volatility**, not variance. QLIKE uses **variance**:
 
 \[
-\mathrm{QLIKE}_t = \frac{v_{t+1}}{f_t} - \ln\frac{v_{t+1}}{f_t} - 1
+\hat v_{t+1} = \hat\sigma_{t+1}^{2}, \qquad v_{t+1} = rvol_{t+1}^{2}.
 \]
-
-Log-MAE uses volatility:
 
 \[
-\mathrm{logMAE}_t = \bigl|\ln rvol_{t+1} - \ln rvolhat_{t+1}\bigr|
+\mathrm{QLIKE}_t = \frac{v_{t+1}}{\hat v_{t+1}} - \ln\frac{v_{t+1}}{\hat v_{t+1}} - 1.
 \]
 
-**Zero or invalid volatility (no epsilon):** if `rvol_{t+1}` is missing, non-finite, or `≤ 0`, or `rvolhat_{t+1}` is missing, non-finite, or `≤ 0`, that origin is **unscored** for QLIKE and log-MAE. Count those origins. Do **not** add an unannounced epsilon inside the log or the QLIKE ratio.
+Arm M issues `σ̂_{t+1} = σ̂_t`. Arm A issues `σ̂_{t+1} = σ̂^A_{t+1}` from §6c, or `σ̂_t` on the thin-cell fallback.
 
-Arm M issues `rvolhat^M_{t+1} = σ̂_t`. Arm A uses the residual correction in §6c.
+**Positive-value eligibility (no epsilon):** an origin is T3-eligible for QLIKE and log-MAE only when **all** of the following hold: `rvol_{t+1}` is finite and `> 0`; issued `σ̂_{t+1}` is finite and `> 0`; therefore `v_{t+1} > 0` and `v̂_{t+1} > 0`. If any value is missing, non-finite, zero, or negative, the origin is **unscored** and counted. Do **not** add an epsilon inside the squares, the QLIKE ratio, or the log.
+
+Log-MAE uses volatility and the same eligibility rule:
+
+\[
+\mathrm{logMAE}_t = \bigl|\ln rvol_{t+1} - \ln \hat\sigma_{t+1}\bigr|.
+\]
 
 ### T4 — Upside and downside tails
 
@@ -140,19 +151,35 @@ Forecast calibrated event probabilities. Report the two tails **separately**.
 
 `t+1` is the immediately next scheduled interval. Do not skip a missing or incomplete interval.
 
-**Condition persistence**
+**Condition persistence** is conditional on an eligible next-bar condition.
 
 - **Origin eligible** iff the origin bar is a valid member of {G+B, G+S, R+S, R+B}.
 - **Next-bar eligible** iff `t+1` is a valid member of {G+B, G+S, R+S, R+B}.
+- The scored event is defined only on origins that are origin-eligible **and** next-bar eligible.
 - Persistence means the **exact same condition**: `C_{t+1} = C_t`.
 - Origin doji, next-bar doji, `I = 0`, invalid flow, invalid candle, and missing/incomplete bars are excluded from this denominator and counted.
 
-**Candle-direction persistence / reversal**
+**Required report field — T5 condition eligibility rate**, separately by window and horizon:
+
+\[
+R^{\mathrm{T5,cond}}_t = \frac{n(\text{origin-eligible and next-bar condition-eligible})}{n(\text{origin-eligible})}.
+\]
+
+**Candle-direction persistence / reversal** are conditional on an eligible next-bar direction.
 
 - **Origin eligible** iff the origin has valid OHLC and is green or red.
 - **Next-bar eligible** iff `t+1` has valid OHLC and is green or red.
+- The scored events are defined only on origins that are origin-eligible **and** next-bar eligible.
 - Persistence: `dir_{t+1} = dir_t`. Reversal: `dir_{t+1} = −dir_t`.
 - Origin doji and next-bar doji are excluded from this denominator and counted. Flow-neutral or invalid flow does **not** exclude an otherwise valid green/red candle.
+
+**Required report field — T5 direction eligibility rate**, separately by window and horizon:
+
+\[
+R^{\mathrm{T5,dir}}_t = \frac{n(\text{origin-eligible and next-bar direction-eligible})}{n(\text{origin-eligible})}.
+\]
+
+The report must print `R^{T5,cond}` and `R^{T5,dir}` with numerator/denominator counts. T5 scores use only the corresponding eligible set.
 
 Headline condition rows remain **G+S** and **R+B**, reported separately. G+B and R+S stay in the tables.
 
@@ -164,26 +191,42 @@ These are OHLCV candle outcomes. They are **not** executable bid/ask range.
 
 Every forecast uses **prior-only** information at the end of completed bar `t`. UTC hour uses the **same encoding in both arms**: integer hour of the origin open, `{0,…,23}`. No hour search, merge, or tuning.
 
-### 5a. Origin classes (market-only baseline must not drop them silently)
+### 5a. Origin-to-cell mapping (no runtime discretion)
 
-| Origin class | Market-only handling |
+Origin candle class is assigned by this rule only:
+
+| Origin OHLC | Candle class |
 | --- | --- |
-| Valid green or red, valid state, valid hour | Eligible for the M cell |
-| **Doji** (`close = open`, valid OHLC) | **Not** forced into green/red. Uses doji M cells: state × **doji** × hour, then coarser doji cells, then unconditional. Counted. Still receives T1–T4 forecasts |
-| **Invalid origin candle** (missing/non-finite OHLC) | No direction. Falls through to state × hour if state is valid, then expanding unconditional. Counted. Still receives a forecast whenever the target’s scale inputs exist |
-| Invalid or missing volatility state | Falls through to direction × hour if direction exists, then unconditional. Counted |
+| finite `open` and `close`, `close > open` | **green** |
+| finite `open` and `close`, `close < open` | **red** |
+| finite `open` and `close`, `close = open` | **doji** |
+| missing or non-finite `open` or `close` | **invalid** — no candle class |
 
-Doji and invalid origins **must not** silently disappear from every prediction target. Target-specific score denominators in §4 still apply (for example T5 direction excludes doji from the transition denominator, but T1–T4 still issue a market-only forecast).
+Volatility state is valid only when the frozen MVC-002 label is quiet, normal, or active. UTC hour is valid only when it is an integer in `{0,…,23}`.
+
+| Origin class | Arm A start | Arm M / market-only start | Forecast issued? |
+| --- | --- | --- | --- |
+| green or red, valid state, valid hour, valid four-condition label | A cell = state × class × hour × condition | M cell = state × class × hour | yes, subject to target score rules |
+| green or red, valid state, valid hour, but `I = 0` or invalid flow | no A cell | M cell = state × class × hour | yes, subject to target score rules |
+| **doji**, valid state, valid hour | no A cell | M cell = state × **doji** × hour | yes for T1–T4; T5 uses §4 denominators |
+| **invalid** candle, valid state, valid hour | no A cell | no M cell; start at **state × hour** | yes, subject to target score rules |
+| valid candle class, invalid/missing state, valid hour | no A cell | no M cell; start at **candle class × hour** | yes, subject to target score rules |
+| invalid candle and invalid/missing state, valid hour | no A cell | no M cell; start at **hour** | yes, subject to target score rules |
+| valid state and candle class, invalid hour | no A cell | no full M cell; start at **state × candle class** | yes, subject to target score rules |
+| doji, invalid/missing state, valid hour | no A cell | no M cell; start at **doji × hour** | yes, subject to target score rules |
+| doji, valid state, invalid hour | no A cell | no full M cell; start at **state × doji** | yes, subject to target score rules |
+| doji, invalid/missing state, invalid hour | no A cell | start at **candle class = doji** | yes, subject to target score rules |
+| invalid candle, valid state, invalid hour | no A cell | start at **state** | yes, subject to target score rules |
+| invalid candle, invalid/missing state, invalid hour | no A cell | start at **unconditional** | yes, subject to target score rules |
+| green or red, invalid/missing state, invalid hour | no A cell | start at **candle class** | yes, subject to target score rules |
+
+Doji and invalid origins **must not** silently disappear from every prediction target. They still receive a market-only forecast. T5 score denominators remain those in §4.
 
 ### 5b. M cell and A cell
 
-**M cell** = volatility state × origin candle class × UTC hour.
+**M cell** = volatility state × origin candle class × UTC hour, with candle class ∈ {green, red, doji}.
 
-Origin candle class ∈ {green, red, doji}. Invalid-candle origins have no M cell and use the fallback path in §5a / §5c.
-
-**A cell** = M cell × one of {G+B, G+S, R+S, R+B}.
-
-An A cell is eligible only when the origin is a valid four-condition member. Doji, `I = 0`, invalid flow, and invalid candles are **not** A cells.
+**A cell** = M cell × one of {G+B, G+S, R+S, R+B}. An A cell exists only for green/red origins with a valid four-condition label, valid state, and valid hour. Doji, `I = 0`, invalid flow, and invalid candles are **not** A cells.
 
 ### 5c. Locked candidates
 
@@ -196,24 +239,23 @@ An A cell is eligible only when the origin is a valid four-condition member. Doj
 
 K1 and K2 stay even though MVC-005 was mixed. **Not in the candidate set:** continuous `I`, `|I|` bands, F1 reopen, F2, F3, F4, quote fields, extra lags, activity-tercile winners, hour winners.
 
-### 5d. Fallback hierarchy (both horizons, all targets)
+### 5d. Fallback hierarchy (both horizons, all targets; fixed order)
 
-Use the first eligible cell in this order. A cell is eligible for a probability or quantile estimator only when it has at least `n_min` prior valid observations for that target.
+Use the first step in this numbered list that (i) is defined for the origin under §5a and (ii) has at least `n_min` prior valid observations for that target. Skip a step only when §5a says that cell is undefined for the origin, or when the cell is below `n_min`. Do not skip, reorder, or invent a cell at runtime.
 
-1. **Exact augmented cell**, Arm A only, if the origin is A-eligible.
-2. **Corresponding market-only cell** (same state × origin candle class × hour).
-3. **Coarser market-only cell**, in this fixed order:  
-   a. state × origin candle class  
-   b. state × UTC hour  
-   c. origin candle class × UTC hour  
-   d. state  
-   e. origin candle class  
-   f. UTC hour
-4. **Expanding unconditional** prior rate or quantile set for that target.
+1. **A cell:** state × candle class × hour × condition. Arm A only.
+2. **M cell:** state × candle class × hour.
+3. **state × candle class**
+4. **state × hour**
+5. **candle class × hour**
+6. **state**
+7. **candle class**
+8. **hour**
+9. **Expanding unconditional** prior rate or quantile set for that target.
 
-Arm M starts at step 2. Arm A starts at step 1 and falls through the same later steps. Report fallback counts by step, window, horizon, and target.
+Arm M never uses step 1. Arm A starts at step 1 when an A cell exists; otherwise it starts at the §5a market-only start step and then continues down this same list. Report fallback counts by step number, window, horizon, and target.
 
-T3 Arm A thin-cell rule is §6c and overrides a residual correction; the issued fallback forecast is the uncorrected Arm M forecast `σ̂_t`.
+T3 Arm A does **not** walk residual corrections down this list. If the A-cell history in §6c is thin or invalid, Arm A issues the uncorrected Arm M forecast `σ̂_t`.
 
 ---
 
@@ -238,7 +280,7 @@ After the chosen cell meets `n_min`:
 
 - `s` = prior event count in that cell  
 - `n` = prior trial count in that cell  
-- `p_0` = **strictly prior unconditional** event rate for that target, computed on the same window×horizon history available before the day refit  
+- `p_0` = **strictly prior** event rate for that target on the same window×horizon history available before the day refit. For T1, `p_0` is computed only on prior T1-eligible trials (`r ≠ 0`). For T5, `p_0` is computed only on prior trials eligible for that T5 event.  
 
 If the cell is below `n_min`, do **not** smooth that thin cell; follow §5d. If `p_0` is not yet available, the origin is unscored for that probability target and counted.
 
@@ -257,7 +299,7 @@ c_{k,d} = \mathrm{median}_{u \in H_{k,d}}\bigl(rvol_{u+1} / \hat\sigma_u\bigr)
 \]
 
 \[
-rvolhat^A_{t+1} = \hat\sigma_t \cdot c_{k,d}
+\hat\sigma^A_{t+1} = \hat\sigma_t \cdot c_{k,d}
 \]
 
 `H_{k,d}` contains **only previously completed** forecast/outcome pairs from the **same candidate class**, available **before** the current UTC day refit. Candidate class `k` is the origin’s A cell when that origin is A-eligible; otherwise Arm A does not form `c_{k,d}`.
@@ -274,7 +316,7 @@ M and A are scored on the same eligible mask for each target. Continuous inputs 
 
 ## 7. Metrics, calibration, and paired uncertainty
 
-Score **non-overlapping** bars. Report `n`, unique scored days, fallback counts, and QC exclusions. Apply every metric **separately** by window × horizon × target. Never pool.
+Score **non-overlapping** bars. Report `n`, unique scored days, fallback counts, QC exclusions, **T1 non-doji eligibility rate**, **T5 condition eligibility rate**, and **T5 direction eligibility rate**. Apply every metric **separately** by window × horizon × target. Never pool.
 
 ### 7a. Calibration
 
@@ -303,7 +345,9 @@ Supporting: T1/T5 log-loss; T3 log-MAE; T4 average precision; reliability / cove
 
 ### 7c. Paired day-block resampling
 
-Uncertainty uses **paired** day-block resampling of M and A on **identical sampled UTC days**. Block = 1 UTC calendar day of scored origins. **B = 500**. Report the 90% CI of paired skill. Do **not** resample M and A on different day sets.
+Uncertainty uses **paired** day-block resampling of M and A on **identical sampled UTC days**. Block = 1 UTC calendar day of scored origins. **B = 500**. Report the **pointwise** 90% CI of paired skill. Do **not** resample M and A on different day sets.
+
+These pointwise 90% bootstrap intervals are **not** family-wise-adjusted intervals. Prospective decisions use Holm-adjusted p-values (§9b), not a family-wise rewrite of the 90% interval.
 
 Secondary thin-every-4th-bar sign check on long exploratory windows.
 
@@ -342,16 +386,16 @@ Confirmation uses **Binance Vision BTCUSDT Spot 1m klines**.
 
 If a target×horizon has fewer than 60 unique scored days after the 90-day window, that comparison is INCONCLUSIVE. The window is not extended to chase a result.
 
-### 9a. Primary comparison hierarchy (locked before confirmation)
+### 9a. Sixteen Holm primary comparisons (locked before confirmation)
 
-Prospective primary comparisons, in this fixed order. Each item is A vs M on the named target and horizon:
+The prospective family contains **exactly** these 16 A-vs-M comparisons. Reporting order is fixed as listed. Holm itself orders by increasing p-value (§9b).
 
-1. T2 · 15m  
-2. T2 · 1h  
-3. T3 · 15m  
-4. T3 · 1h  
-5. T1 · 15m  
-6. T1 · 1h  
+1. T1 · 15m  
+2. T1 · 1h  
+3. T2 · 15m  
+4. T2 · 1h  
+5. T3 · 15m  
+6. T3 · 1h  
 7. T4 upside · 15m  
 8. T4 upside · 1h  
 9. T4 downside · 15m  
@@ -363,19 +407,21 @@ Prospective primary comparisons, in this fixed order. Each item is A vs M on the
 15. T5 direction reversal · 15m  
 16. T5 direction reversal · 1h  
 
-No other comparison is primary.
+Separate **G+S** and **R+B** subgroup results are **secondary**. They are **not** additional primary comparisons and they do **not** enter the Holm family. No other comparison is primary.
 
 ### 9b. Multiple testing (Holm)
 
-On the prospective window only, compute a one-sided paired day-block bootstrap p-value for skill of A vs M `> 0` on each of the 16 primary comparisons. Apply **Holm** step-down at family level **α = 0.10** across those 16 p-values, in the usual Holm order of increasing p-value (the hierarchy in §9a is the reporting order, not a gatekeeping sequence).
+On the prospective window only, compute a one-sided paired day-block bootstrap p-value for skill of A vs M `> 0` on each of the 16 primary comparisons in §9a. Apply **Holm** step-down at family level **α = 0.10** across those 16 p-values, in Holm order of increasing p-value.
+
+The **decision uses Holm-adjusted p-values**. Pointwise 90% bootstrap intervals from §7c are **not** family-wise-adjusted intervals and do **not** replace Holm.
 
 A prospective comparison is **CONFIRMED** only if all of the following hold:
 
 - unique scored days ≥ 60  
 - primary skill > +1.0%  
-- paired 90% CI entirely above 0  
+- paired pointwise 90% CI entirely above 0  
 - calibration gate in §8  
-- Holm rejection at α = 0.10  
+- Holm-adjusted rejection at α = 0.10  
 
 Otherwise the comparison is **NOT CONFIRMED** or **INCONCLUSIVE** (thin days). Examined MVC-005 windows cannot supply this confirmation.
 
@@ -418,20 +464,29 @@ Exploratory scoring waits for this corrected predeclaration to be locked **and**
 
 ---
 
-## 13. Decisions recorded in this amendment
+## 13. Decisions recorded; specification checks A–D
 
-1. Prospective confirmation design is locked in §9 (source, start rule, 90 days, 60 scored days, hashes, manifest).
+Previous Section 13 decisions remain:
+
+1. Prospective confirmation design is in §9 (source, start rule, 90 days, 60 scored days, hashes, manifest).
 2. Exploratory scoring is **not** authorized.
-3. T1 later-gate rule is locked in §9c.
+3. T1 later-gate rule is in §9c.
 4. UTC hour is retained identically in both arms.
 5. T3 residual correction in Arm A is retained as §6c.
 
-No remaining Section 13 choice from the previous draft is left open. This document is still an **unlocked draft** until Anuj locks it. Lock and merge are separate acts and are **not** done here.
+This revision only tightens four specification checks. It does **not** change the experimental design.
+
+- **A.** T1 is conditional on `r_{t+1} ≠ 0`. Reports must show T1 non-doji eligibility and T5 next-bar eligibility rates (§4).
+- **B.** Fallback order and doji/invalid mapping are fully enumerated (§5). No runtime discretion.
+- **C.** The 16 Holm primary comparisons are named in §9a. G+S and R+B subgroups are secondary. Decisions use Holm-adjusted p-values; pointwise 90% intervals are not family-wise-adjusted.
+- **D.** T3 QLIKE uses `v̂_{t+1} = σ̂_{t+1}^2` and `v_{t+1} = rvol_{t+1}^2`, with positive-value eligibility and no epsilon (§4).
+
+This document stays **unlocked** until Anuj approves. Lock and merge are separate acts and are **not** done here.
 
 ---
 
 ## 14. Deliverables (this PR)
 
-1. This amendment → `research/mvc006/MVC006_PREDECLARATION_2027-01-02.md`
+1. This specification-check revision → `research/mvc006/MVC006_PREDECLARATION_2027-01-02.md`
 2. Store copy → `docs/CHRONOSENTIMENT_MVC006_PREDECLARATION_2027-01-02.md`
-3. **Stop.** Review only. Do not execute. Do not merge.
+3. **Stop.** Review only. Do not execute. Do not merge. Keep unlocked until Anuj approves.
