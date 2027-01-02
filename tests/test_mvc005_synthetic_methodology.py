@@ -58,6 +58,28 @@ def _bar(open_, close, volume, taker, open_time_ms=0) -> pd.Series:
     )
 
 
+def test_qc_invalid_volume_section_3b_cases():
+    """Every predeclared §3b invalid-volume / invalid-flow condition stays out of the four conditions."""
+
+    def _assert_invalid(volume, taker, label):
+        out = classify_completed_bar(_bar(100.0, 101.0, volume, taker))
+        assert out["flow"] == "invalid", label
+        assert out["condition"] is None, label
+        assert out["eligible_four_condition"] is False, label
+        assert not np.isfinite(out["I"]), label
+
+    _assert_invalid(None, 5.0, "missing volume")
+    _assert_invalid(np.nan, 5.0, "non-finite volume nan")
+    _assert_invalid(np.inf, 5.0, "non-finite volume inf")
+    _assert_invalid(10.0, None, "missing taker_buy_base")
+    _assert_invalid(10.0, np.nan, "non-finite taker_buy_base nan")
+    _assert_invalid(10.0, np.inf, "non-finite taker_buy_base inf")
+    _assert_invalid(10.0, -1.0, "negative taker_buy_base")
+    _assert_invalid(0.0, 0.0, "zero volume")
+    _assert_invalid(-4.0, 0.0, "negative volume")
+    _assert_invalid(10.0, 11.0, "taker_buy_base greater than volume")
+
+
 def test_qc_invalid_candle_stays_out_of_four_conditions():
     missing_open = classify_completed_bar(_bar(np.nan, 101.0, 10.0, 8.0))
     assert missing_open["direction"] == "invalid_candle"
@@ -147,6 +169,22 @@ def test_activity_relative_ratios_and_avpt_prior_filter():
     assert np.isnan(out["avpt"][1])
     assert out["A_bar"][3] == pytest.approx(float(np.median([5.0, 6.0])))
     assert out["R_avpt"][3] == pytest.approx((40.0 / 8.0) / out["A_bar"][3])
+
+
+def test_activity_n_bar_and_r_n_hand_values():
+    # Day-1 n_trades 4, 6, 10 → median 6. Day-2 first bar n_trades 12 → R_n = 2.
+    opens = [_ms("2024-11-01T00:00:00Z") + i * 15 * MINUTE_MS for i in range(3)]
+    opens += [_ms("2024-11-02T00:00:00Z"), _ms("2024-11-02T00:15:00Z")]
+    days = utc_day_codes(opens)
+    volume = np.array([8.0, 12.0, 20.0, 24.0, 10.0])
+    n_trades = np.array([4.0, 6.0, 10.0, 12.0, 0.0])
+    out = activity_baselines(volume, n_trades, days, min_obs=3)
+    assert out["N_bar"][3] == pytest.approx(6.0)
+    assert out["N_bar"][4] == pytest.approx(6.0)  # same-day later bar does not refit
+    assert out["R_n"][3] == pytest.approx(12.0 / 6.0)
+    assert np.isnan(out["R_n"][4])  # n_trades <= 0 → invalid; no epsilon
+    # Current bar is not in its own baseline.
+    assert np.isnan(out["N_bar"][0])
 
 
 def test_activity_terciles_prior_only_p33_p67_and_min_obs():
@@ -266,19 +304,48 @@ def test_window_clip_half_open_boundaries_and_zero_outside_origins():
         assert clip_origins_to_window(kept_w, wlo, whi)["n_outside"] == 0
 
 
+def _independent_day_block_means(values, days, n_boot, seed):
+    values = np.asarray(values, dtype=float)
+    days = np.asarray(days)
+    uniq = list(pd.unique(days))
+    groups = [values[days == d] for d in uniq]
+    rng = np.random.default_rng(seed)
+    stats = []
+    nd = len(groups)
+    for _ in range(n_boot):
+        idx = rng.integers(0, nd, size=nd)
+        sample = np.concatenate([groups[i] for i in idx])
+        stats.append(float(np.mean(sample)))
+    return stats
+
+
+def _independent_bar_block_means(values, n_boot, seed):
+    values = np.asarray(values, dtype=float)
+    rng = np.random.default_rng(seed)
+    stats = []
+    n = len(values)
+    for _ in range(n_boot):
+        idx = rng.integers(0, n, size=n)
+        stats.append(float(np.mean(values[idx])))
+    return stats
+
+
 def test_bootstrap_seed_42_500_day_blocks_90_percent():
     assert BOOT_B == 500
     assert BOOT_SEED == 42
-    # Three synthetic UTC days, two origins each. Not historical labels.
-    values = np.array([0.0, 0.0, 1.0, 1.0, 0.0, 1.0])
+    # Unequal UTC-day blocks. Day sums/sizes: 3/3, 0/2, 2/1. Total origins = 6.
+    # A bar-level resample of these six values always has length 6, so every mean is k/6.
+    # A day-block resample can change the pooled length, so some means are not k/6
+    # (for example two copies of the size-3 day plus the size-2 day → mean 0.75).
+    values = np.array([1.0, 1.0, 1.0, 0.0, 0.0, 2.0])
     days = utc_day_codes(
         [
             _ms("2024-11-01T00:00:00Z"),
             _ms("2024-11-01T00:15:00Z"),
+            _ms("2024-11-01T00:30:00Z"),
             _ms("2024-11-02T00:00:00Z"),
             _ms("2024-11-02T00:15:00Z"),
             _ms("2024-11-03T00:00:00Z"),
-            _ms("2024-11-03T00:15:00Z"),
         ]
     )
     a = day_block_bootstrap_mean_ci(values, days)
@@ -294,11 +361,13 @@ def test_bootstrap_seed_42_500_day_blocks_90_percent():
     expected_lo, expected_hi = np.quantile(np.asarray(a["replicates"]), [0.05, 0.95])
     assert a["ci90_lo"] == pytest.approx(float(expected_lo))
     assert a["ci90_hi"] == pytest.approx(float(expected_hi))
-    # Different seed changes the replicate path.
     other = day_block_bootstrap_mean_ci(values, days, seed=43)
     assert other["replicates"] != a["replicates"]
-    # Day-block resampling uses whole days: a replicate mean is a mean of resampled day-blocks,
-    # so every replicate is a multiple of 1/6 for these six equal-weight origins? Not necessarily
-    # if days have equal size 2, pooled mean is still multiple of 1/6.
-    for stat in a["replicates"]:
-        assert abs(stat * 6 - round(stat * 6)) < 1e-9
+
+    day_ref = _independent_day_block_means(values, days, n_boot=500, seed=42)
+    bar_ref = _independent_bar_block_means(values, n_boot=500, seed=42)
+    assert a["replicates"] == day_ref
+    assert a["replicates"] != bar_ref
+    # At least one replicate mean is impossible for a length-6 bar resample of this fixture.
+    assert any(abs(stat * 6 - round(stat * 6)) > 1e-9 for stat in a["replicates"])
+    assert all(abs(stat * 6 - round(stat * 6)) < 1e-9 for stat in bar_ref)
