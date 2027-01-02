@@ -2,7 +2,7 @@
 
 **As of:** 2027-01-02 Asia/Calcutta  
 **Rules:** `.cursor/rules/chronosentiment-core.mdc` · `.cursor/rules/rp608-ofx.mdc` · `.cursor/rules/rp608-tick-volume-trade-filter.mdc`  
-**Status:** DRAFT specification-check revision for review on PR #37. Design accepted in principle. **Not locked. Not merged. Not authorized to run.**  
+**Status:** DRAFT final specification amendment for review on PR #37. Architecture and the four earlier specification corrections are accepted. **Not locked. Not merged. Not authorized to run.**  
 **Phase:** Predeclaration only. No fit, score, download, trading signal, recommendation integration, or Gate 5.  
 **PR:** https://github.com/nikhilmore54/chronosentiment/pull/37  
 **Branch:** `cursor/mvc006-predictive-predeclaration-359e`  
@@ -100,7 +100,7 @@ T1 is the **conditional** probability
 \hat p_t = P(r_{t+1} > 0 \mid r_{t+1} \neq 0,\ F_t).
 \]
 
-T1 is **not** the unconditional probability `P(r_{t+1} > 0 | F_t)`. The conditioning event `r_{t+1} ≠ 0` is part of the target definition.
+T1 is **not** the unconditional probability `P(r_{t+1} > 0 | F_t)`. The conditioning event `r_{t+1} ≠ 0` is part of the target definition. Any later decision layer, if one is ever authorized, **must preserve that distinction**. T1 must not be restated, scored, or acted on as an unconditional probability of a positive next-bar return.
 
 The T1 score denominator is origins whose next bar has valid OHLC and `r_{t+1} ≠ 0`. Next-bar **doji / flat** (`close = open`, hence `r_{t+1} = 0`) is counted separately and is **excluded** from that denominator. T1 is a calibrated probability, **not** a trading side.
 
@@ -180,6 +180,16 @@ R^{\mathrm{T5,dir}}_t = \frac{n(\text{origin-eligible and next-bar direction-eli
 \]
 
 The report must print `R^{T5,cond}` and `R^{T5,dir}` with numerator/denominator counts. T5 scores use only the corresponding eligible set.
+
+**Direction complement (locked).** On the identical T5 direction-eligible set, eligible directions are only green and red, and dojis are excluded. Therefore the two events are complementary:
+
+\[
+P(\text{reversal} \mid F_t) = 1 - P(\text{persistence} \mid F_t).
+\]
+
+Issue the persistence probability from §6a. Issue the reversal probability **only** as `p̂^{rev}_t = 1 − p̂^{pers}_t`. Do **not** fit a separate reversal cell rate. Use the same eligible observations, the same smoothing, and the same fallback step. On that identical set, `y^{rev} = 1 − y^{pers}`, so the two Brier losses are identical and the two forecast skills versus Arm M are identical.
+
+Both comparisons stay in the declared 16-comparison Holm family as a **conservative** choice. The implementation **must** assert, for every scored origin and for the aggregated Brier and skill, that the complement holds. If the assertion fails, stop and do not report either direction result. The reversal result **must not** be presented as independent predictive evidence. It is the complement of direction persistence, reported beside it.
 
 Headline condition rows remain **G+S** and **R+B**, reported separately. G+B and R+S stay in the tables.
 
@@ -280,7 +290,7 @@ After the chosen cell meets `n_min`:
 
 - `s` = prior event count in that cell  
 - `n` = prior trial count in that cell  
-- `p_0` = **strictly prior** event rate for that target on the same window×horizon history available before the day refit. For T1, `p_0` is computed only on prior T1-eligible trials (`r ≠ 0`). For T5, `p_0` is computed only on prior trials eligible for that T5 event.  
+- `p_0` = **strictly prior** event rate for that target on the same window×horizon history available before the day refit. For T1, `p_0` is computed only on prior T1-eligible trials (`r ≠ 0`). For T5, `p_0` is computed only on prior trials eligible for that T5 event. For T5 direction reversal, do **not** estimate a separate `p_0`; set the issued reversal probability to `1 − p̂^{pers}` after the persistence forecast is issued (§4).  
 
 If the cell is below `n_min`, do **not** smooth that thin cell; follow §5d. If `p_0` is not yet available, the origin is unscored for that probability target and counted.
 
@@ -327,9 +337,24 @@ For T1, T4, and T5:
 - Calibration-in-the-large: `|mean(p̂) − mean(y)|`.
 - A Brier improvement that worsens reliability is **not** a calibration pass.
 
+**Probability calibration gate (T1, T4, T5).** A pass requires **both** of the following. There is no OR alternative.
+
+1. Arm A calibration-in-the-large is no worse than Arm M by more than **0.02**:  
+   `CIL_A ≤ CIL_M + 0.02`.
+2. Reliability-bin calibration does not materially worsen relative to Arm M. A reliability bin is **sufficiently populated** only when **both** arms have `n ≥ n_min` scored forecasts in that bin. Compare Arm A and Arm M on that shared set of bins only. Material worsen means Arm A’s mean absolute deviation `|realized frequency − mean predicted probability|` is **greater** than Arm M’s on those shared bins. Reliability passes only when Arm A is no farther from the diagonal than Arm M.
+
+If there are **no** bins that are sufficiently populated for both arms, reliability cannot be assessed. The calibration result is then **INCONCLUSIVE**, not an automatic pass. CIL alone cannot pass the gate.
+
 For T2: quantile calibration `fraction(z^ρ ≤ Q̂_τ)` versus `τ` on the **seven** issued quantiles; coverage of `[Q05,Q95]` and `[Q25,Q75]`.
 
 For T3: coverage of the expanding prior 90% residual interval around the arm’s issued point forecast.
+
+**Coverage gate (T2 and T3).** Apply the same joint principle. A pass requires **both** stated coverage conditions. There is no OR alternative.
+
+- **T2 90% coverage** `[Q05,Q95]` and **T3 90% residual-interval coverage**: pass only if Arm A coverage stays inside `[0.85, 0.95]` **and** Arm A coverage is no worse than Arm M by more than **0.03**. “No worse” means `|coverage_A − 0.90| ≤ |coverage_M − 0.90| + 0.03`.
+- **T2 interquartile coverage** `[Q25,Q75]`: pass only if Arm A coverage is no worse than Arm M by more than **0.03**, using `|coverage_A − 0.50| ≤ |coverage_M − 0.50| + 0.03`. T2 coverage passes only when **both** the 90% interval and the interquartile interval pass.
+
+If coverage cannot be computed because scored observations are insufficient (`n` below the metric minimum, or unique scored days `< 60`), the coverage result is **INCONCLUSIVE**, not an automatic pass.
 
 ### 7b. Primary scores
 
@@ -339,15 +364,17 @@ For T3: coverage of the expanding prior 90% residual interval around the arm’s
 | **T2** | mean pinball of `z^ρ` on the seven locked quantiles | `1 − pinball_A / pinball_M` |
 | **T3** | mean QLIKE (§4) | `1 − QLIKE_A / QLIKE_M` when `QLIKE_M > 0` |
 | **T4** | Brier upside; Brier downside; **separate** | Brier skill vs M for each tail |
-| **T5** | Brier condition persistence; Brier direction persistence; Brier direction reversal; **separate** | Brier skill vs M for each |
+| **T5** | Brier condition persistence; Brier direction persistence; Brier direction reversal as the **complement** of direction persistence; **not independent evidence** | Brier skill vs M for each; direction-reversal skill must equal direction-persistence skill |
 
 Supporting: T1/T5 log-loss; T3 log-MAE; T4 average precision; reliability / coverage as in §7a.
 
 ### 7c. Paired day-block resampling
 
-Uncertainty uses **paired** day-block resampling of M and A on **identical sampled UTC days**. Block = 1 UTC calendar day of scored origins. **B = 500**. Report the **pointwise** 90% CI of paired skill. Do **not** resample M and A on different day sets.
+Uncertainty uses **paired** day-block resampling of M and A on **identical sampled UTC days**. Block = 1 UTC calendar day of scored origins. Do **not** resample M and A on different day sets.
 
-These pointwise 90% bootstrap intervals are **not** family-wise-adjusted intervals. Prospective decisions use Holm-adjusted p-values (§9b), not a family-wise rewrite of the 90% interval.
+**Exploratory pointwise intervals** retain **B = 500** paired day-block replications. Report the **pointwise** 90% CI of paired skill as the `[0.05, 0.95]` linear quantiles of the 500 bootstrap skills. Use `numpy.random.default_rng(20270102)`, reset for each window × horizon × target comparison. Draw `|D|` days with replacement from the ordered unique scored UTC days `D`, and score every origin on the sampled days for both arms.
+
+These pointwise 90% bootstrap intervals are **not** family-wise-adjusted intervals. Prospective confirmation p-values use **B = 20,000** and the null-centred formula in §9b. They are not computed from the exploratory B = 500 draws. Prospective decisions use Holm-adjusted p-values (§9b), not a family-wise rewrite of the 90% interval.
 
 Secondary thin-every-4th-bar sign check on long exploratory windows.
 
@@ -361,13 +388,13 @@ Apply separately by window, horizon, and target. Long exploratory windows for th
 
 **Minimum effect (exploratory reporting):** primary skill of A vs M **> +1.0%** **and** paired day-block 90% CI entirely above 0. This reuses the MVC-003/004 reporting threshold. It is **not** confirmation.
 
-**Calibration gate:** T1/T4/T5 calibration-in-the-large of A ≤ that of M + 0.02, **or** A’s reliability bins with `n ≥ n_min` are no farther from the diagonal than M’s. T2/T3: A coverage of the declared 90% interval stays inside `[0.85, 0.95]` **or** is no worse than M by more than 0.03.
+**Calibration / coverage gate:** use the joint gates in §7a. Probability calibration passes only when **both** the CIL condition and the reliability-bin condition hold. T2 and T3 coverage pass only when **both** stated coverage conditions hold. An OR shortcut is forbidden. If reliability or coverage cannot be assessed, the result is **INCONCLUSIVE**, not a pass.
 
 | Label | Rule |
 | --- | --- |
-| **EXPLORATORY-GO** | Both long windows meet min-effect **and** the calibration gate. T4 requires both tails. T5 requires condition persistence **and** direction persistence; reversal is reported beside them |
-| **NO-GO** | Both long windows: skill ≤ 0, or CI includes ≤ 0 with point skill < +1%, **or** the calibration gate fails |
-| **INCONCLUSIVE** | Mixed long windows; only one long window meets min-effect; unique scored days < 60; or required cells too thin |
+| **EXPLORATORY-GO** | Both long windows meet min-effect **and** the calibration/coverage gate **passes**. T4 requires both tails. T5 requires condition persistence **and** direction persistence. Direction reversal is the complement of direction persistence and is **not** independent evidence |
+| **NO-GO** | Both long windows: skill ≤ 0, or CI includes ≤ 0 with point skill < +1%, **or** the calibration/coverage gate **fails** |
+| **INCONCLUSIVE** | Mixed long windows; only one long window meets min-effect; unique scored days < 60; required cells too thin; **or** calibration/coverage is INCONCLUSIVE because reliability or coverage cannot be assessed |
 
 A negative result is valid. EXPLORATORY-GO is **not** authorization to trade, recommend, or open Gate 5. Exploratory T1 improvement **cannot** open a later directional research gate.
 
@@ -407,27 +434,51 @@ The prospective family contains **exactly** these 16 A-vs-M comparisons. Reporti
 15. T5 direction reversal · 15m  
 16. T5 direction reversal · 1h  
 
+Comparisons 15 and 16 remain in this family as a **conservative** choice. They are complements of comparisons 13 and 14, not independent predictive evidence. The implementation assertion in §4 must hold before Holm is applied.
+
 Separate **G+S** and **R+B** subgroup results are **secondary**. They are **not** additional primary comparisons and they do **not** enter the Holm family. No other comparison is primary.
 
-### 9b. Multiple testing (Holm)
+### 9b. Prospective bootstrap p-values and Holm
 
-On the prospective window only, compute a one-sided paired day-block bootstrap p-value for skill of A vs M `> 0` on each of the 16 primary comparisons in §9a. Apply **Holm** step-down at family level **α = 0.10** across those 16 p-values, in Holm order of increasing p-value.
+Prospective confirmation p-values use **B = 20,000** paired day-block replications. Exploratory pointwise intervals remain **B = 500** (§7c).
 
-The **decision uses Holm-adjusted p-values**. Pointwise 90% bootstrap intervals from §7c are **not** family-wise-adjusted intervals and do **not** replace Holm.
+**Fixed seed and paired draws.** For each of the 16 comparisons in §9a, reset `numpy.random.default_rng(20270102)`. Let `D` be the ordered list of unique scored UTC days for that comparison. For replicate `b = 1,…,20000`, draw `|D|` days from `D` with replacement using `rng.integers(0, |D|, size=|D|)`. Score **both** Arm M and Arm A on **exactly those sampled UTC days**. The same day draw is used for both arms in every replicate.
+
+**Null-centred one-sided p-value.** Let `S` be the observed forecast skill of A versus M. Let `S_b*` be the bootstrap skill on replicate `b`. The null-centred error is
+
+\[
+E_b = S_b^* - S.
+\]
+
+The one-sided p-value for skill `> 0` comes from the **upper tail** of that centred distribution:
+
+\[
+p = \frac{1 + \#\{b : E_b \ge S\}}{20000 + 1}.
+\]
+
+Do **not** use an uncentred tail count, a two-sided p-value, or a p-value read from the pointwise 90% interval.
+
+The prospective **pointwise** 90% CI used in the confirmation checklist is the `[0.05, 0.95]` linear quantiles of the same 20,000 bootstrap skills `S_b*`. That interval is still **not** family-wise-adjusted.
+
+Apply **Holm** step-down at family level **α = 0.10** across those 16 null-centred p-values, in Holm order of increasing p-value.
+
+The **decision uses Holm-adjusted p-values**. Pointwise 90% bootstrap intervals are **not** family-wise-adjusted intervals and do **not** replace Holm.
 
 A prospective comparison is **CONFIRMED** only if all of the following hold:
 
 - unique scored days ≥ 60  
 - primary skill > +1.0%  
 - paired pointwise 90% CI entirely above 0  
-- calibration gate in §8  
+- calibration/coverage gate in §7a and §8 **passes**  
 - Holm-adjusted rejection at α = 0.10  
 
-Otherwise the comparison is **NOT CONFIRMED** or **INCONCLUSIVE** (thin days). Examined MVC-005 windows cannot supply this confirmation.
+If the calibration/coverage gate is **INCONCLUSIVE**, the comparison is **INCONCLUSIVE**. Otherwise a failed confirmation rule is **NOT CONFIRMED**, or **INCONCLUSIVE** when unique scored days `< 60`. Examined MVC-005 windows cannot supply this confirmation. T5 direction-reversal confirmation, if it occurs, is **not** independent predictive evidence.
 
 ### 9c. T1 after prospective confirmation
 
 T1 may inform a **later directional research gate** only **after prospective confirmation**, and only as **supporting evidence**. Confirmed T1 improvement **cannot** authorize a trading signal or live execution. Opportunity selection and after-cost outcomes need a **separate decision**.
+
+T1 remains the **conditional** non-doji probability `P(r_{t+1} > 0 | r_{t+1} ≠ 0, F_t)`. It is **not** an unconditional probability of a positive return. Any future decision layer **must preserve that distinction**.
 
 ---
 
@@ -464,7 +515,7 @@ Exploratory scoring waits for this corrected predeclaration to be locked **and**
 
 ---
 
-## 13. Decisions recorded; specification checks A–D
+## 13. Decisions recorded; specification checks A–D; final specification changes
 
 Previous Section 13 decisions remain:
 
@@ -481,12 +532,20 @@ This revision only tightens four specification checks. It does **not** change th
 - **C.** The 16 Holm primary comparisons are named in §9a. G+S and R+B subgroups are secondary. Decisions use Holm-adjusted p-values; pointwise 90% intervals are not family-wise-adjusted.
 - **D.** T3 QLIKE uses `v̂_{t+1} = σ̂_{t+1}^2` and `v_{t+1} = rvol_{t+1}^2`, with positive-value eligibility and no epsilon (§4).
 
+This later revision makes only the three final specification changes. It does **not** change the candidate set, forecast targets, windows, cell definitions, or research architecture.
+
+1. **Bootstrap.** Exploratory pointwise intervals keep **B = 500**. Prospective confirmation p-values use **B = 20,000**, seed `20270102`, and the null-centred formula `E_b = S_b* − S` with `p = (1 + #{E_b ≥ S}) / 20001` (§9b). M and A use the same sampled UTC days in every replicate.
+2. **Calibration gate.** The OR loophole is removed. Probability calibration requires **both** CIL and reliability. Insufficient reliability observations make the result **INCONCLUSIVE**. T2 and T3 coverage likewise require **both** stated coverage conditions; insufficient observations make coverage **INCONCLUSIVE**.
+3. **T5 complement.** Direction persistence and reversal are complementary. Both stay in the 16-comparison Holm family as a conservative choice. An implementation assertion must verify the complement. Reversal is **not** independent predictive evidence.
+
+T1 remains a conditional non-doji probability. Any future decision layer must preserve that distinction.
+
 This document stays **unlocked** until Anuj approves. Lock and merge are separate acts and are **not** done here.
 
 ---
 
 ## 14. Deliverables (this PR)
 
-1. This specification-check revision → `research/mvc006/MVC006_PREDECLARATION_2027-01-02.md`
+1. This final specification amendment → `research/mvc006/MVC006_PREDECLARATION_2027-01-02.md`
 2. Store copy → `docs/CHRONOSENTIMENT_MVC006_PREDECLARATION_2027-01-02.md`
 3. **Stop.** Review only. Do not execute. Do not merge. Keep unlocked until Anuj approves.
