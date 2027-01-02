@@ -399,21 +399,25 @@ For **G+S** and **R+B** separately (headline), and for G+B and R+S:
 
 ### Q5 — Stage 2: persistence versus reversal
 
-On origins already classified from the completed observation candle. The one-bar-ahead principle is retained: `t+1` is the **immediately following chronological horizon bar**. Do **not** skip an ineligible next bar to find a later eligible bar.
+On origins already classified from the completed observation candle. Price-direction validity is **not** conflated with flow validity.
 
-**Next-bar eligibility (hard):**
+**Q5 — outcome-specific next-bar eligibility**
 
-- For **condition** persistence / transition: the next chronological bar is eligible only if it is itself one of the four conditions (green or red, valid flow, `I ≠ 0`).
-- For **candle-direction** persistence versus reversal: the next chronological bar is eligible only if its candle direction is green or red.
-- If the immediately following chronological bar is a doji, flow-neutral (`I = 0`), invalid, missing, or otherwise ineligible for that outcome, record **no transition** for that origin and report the ineligible next bar **separately**.
-- The same immediate-next-bar rule applies to condition persistence **and** to candle-direction persistence versus reversal.
+1. `t+1` means the immediately next scheduled horizon interval. Never skip a missing or incomplete interval to find a later eligible bar.
+2. Condition persistence: `t+1` must be a valid member of G+B, G+S, R+S or R+B. Doji, balanced flow, invalid flow and missing/incomplete bars are excluded from this transition denominator.
+3. Candle-direction persistence/reversal: `t+1` must have valid OHLC and be green or red. Flow-neutral or invalid flow does not exclude an otherwise valid candle direction.
+4. A doji is excluded from both transition calculations. A missing/incomplete bar is excluded from both.
+5. Report exclusions separately for each outcome and calculate transition probabilities using their respective eligible denominators.
+
+Example that remains allowed: a green `t+1` with `I = 0` is ineligible for the four-condition transition and eligible for candle-direction persistence/reversal. Same for a green or red candle with invalid volume if OHLC direction is valid.
 
 Then report:
 
-- **Condition persistence:** 1-step transition matrix `P(C_{t+1} | C_t)` using only origins whose immediately following chronological bar is condition-eligible; mean and median run length of each condition, ending a run when the immediately following chronological bar is ineligible or changes condition; share of origins whose immediately following chronological bar repeats the same condition. Headline rows: **G+S** and **R+B**.
-- **Candle-direction persistence:** `P(dir_{t+1} = dir_t | C_t)` only when the immediately following chronological bar is green or red
-- **Candle-direction reversal:** `P(dir_{t+1} = −dir_t | C_t)` only when the immediately following chronological bar is green or red
-- Next-bar doji, flow-neutral, invalid, or otherwise ineligible counts, reported separately; these origins contribute **no** transition
+- **Condition persistence:** 1-step transition matrix `P(C_{t+1} | C_t)` using only origins whose `t+1` is a valid member of G+B, G+S, R+S or R+B; mean and median run length of each condition, ending a run when the immediately next scheduled interval is excluded from the condition denominator or changes condition; share of origins whose `t+1` repeats the same condition. Headline rows: **G+S** and **R+B**.
+- **Candle-direction persistence:** `P(dir_{t+1} = dir_t | C_t)` only when `t+1` has valid OHLC and is green or red
+- **Candle-direction reversal:** `P(dir_{t+1} = −dir_t | C_t)` only when `t+1` has valid OHLC and is green or red
+- Condition-transition exclusions, reported separately: doji, balanced flow, invalid flow, and missing/incomplete bars. These origins contribute **no** condition transition.
+- Candle-direction exclusions, reported separately: doji, missing/incomplete bars, and bars without valid OHLC. Flow-neutral or invalid flow is **not** a candle-direction exclusion when OHLC direction is valid.
 - Same rates by hour, by volatility state, and by `R_vol` tercile
 - Supporting only: pooled disagreement vs pooled agreement persistence/reversal rates
 
@@ -540,4 +544,4 @@ Amendment 1 A4 now matches §3g: candle aggregates alone cannot prove that passi
 
 ### B3. Q5 immediate next bar
 
-Q5 uses the immediately following chronological horizon bar. If that next bar is ineligible, record no transition and report it separately. Do not skip to a later eligible bar. The same rule applies to condition persistence and to candle-direction persistence versus reversal.
+Q5 uses the immediately following chronological horizon bar. If that next bar is ineligible **for that outcome**, record no transition for that outcome and report the exclusion separately. Do not skip to a later eligible bar. The same immediate-next-interval rule applies to condition persistence and to candle-direction persistence versus reversal. Eligibility is outcome-specific (§Q5): price-direction validity is not conflated with flow validity.
