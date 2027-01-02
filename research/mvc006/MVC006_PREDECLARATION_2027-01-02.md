@@ -1,39 +1,38 @@
-# MVC-006 — Predictive Research Predeclaration (Draft)
+# MVC-006 — Predictive Forecast-Quality Predeclaration (Draft revision)
 
 **As of:** 2027-01-02 Asia/Calcutta  
 **Rules:** `.cursor/rules/chronosentiment-core.mdc` · `.cursor/rules/rp608-ofx.mdc` · `.cursor/rules/rp608-tick-volume-trade-filter.mdc`  
-**Status:** DRAFT for review. Not locked. Not authorized to run.  
-**Phase:** Predictive research **predeclaration only**. Characterization, downloads, scoring, and fitting are **out of scope** for this document.  
-**Base tip:** `governance-hardening` `d2c0bee4920dd8603b3728caf7e7a1d26cc26be6`.  
+**Status:** DRAFT revision for review on PR #37. Not locked by merge. Not authorized to run.  
+**Phase:** Predeclaration only. No fit, download, scoring, trading signal, recommendation integration, or Gate 5.  
+**PR:** https://github.com/nikhilmore54/chronosentiment/pull/37  
+**Branch:** `cursor/mvc006-predictive-predeclaration-359e`  
+**Base tip at first draft:** `governance-hardening` `d2c0bee4920dd8603b3728caf7e7a1d26cc26be6`.  
 **Store copy:** `docs/CHRONOSENTIMENT_MVC006_PREDECLARATION_2027-01-02.md`
 
-MVC-006 is **not** defined in the repository or the project store. This draft does **not** invent that definition. It records the predictive question that follows the frozen MVC ladder, the inputs already locked, the causal rules already locked, and every choice that still needs Anuj.
+This revision replaces the first MVC-006 draft. Anuj closed MVC-005 as **descriptive only**: no stable cross-window behavioural edge. G+S and R+B remain descriptive conditions. They may enter MVC-006 as **predeclared candidate features**. They are **not** proven predictive features.
 
-**MVC-005 Q1 is a separate authorized run.** This draft does **not** read, cite, or use Q1 frequencies, activity tables, or any other Q1 output. Q1 **must not** select, drop, merge, or tune any MVC-006 feature, threshold, horizon, or window.
+**Candidate-set lock:** the features below are fixed in this document **before** any MVC-006 fit. MVC-005 results **must not** drop, merge, reweight, or retune them after they have been seen.
 
 ---
 
-## Research question (proposed; not previously locked)
+## Research question
 
-After MVC-005 Phase A has characterized the already-locked price–flow conditions, do those **causal completed-bar observations** improve the walk-forward forecast distribution of next-bar **EWMA-standardized range** beyond the frozen simple baselines?
+On chronological walk-forward evaluation, does a **market-only baseline augmented with the predeclared candidate features** improve **forecast quality** versus the **same market-only baseline**, separately at **15m** and **1h**?
 
-Focus: residual **shape** of `z^ρ = rng / ρ̂` after frozen EWMA scale. Not a new magnitude model. Not UP/DOWN. Not profitability. Not executable BBO range.
+Forecast quality means calibrated probabilities, quantile / distributional accuracy, forecast error, and transition-probability accuracy. It does **not** mean a trading signal, recommendation, or after-cost edge.
 
-This question is the predictive continuation of MVC-005 characterization. MVC-005 locked Phase A as descriptive only: it does **not** score pinball skill and does **not** fit a model of `z`. MVC-004 left volume **composition** untested as a forecast add-on and stated that a negative F1 result is not a rejection of taker-buy / signed imbalance. MVC-006 does **not** reopen F1.
-
-**Understand behaviour first.** Predictive fitting of price–flow conditions is gated until MVC-005 characterization is reviewed on its own track. That review is **not** a licence to retune features from Q1.
+MVC-005 recorded descriptive differences in G+S and R+B. That is **not** evidence of a stable subsequent-behaviour edge, and it is **not** a licence to treat those labels as proven predictors.
 
 ---
 
 ## 0. What this draft does not do
 
-- No characterization run.
+- No model fit, scoring run, or results artifact.
 - No data download, gap repair, or cache rebuild.
-- No read of MVC-005 Q1 results.
-- No scoring of any window.
-- No predictive fit, quantile estimation on scored origins, or model comparison.
-- No feature search, lag search, threshold search, or “best condition” search.
-- No directional, profitability, opportunity, or executable-range claim.
+- No feature search, lag search, threshold search, or post-result retune.
+- No trading signal, recommendation integration, or transaction-cost evaluation.
+- No Gate 5 advancement.
+- No merge of PR #37, #38, or #39.
 - No spec programme. One predeclaration. Stop.
 
 ---
@@ -43,171 +42,248 @@ This question is the predictive continuation of MVC-005 characterization. MVC-00
 | Input | Lock | Source |
 | --- | --- | --- |
 | Venue / symbol | Binance Vision BTCUSDT Spot 1m klines | MVC-001 pipeline |
-| Magnitude scale | EWMA variance λ=**0.94** on 1m squared log returns; `σ̂_t`; `ρ̂_t` = `σ̂_t` × causal expanding median of `range_bps / rvol` | MVC-001 Phase B; MVC-003 §4 |
-| Volatility state | quiet / normal / active = trailing 30d P33/P67 on same-horizon rvol | MVC-002 |
-| Shape candidate **C** | state × contraction-risk tercile empirical quantiles; frozen fallbacks; `n_min` = 50 (15m) / 30 (1h) | MVC-003 |
-| Shape baseline **B2** | global expanding empirical quantiles of `z` after EWMA scale; Laplace ε=1 at the expanding median | MVC-003 |
-| F1 relative base volume | already tested; **NO IMPROVEMENT** vs C on 1h `z^ρ` | MVC-004 |
-| Price–flow definitions | aggregated `I`; green/red/doji; G+B / G+S / R+S / R+B; invalid-flow / `I=0` / doji QC | MVC-005 §2a–§3g |
-| Quote fields | exploratory-only on the 2024-11…2026-10 cache; **forbidden** in four-window tables | MVC-004 / MVC-005 |
-| Origin clip | scored origin open in `[lo, hi)`; 2022-10-31 leak forbidden | MVC-003 addendum; MVC-004; MVC-005 §1a |
+| Magnitude scale | EWMA variance λ=**0.94**; `σ̂_t`; `ρ̂_t` = `σ̂_t` × causal expanding median of `range_bps / rvol` | MVC-001 Phase B; MVC-003 §4 |
+| Volatility state | quiet / normal / active = trailing 30d P33/P67 | MVC-002 |
+| Shape references **B2** / **C** | frozen MVC-003 empirical-quantile constructs | MVC-003 |
+| F1 | already tested; **not reopened** | MVC-004 |
+| Price–flow labels | aggregated `I`; green/red/doji; G+B / G+S / R+S / R+B; QC rows | MVC-005 §2a–§3g |
+| Quote fields | forbidden in four-window tables | MVC-004 / MVC-005 |
+| Origin clip | scored origin open in `[lo, hi)`; 2022-10-31 leak forbidden | MVC-005 §1a |
 | Quantile grid | `Q = {0.05, 0.10, 0.25, 0.50, 0.75, 0.90, 0.95}` | MVC-003 / MVC-005 |
+| Aggregation | UTC calendar-complete 15m/1h bars; `t+1` = exact next scheduled interval; `I` from aggregated volumes | tip `research/mvc005/calendar_aggregate.py` |
 
-Immutable: Freeze v1.0.0, labeler, CDR/PIP-001, MVC-001/002/003/004 result artifacts, MVC-005 predeclaration. **Not modified.**
+Immutable: Freeze v1.0.0, labeler, CDR/PIP-001, MVC-001–004 artifacts, MVC-005 predeclaration. **Not modified.**
 
 `I` is executed taker-volume imbalance on aggregated klines. It is **not** baseline OF ±0.30. Disagreement is **not** absorption.
 
-### 1a. Aggregation on this tip
-
-MVC-005 predeclaration §2a locks first/max/min/last OHLC, summed volume / `n_trades` / `taker_buy_base`, and `I` from **aggregated** volumes. Merged implementation on this tip (`research/mvc005/calendar_aggregate.py`) assigns each 1m candle to its UTC calendar bucket; a horizon bar is complete only when every constituent minute is present exactly once; `t+1` is the exact next scheduled interval.
-
-**Proposed freeze for MVC-006:** reuse that calendar-complete aggregation and exact-next-interval rule. Do not average 1m imbalance ratios. Gaps preserved; no forward-fill.
-
-This calendar-complete rule is implemented and reviewed for MVC-005 readiness. It is **not** rewritten into the MVC-005 predeclaration text. Treating it as the MVC-006 aggregation lock is a **flagged choice** (§9).
-
 ---
 
-## 2. Evaluation windows (separate; previously examined; not holdouts)
+## 2. Windows (separate; already examined; exploratory only)
 
-Keep the four MVC-005 windows. Report every metric by window. **Never pool.**
+All four MVC-005 windows have already been examined. They may support **exploratory development only**. They **cannot confirm** the MVC-006 predictive hypotheses. Prospective validation needs **genuinely future unseen observations** after this predeclaration is locked. Those future dates are **not** added here.
 
-| Label | Declared half-open window (UTC) | Role in this draft |
+| Label | Declared half-open window (UTC) | MVC-006 role |
 | --- | --- | --- |
-| **PREVIOUSLY EXAMINED — 2024-11…2026-10** | `[2024-11-01, 2026-11-01)` | Previously examined. Design/sanity only. **Not** an untouched holdout |
-| **PREVIOUSLY EXAMINED — FORWARD** | `[2026-11-01, 2026-12-05)` | Previously examined; thin. Window stays locked at the MVC-003/004/005 end date. Later complete days are **not** added here |
-| **PREVIOUSLY EXAMINED — BACKWARD** | `[2023-11-01, 2024-11-01)` | Previously examined long window. **Not** a primary untouched confirmatory holdout |
-| **PREVIOUSLY EXAMINED — HISTORICAL** | `[2022-11-01, 2023-11-01)` | Load from **2022-09-01** for burn only. **Not** an independent untouched replication holdout |
+| **PREVIOUSLY EXAMINED — 2024-11…2026-10** | `[2024-11-01, 2026-11-01)` | Exploratory development only |
+| **PREVIOUSLY EXAMINED — FORWARD** | `[2026-11-01, 2026-12-05)` | Exploratory; thin. End date stays locked. Later complete days are **not** appended as confirmation |
+| **PREVIOUSLY EXAMINED — BACKWARD** | `[2023-11-01, 2024-11-01)` | Exploratory long window. **Not** a confirmatory holdout |
+| **PREVIOUSLY EXAMINED — HISTORICAL** | `[2022-11-01, 2023-11-01)` | Burn from **2022-09-01** only. **Not** independent confirmation |
 
-These dates have already been used in MVC-001 through MVC-005 design and/or examination. A new predictive definition does **not** restore untouched-holdout, confirmatory-forward, or independent-replication status.
+Keep every table **separate** by window and by horizon. **Never pool.**
 
-**What a later authorized run could claim:** a predictive comparison on previously examined windows, with every table labelled as such.
+Scored-origin clip, burn-in, and thin-window rule (`unique scored days < 60` → INCONCLUSIVE / thin) follow MVC-005 §1a–§1c.
 
-**What it cannot claim:** untouched first examination; confirmatory holdout confirmation; independent replication of unseen data.
+**What an authorized exploratory run could claim:** walk-forward forecast-quality comparison on previously examined windows, labelled exploratory.
 
-Scored-origin clip, burn-in, and thin-forward (`unique scored days < 60` → INCONCLUSIVE / thin) follow MVC-005 §1a–§1c. Forward thinness does not veto long-window reporting and does not create a holdout.
-
----
-
-## 3. Horizons and target (proposed; not previously locked for MVC-006)
-
-**Proposed (matches MVC-005 characterization, not a Q1 choice):**
-
-- **Primary:** non-overlapping **15m** bars.
-- **Secondary:** non-overlapping **1h** bars.
-- **1m:** aggregation source only.
-
-**Proposed primary target:** next-bar `z^ρ_{t+1} = rng_{t+1} / ρ̂_t`, with `rng = (high−low)/open` in bps on the completed horizon bar. Supporting, not proposed as disposition drivers: `z^σ`, `z^r`. `z^r` is a shape object only; MVC-003 already found no material return-shape skill after EWMA scale. `z^r` is **not** a direction claim.
-
-MVC-003/004 used 15m then 1h under their own locks. Choosing 15m primary here follows MVC-005’s characterization horizon. It is **flagged** (§9). Do not pick the horizon from Q1 or from earlier skill tables.
-
-If `σ̂_t` or `ρ̂_t` is ≤ 0 or non-finite, the standardized outcome is unscored.
+**What it cannot claim:** confirmation of the predictive hypotheses; untouched holdout; independent replication of unseen data.
 
 ---
 
-## 4. Causal feature rules (no search)
+## 3. Horizons
 
-All predictors use information available at the **end of completed origin bar `t`** or earlier. Bar `t+1` is the outcome only. The future candle **never** classifies the origin.
+- **15m** and **1h** are both scored.
+- Results stay **separate**. Neither horizon is pooled into the other.
+- **1m** is the aggregation source only.
+- Non-overlapping completed calendar bars. Gaps preserved. No forward-fill.
+- If the exact next scheduled interval is missing or incomplete, that origin is unscored for next-bar targets. Do not skip to a later bar.
 
-**Allowed candidate conditioner, if Anuj locks the proposed question:** the MVC-005 four conditions on the completed origin bar, using already-locked eligibility:
+A primary-horizon flip rule is **not** used. Each horizon stands on its own go/no-go table (§8).
 
-- Eligible origin: valid green or red **and** valid flow with `I ≠ 0`.
-- Headline observations remain **G+S** and **R+B**, reported **separately**. G+B and R+S stay in every table.
-- Doji, `I = 0`, invalid flow / zero volume, and invalid candles stay in QC rows. They are **not** forced into the four conditions.
-- No `|I| < c` band. No continuous-`I` spline. No extra lags.
+---
 
-**Already locked and not reopened as MVC-006 features:**
+## 4. Prediction targets (locked definitions)
+
+All targets are next-bar objects predicted at the **end of completed origin bar `t`**. Information from `t+1` never enters the forecast.
+
+Let `r_{t+1} = log(close_{t+1} / open_{t+1})`.  
+Let `z^r_{t+1} = r_{t+1} / σ̂_t`, `z^ρ_{t+1} = rng_{t+1} / ρ̂_t`, `z^σ_{t+1} = rvol_{t+1} / σ̂_t`, with MVC-005 outcome definitions.  
+If `σ̂_t` or `ρ̂_t` is ≤ 0 or non-finite, standardized targets are unscored.
+
+| ID | Target | Forecast object | Quality reading |
+| --- | --- | --- | --- |
+| **T1 Direction** | Next-bar positive return | Calibrated probability `p̂_t = P(r_{t+1} > 0 \| information at t)` | Probability calibration and Brier / log-loss. **Not** a trading side. Doji / `r_{t+1} = 0` is its own outcome class and is **excluded** from the T1 binary denominator; count it |
+| **T2 Range** | Next-bar standardized range `z^ρ_{t+1}` | Predictive quantiles on `Q` and the implied distribution | Pinball / CRPS-proxy accuracy and quantile calibration |
+| **T3 Volatility** | Next-bar realized vol `rvol_{t+1}` | Point forecast `σ̂` from the frozen EWMA construct, optionally residual-adjusted only by the predeclared arms below | Forecast error (QLIKE, MAE on log rvol) and interval calibration |
+| **T4 Tails** | Upside and downside tail events | Calibrated `P(z^r_{t+1} ≥` causal expanding P95 of prior `z^r`)` and `P(z^r_{t+1} ≤` causal expanding P05 of prior `z^r`)` | Probability calibration and event detection (Brier, reliability, average precision). Thresholds are **prior-only**, day-refit |
+| **T5 Persistence / reversal** | Condition persistence; candle-direction persistence; candle-direction reversal | Transition probabilities with MVC-005 Q5 eligibility | Transition-probability accuracy (Brier / log-loss vs realized transitions) |
+
+T1 is a **forecast-quality** probability. It is **not** an UP/DOWN order, not a recommendation, and not a Gate 5 input.
+
+T5 uses `t+1` only as the realized transition. Eligibility follows MVC-005 Q5: condition transitions require `t+1` in {G+B, G+S, R+S, R+B}; candle-direction persistence/reversal requires a valid green or red `t+1`. Headline rows remain **G+S** and **R+B**, reported separately. G+B and R+S stay in the tables.
+
+These are OHLCV candle outcomes. They are **not** executable bid/ask range.
+
+---
+
+## 5. Causal information and locked candidate set
+
+Every forecast uses **prior-only** information available at the end of completed bar `t`.
+
+### 5a. Market-only baseline features (locked)
+
+Available at `t`, no price–flow candidate labels:
+
+1. Frozen EWMA `σ̂_t` and `ρ̂_t`.
+2. Completed-bar realized vol `rvol_t` and range `rng_t`.
+3. MVC-002 volatility state at `t`.
+4. Completed origin candle direction ∈ {green, red}. Doji origins are QC, not forced into green/red.
+5. UTC hour of the origin open, `{0,…,23}`, as a predeclared seasonal covariate only.
+
+Hour is **not** searched for a best bucket.
+
+### 5b. Predeclared candidate features (locked; not proven)
+
+Added **only** in the augmented arm, on the completed origin bar:
+
+| ID | Candidate | Definition |
+| --- | --- | --- |
+| **K1** | **G+S** | green and `I < 0` |
+| **K2** | **R+B** | red and `I > 0` |
+| **K3** | **G+B** | green and `I > 0` (complete four-condition encoding) |
+| **K4** | **R+S** | red and `I < 0` (complete four-condition encoding) |
+
+K1 and K2 are the headline candidates. K3 and K4 stay in the encoding so agreement is not silently pooled into a residual class. Doji, `I = 0`, invalid flow, and invalid candles are **not** candidates; they fall back to the market-only forecast and are counted.
+
+**Not in the candidate set:** continuous `I`, `|I|` bands, F1 reopen, F2, F3, F4, quote fields, extra lags, activity-tercile winners, hour winners. MVC-005 descriptives **must not** add or remove any Ki.
+
+### 5c. Causality (hard)
 
 - No completed-day high/low; no CDR-43 full-day terciles as same-day inputs.
-- No bar `t+1` volume, taker-buy, trade count, or OHLC in the origin label.
-- Expanding medians, terciles, EWMA scales, and MVC-002 states remain **prior-only**, day-refit.
-- F1 is not reopened. F2 / F3 / F4 stay untested as forecast add-ons unless Anuj opens a **separate** labelled experiment. They are **not** a search menu inside MVC-006.
-- Quote volume / `taker_buy_quote` stay forbidden in four-window tables.
-- Q1 cell counts **must not** drop a rare condition, merge G+S with R+B, or pick an activity tercile as the feature.
-
-Hour, volatility state, and `R_vol` terciles remain **descriptive slices** if reported. They are not a licence to search a best hour, state, or activity cut on previously examined windows.
+- No `t+1` OHLC, volume, trade count, or taker-buy in the origin features.
+- Expanding frequencies, quantiles, residual scales, and tail thresholds use **strictly prior** scored history, day-refit at UTC day start.
+- No retune of EWMA λ, MVC-002 states, or MVC-005 label rules.
 
 ---
 
-## 5. Simple baselines before any model
+## 6. Two arms (simple baselines before any richer model)
 
-Empirical quantiles only. No GARCH, HAR, ML, or new model family. No predictive fit in this PR.
+Walk-forward, chronological, expanding after burn. At origin `t`, both arms use **prior** post-burn observations only.
 
-Walk-forward, chronological, expanding origin after burn. At origin `t`, every baseline uses **prior** post-burn observations only.
-
-| Arm | Predictive distribution of `z^ρ` | Role |
+| Arm | Information | Role |
 | --- | --- | --- |
-| **B2** | Global expanding empirical quantiles (frozen MVC-003) | Simple EWMA-shape baseline |
-| **C** | Frozen MVC-003 state × contraction-risk candidate | Frozen nested shape candidate |
-| **P** (proposed) | Expanding empirical quantiles **within** the origin’s four-condition label, when that cell has `n ≥ n_min`; else fall back to **B2** | Proposed price–flow conditioner vs simple baselines |
-| Persistence of last `z^ρ` | Last completed horizon’s standardized range | Magnitude/shape persistence check only; not a new model |
+| **M — market-only** | §5a only | Baseline |
+| **A — augmented** | §5a **plus** locked candidates K1–K4 | Same baseline, augmented |
 
-Laplace ε=1 at the expanding median, matching MVC-003/004. `n_min` = 50 (15m) / 30 (1h).
+Estimators are **empirical and walk-forward**, not a model search:
 
-**Matched origins:** B2, C, and P compared on the same eligible mask. Invalid four-condition labels do not invent a nearest neighbour. Report fallback counts.
+- **T1 / T4 / T5 probabilities:** expanding prior frequency in the arm’s conditioning cell; Laplace ε=1 at the expanding unconditional rate when the cell is thin. `n_min` = 50 (15m) / 30 (1h). Thin or ineligible cell → fall back to the coarser market-only cell, then to the expanding unconditional rate.
+- **T2 quantiles:** expanding empirical quantiles of `z^ρ` in the arm’s cell; same Laplace / `n_min` / fallback path. This is the MVC-003 empirical-quantile family, not a new model.
+- **T3 volatility:** arm **M** issues the frozen EWMA `σ̂_t`. Arm **A** may apply a prior-only cell median residual correction `rvol / σ̂` estimated on earlier bars in the same candidate cell; thin cell → uncorrected `σ̂_t`. λ stays 0.94.
 
-A later nested arm that splits **C** by the four conditions is **not** opened in this draft. Opening it would be a further design choice (§9). Simple P vs B2 comes before any richer stack.
+No GARCH, HAR, neural net, or hyperparameter search. No fit against transaction costs.
 
-Proposed scores, **only after an authorized run:** mean pinball on `z^ρ` at the declared Q grid; skill `1 − pinball_P / pinball_B2` and `1 − pinball_P / pinball_C`; CRPS proxy on `{0.05,…,0.95}`; coverage of [Q05,Q95] and [Q25,Q75]. Day-block bootstrap, block = 1 UTC calendar day, B=500, 90% CI. Non-overlapping bars. Report `n` and unique scored days.
+**Matched origins:** M and A scored on the same eligible mask for each target. Report fallback counts.
 
-MVC-003/004 min-effect (skill > +1.0% **and** CI entirely above 0 on both long windows) may be reused as a **reporting rule**. On previously examined windows that rule is **not** holdout confirmation. Whether to reuse it is **flagged** (§9).
-
-A negative or null result is valid.
+B2 and C remain frozen **reference** constructs for T2 context. The **decision comparison** is A versus M.
 
 ---
 
-## 6. Hard exclusions
+## 7. Metrics and probability calibration
 
-- No UP/DOWN classifier; no trading signal; no forecast claim of executable range.
-- No directional trading, profitability, opportunity, or PnL.
+Score **non-overlapping** bars. Report `n`, unique scored days, and fallback counts. Uncertainty: day-block bootstrap, block = 1 UTC calendar day, **B = 500**, 90% CI on skill versus M. Secondary thin-every-4th-bar sign check on long windows.
+
+Apply every metric **separately** by window × horizon × target. Never pool.
+
+### 7a. Calibration (required on every probability target)
+
+For T1, T4, and T5:
+
+- Reliability table on predicted-probability bins `{[0,0.1), …, [0.9,1.0]}`.
+- Mean predicted probability versus realized frequency, overall and by bin with `n ≥ n_min`.
+- Calibration-in-the-large: `|mean(p̂) − mean(y)|`.
+- A probability forecast that improves Brier **only** by becoming sharper while reliability worsens is **not** a calibration pass.
+
+For T2: quantile calibration `fraction(z^ρ ≤ Q̂_τ)` versus `τ` on the declared Q grid; coverage of `[Q05,Q95]` and `[Q25,Q75]`.
+
+For T3: coverage of frozen Phase B style residual bands if those bands are issued; otherwise coverage of the expanding prior 90% residual interval around the arm’s point forecast.
+
+### 7b. Primary metrics by target
+
+| Target | Primary score | Skill vs M | Supporting |
+| --- | --- | --- | --- |
+| **T1** | Brier score of `p̂` vs `1{r_{t+1}>0}` | `1 − Brier_A / Brier_M` | log-loss; reliability |
+| **T2** | mean pinball of `z^ρ` on Q | `1 − pinball_A / pinball_M` | CRPS proxy on `{0.05,…,0.95}`; coverage |
+| **T3** | QLIKE of the vol forecast | `1 − QLIKE_A / QLIKE_M` when QLIKE_M > 0; also MAE on log rvol | interval coverage |
+| **T4** | Brier of upside tail **and** Brier of downside tail, reported **separately** | Brier skill vs M for each tail | average precision; reliability |
+| **T5** | Brier of condition-persistence probability; Brier of candle-direction persistence; Brier of candle-direction reversal, reported **separately** | Brier skill vs M for each | log-loss; G+S and R+B rows separate |
+
+T4 and T5 do **not** collapse to one pooled disagreement score.
+
+---
+
+## 8. Explicit go / no-go (exploratory only)
+
+These labels apply **only** to previously examined windows. They **cannot confirm** MVC-006. Confirmation requires a later prospective lock on unseen future observations, with this candidate set and these metrics unchanged.
+
+Apply **separately** to each window, each horizon, and each target family. Long exploratory windows for the agreement check are **BACKWARD** and **HISTORICAL**. The 2024-11…2026-10 window is exploratory development. FORWARD, if thin, is reported and does not decide the long-window label.
+
+**Minimum effect (exploratory reporting):** primary skill of A vs M **> +1.0%** **and** day-block 90% CI entirely above 0. This reuses the MVC-003/004 reporting threshold. On examined windows it is **not** confirmation.
+
+**Calibration gate:** A must not worsen the §7a calibration reading versus M. Operational rule: T1/T4/T5 calibration-in-the-large of A ≤ that of M + 0.02, **or** A’s reliability bins with `n ≥ n_min` are no farther from the diagonal than M’s. T2/T3: A coverage of the declared 90% interval stays inside `[0.85, 0.95]` **or** is no worse than M by more than 0.03.
+
+| Label | Rule |
+| --- | --- |
+| **EXPLORATORY-GO** | On **both** long windows, the target’s primary skill meets min-effect **and** the calibration gate holds. Headline T4 requires **both** tails. Headline T5 requires condition persistence **and** candle-direction persistence; reversal is reported beside them |
+| **NO-GO** | On **both** long windows, primary skill ≤ 0, or CI includes ≤ 0 with point skill < +1%, **or** the calibration gate fails |
+| **INCONCLUSIVE** | Mixed long windows; only one long window meets min-effect; unique scored days < 60; or required cells thinner than `n_min` so the contrast is undefined |
+
+A negative result is valid. EXPLORATORY-GO is **not** authorization to trade, recommend, or open Gate 5.
+
+**Prospective confirmation (later gate, not this PR):** after Anuj locks this predeclaration, score the **unchanged** M vs A comparison on genuinely future unseen observations. Examined MVC-005 windows cannot be reused as that confirmation set.
+
+---
+
+## 9. Later gates (out of scope)
+
+Forecast quality only in MVC-006.
+
+- Recommendation integration is a **later** gate.
+- Transaction-cost evaluation is a **later** gate.
+- Trading signals, sizing, and Gate 5 are **later** gates and remain unauthorized.
+
+---
+
+## 10. Hard exclusions
+
+- No trading signal; no recommendation; no after-cost claim.
+- No profitability, opportunity, or executable-range claim.
 - No PIP-001 reactivation.
-- No GARCH / HAR / ML / new model families in this lock.
-- No threshold or feature selection on previously examined windows, and none from MVC-005 Q1.
-- No pooling of windows.
-- No untouched-holdout, confirmatory-forward, or independent-replication claim for these dates.
-- No Freeze / labeler / CDR edits; no retune of EWMA λ, MVC-002 states, MVC-003 C, or MVC-004 F1.
-- No absorption / failed-auction / hidden-liquidity labels from candle aggregates.
-- No averaging of 1-minute imbalance ratios to form horizon `I`.
+- No GARCH / HAR / ML / feature search.
+- No retune from MVC-005 results.
+- No pooling of windows or of 15m with 1h.
+- No confirmatory claim on previously examined windows.
+- No Freeze / labeler / CDR edits.
+- No absorption labels from candle aggregates.
 - Research-only. Live authority unchanged.
 
 ---
 
-## 7. Hard stop before any fit
+## 11. Hard stop before any fit
 
-This PR stops at the draft predeclaration.
+This PR stops at the revised predeclaration.
 
-**Not authorized by this document:**
+**Not authorized:** any MVC-006 fit or score; any download; any trading or recommendation object; any Gate 5 step; merge of PR #37, #38, or #39.
 
-1. Any MVC-006 characterization, scoring, or predictive fit.
-2. Any download or use of new archives.
-3. Any read or use of MVC-005 Q1 results.
-4. Implementation of a scoring script against market windows.
-5. Results artifacts.
-
-Anuj reviews this draft. A later amendment, if needed, is committed **before** any run. Fitting starts only after an explicit authorization that is separate from MVC-005 Q1.
+Anuj reviews this revision. Any later change is a labelled amendment **before** a run. Fitting starts only after explicit authorization.
 
 ---
 
-## 8. Deliverables (this PR)
+## 12. Deliverables (this PR)
 
-1. This draft → `research/mvc006/MVC006_PREDECLARATION_2027-01-02.md`
+1. This revision → `research/mvc006/MVC006_PREDECLARATION_2027-01-02.md`
 2. Store copy → `docs/CHRONOSENTIMENT_MVC006_PREDECLARATION_2027-01-02.md`
-3. **Stop.** Review only. Do not merge from this worker. Do not execute the research.
+3. **Stop.** Review only. Do not execute the research. Do not merge.
 
 ---
 
-## 9. Open choices (not already locked)
+## 13. Remaining open choices
 
-These are **not** silently decided. Q1 must not decide them.
+These stay open. MVC-005 results must not decide them.
 
-1. **MVC-006 definition itself.** Neither the repo nor the project store defines MVC-006. The predictive question in this draft is proposed from the MVC ladder and from MVC-005’s “characterization only / no pinball” lock. Anuj may replace the question.
-2. **Whether price–flow conditions are the MVC-006 conditioner.** Alternative already-named leftovers (F2 trade count, F3 taker-buy ratio, F4 volume change) stay closed unless Anuj opens a separate experiment. This draft does not search among them.
-3. **Primary horizon.** Proposed 15m to match MVC-005 characterization. MVC-004’s primary predictive horizon was 1h for a different question.
-4. **Primary target.** Proposed `z^ρ`. Whether `z^σ` is co-primary is unlocked.
-5. **Aggregation lock.** Proposed reuse of tip calendar-complete aggregation. MVC-005 predeclaration §2a does not use the word “calendar”; the merged code does.
-6. **Comparator set.** Proposed simple path: P vs B2 first, then P vs frozen C. Nested C×condition is not opened.
-7. **Disposition rule.** Reuse of the MVC-003/004 +1% / 90% CI rule is optional reporting language only. These windows cannot confirm a holdout.
-8. **Gate on MVC-005 review.** Proposed: no MVC-006 fit until MVC-005 characterization is reviewed on its own track. Q1 still cannot select features after that review.
-9. **Forward window end date.** Proposed: keep `[2026-11-01, 2026-12-05)`. Adding later complete days is a separate authorization.
-10. **Metric family.** Proposed pinball/CRPS on `z^ρ`, matching MVC-003/004. MVC-005 Phase A used descriptive quantiles, not skill scores.
+1. **Prospective unseen window.** Confirmation needs future observations after lock. Start date, end date, and archive source are **not** chosen here.
+2. **Authorization to run** exploratory MVC-006 scoring. This draft does not grant it.
+3. **Whether EXPLORATORY-GO on T1** should later be allowed to inform a directional research gate. This draft scores T1 as forecast quality only.
+4. **Hour as a market-only covariate.** Locked here as a predeclared seasonal input, not a searched bucket. Anuj may drop hour from M and A together.
+5. **T3 residual correction** in arm A. Locked here as a prior-only cell median of `rvol / σ̂`. Anuj may restrict T3 to uncorrected EWMA in both arms.
 
-Until Anuj locks the open choices, MVC-006 remains a draft predeclaration and a hard stop.
+Until those choices are settled, MVC-006 remains a draft predeclaration and a hard stop.
