@@ -1,0 +1,1084 @@
+{
+  "stage": "MVC-005 Stage 2 Q2-Q5 only",
+  "generated_utc": "2027-01-02T12:07:41.569832+00:00",
+  "q1_commit": "95521ce0028b4354f822efa10fa90b44d372b09e",
+  "git_head_at_start": "95521ce0028b4354f822efa10fa90b44d372b09e",
+  "git_head": "8425ec8fab1746e5b0d04039b8502a15b210c18f",
+  "predeclaration_sha256": "e471ac95daf82c82477590eda70570b102470f0cea0d6790b56afb8bdd1d269c",
+  "implementation_note": "research/mvc005/STAGE2_IMPLEMENTATION_NOTE_2027-01-02.md",
+  "environment": {
+    "python": "3.12.3 (main, Dec 15 2026, 18:28:39) [GCC 13.3.0]",
+    "platform": "Linux-6.12.120+-x86_64-with-glibc2.39",
+    "numpy": "2.6.0",
+    "pandas": "3.1.2",
+    "pyarrow": "27.0.0"
+  },
+  "config": {
+    "horizons": [
+      "15m",
+      "1h"
+    ],
+    "ewma_lambda": 0.94,
+    "bootstrap": {
+      "block": "utc_calendar_day",
+      "B": 500,
+      "seed": 42,
+      "interval": "90%"
+    },
+    "n_min": {
+      "15m": 50,
+      "1h": 30
+    },
+    "aggregation": "research/mvc005/calendar_aggregate.py"
+  },
+  "gap_2023_03_24": "preserved; not repaired",
+  "windows_pooled": false,
+  "horizons_pooled": false,
+  "input_verification": {
+    "ok": true,
+    "n_archives_checked": 84,
+    "n_parquet_checked": 4,
+    "parquet": [
+      {
+        "window": "previously-examined-2024-11-2026-10",
+        "path": "/tmp/mvc005_readiness/parquet/BTCUSDT_1m_2024-11_2026-10.parquet",
+        "sha256": "e9479e04fdd101f9c79ab1de580806cae784f74ae341497eaa0da62e76a283b2",
+        "expected_sha256": "e9479e04fdd101f9c79ab1de580806cae784f74ae341497eaa0da62e76a283b2",
+        "ok": true
+      },
+      {
+        "window": "previously-examined-forward",
+        "path": "/tmp/mvc005_readiness/parquet/BTCUSDT_1m_daily_2026-11-01_2026-12-04.parquet",
+        "sha256": "7126ba602084e3b17345750d0f18d8e8383792cff2f23666bfe5fd5ce87a6b96",
+        "expected_sha256": "7126ba602084e3b17345750d0f18d8e8383792cff2f23666bfe5fd5ce87a6b96",
+        "ok": true
+      },
+      {
+        "window": "previously-examined-backward",
+        "path": "/tmp/mvc005_readiness/parquet/BTCUSDT_1m_2023-11_2024-10.parquet",
+        "sha256": "a5f27bed4435be7c74c2855b7ecb549ae27012cfe58114d11f9bba274c6189d8",
+        "expected_sha256": "a5f27bed4435be7c74c2855b7ecb549ae27012cfe58114d11f9bba274c6189d8",
+        "ok": true
+      },
+      {
+        "window": "previously-examined-historical",
+        "path": "/tmp/mvc005_readiness/parquet/BTCUSDT_1m_2022-09_2023-10.parquet",
+        "sha256": "044ee79deaf9361683717128758b1ea51780852698e38b35c3d9f58f6075abb9",
+        "expected_sha256": "044ee79deaf9361683717128758b1ea51780852698e38b35c3d9f58f6075abb9",
+        "ok": true
+      }
+    ],
+    "archives": [
+      {
+        "kind": "monthly",
+        "key": "2022-09",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2022-09.zip",
+        "sha256": "72b22ae8bbb91342c672c2915680729ce2e7223d21386de08d4af906e6bb0713",
+        "expected_sha256": "72b22ae8bbb91342c672c2915680729ce2e7223d21386de08d4af906e6bb0713",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2022-10",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2022-10.zip",
+        "sha256": "5c9497d81e565c88256b1b17e86bc7257fc1f4a133ec50109c6a5a9bbd180f3f",
+        "expected_sha256": "5c9497d81e565c88256b1b17e86bc7257fc1f4a133ec50109c6a5a9bbd180f3f",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2022-11",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2022-11.zip",
+        "sha256": "7b7463638505f303ea91ababadff27bbb46c6d448428f99288f5faf790250a71",
+        "expected_sha256": "7b7463638505f303ea91ababadff27bbb46c6d448428f99288f5faf790250a71",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2022-12",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2022-12.zip",
+        "sha256": "38f93ad56a5f13491094b0ef965f03cea2d6097cc72b7179489b7d60d5fd446b",
+        "expected_sha256": "38f93ad56a5f13491094b0ef965f03cea2d6097cc72b7179489b7d60d5fd446b",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2023-01",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2023-01.zip",
+        "sha256": "664116c2f33465d191684887f0d4834c02eb0a2635ada43eca855a99e6b6b0c5",
+        "expected_sha256": "664116c2f33465d191684887f0d4834c02eb0a2635ada43eca855a99e6b6b0c5",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2023-02",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2023-02.zip",
+        "sha256": "bff03104aa247f791a12a122336cb8c928e19fea5b74276d83a248878b9a619a",
+        "expected_sha256": "bff03104aa247f791a12a122336cb8c928e19fea5b74276d83a248878b9a619a",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2023-03",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2023-03.zip",
+        "sha256": "5591171a15f210af647a2fb68ab8cbad45a3a595cfe9a0eec9d06e5e84928bec",
+        "expected_sha256": "5591171a15f210af647a2fb68ab8cbad45a3a595cfe9a0eec9d06e5e84928bec",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2023-04",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2023-04.zip",
+        "sha256": "c71baedea84f9fc1a0ad297b383505b1cb84c0a7fc111caa149aa6fb2defa5da",
+        "expected_sha256": "c71baedea84f9fc1a0ad297b383505b1cb84c0a7fc111caa149aa6fb2defa5da",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2023-05",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2023-05.zip",
+        "sha256": "c83bd079dc67b9e542d07fe9491f8b1bf513185d6d7cc4ce17710f21c8d0037b",
+        "expected_sha256": "c83bd079dc67b9e542d07fe9491f8b1bf513185d6d7cc4ce17710f21c8d0037b",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2023-06",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2023-06.zip",
+        "sha256": "d8cf5d1817fa1d8cba8eaf4d189614cf05b15d7233e9e29a0156d2dee2cfaad1",
+        "expected_sha256": "d8cf5d1817fa1d8cba8eaf4d189614cf05b15d7233e9e29a0156d2dee2cfaad1",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2023-07",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2023-07.zip",
+        "sha256": "8f32a4ef47bd758b33bfaf680a71792f8d97ca4d89ae55ff3d2272cc3974560c",
+        "expected_sha256": "8f32a4ef47bd758b33bfaf680a71792f8d97ca4d89ae55ff3d2272cc3974560c",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2023-08",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2023-08.zip",
+        "sha256": "b4d775d24d905660d8ad00bfa1fc0157ec83c4b4f0c4aacca8818dad5d17c6c6",
+        "expected_sha256": "b4d775d24d905660d8ad00bfa1fc0157ec83c4b4f0c4aacca8818dad5d17c6c6",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2023-09",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2023-09.zip",
+        "sha256": "22333eaa3f971ad0686c02532b7b23d02e5e32c298d9bf4fa55894fbb755da99",
+        "expected_sha256": "22333eaa3f971ad0686c02532b7b23d02e5e32c298d9bf4fa55894fbb755da99",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2023-10",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2023-10.zip",
+        "sha256": "9e854972545806398d124571916348238ce39961072730c200cca3c2e0bd50a3",
+        "expected_sha256": "9e854972545806398d124571916348238ce39961072730c200cca3c2e0bd50a3",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2023-11",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2023-11.zip",
+        "sha256": "4b1462878f31fd736385b761f6bb0a3f525936a6ae9f5f52c3e3b95ee2df35b4",
+        "expected_sha256": "4b1462878f31fd736385b761f6bb0a3f525936a6ae9f5f52c3e3b95ee2df35b4",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2023-12",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2023-12.zip",
+        "sha256": "c8b684a66b5ddbb58bf116251359c2dd83a07ce46791f4caa16dd4301eb17636",
+        "expected_sha256": "c8b684a66b5ddbb58bf116251359c2dd83a07ce46791f4caa16dd4301eb17636",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2024-01",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2024-01.zip",
+        "sha256": "40b78258091a468f8756843f207f5913eafc1d6e756c40a78711320d93fa5e75",
+        "expected_sha256": "40b78258091a468f8756843f207f5913eafc1d6e756c40a78711320d93fa5e75",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2024-02",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2024-02.zip",
+        "sha256": "431132e0db8b9fe6e5c93c8e9ba3ae37dbcfa0edcdd57618b1b78ac18d14be79",
+        "expected_sha256": "431132e0db8b9fe6e5c93c8e9ba3ae37dbcfa0edcdd57618b1b78ac18d14be79",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2024-03",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2024-03.zip",
+        "sha256": "a9af86295eae839f1d072643c67eed7fcc47bb1d82c12ef312d041eec9511e7b",
+        "expected_sha256": "a9af86295eae839f1d072643c67eed7fcc47bb1d82c12ef312d041eec9511e7b",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2024-04",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2024-04.zip",
+        "sha256": "753040cbfaa72bf9b1fdc6253a3b521a9a174a664dfd0929a556be327b016bc6",
+        "expected_sha256": "753040cbfaa72bf9b1fdc6253a3b521a9a174a664dfd0929a556be327b016bc6",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2024-05",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2024-05.zip",
+        "sha256": "0f709143f66a09acc430d24a5f27f9accd52689c23ce10f2c0b6ea26997bfa8a",
+        "expected_sha256": "0f709143f66a09acc430d24a5f27f9accd52689c23ce10f2c0b6ea26997bfa8a",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2024-06",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2024-06.zip",
+        "sha256": "90f4fc3f55918787848c71f4cd0f2f1a5851bbffaf6392e76e9ab555b7479d2b",
+        "expected_sha256": "90f4fc3f55918787848c71f4cd0f2f1a5851bbffaf6392e76e9ab555b7479d2b",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2024-07",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2024-07.zip",
+        "sha256": "9cfd749fd2027a0c6f261bed607b49dd1256369fb41b784934544a3676f8162e",
+        "expected_sha256": "9cfd749fd2027a0c6f261bed607b49dd1256369fb41b784934544a3676f8162e",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2024-08",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2024-08.zip",
+        "sha256": "6a1cac2a5482132dc5a030534aa028e2becc560877f2b93b7add90194f576c42",
+        "expected_sha256": "6a1cac2a5482132dc5a030534aa028e2becc560877f2b93b7add90194f576c42",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2024-09",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2024-09.zip",
+        "sha256": "1e30f6091b05eeb7b0449735d749354b81ab429ab1449bae82a21e316db8eac3",
+        "expected_sha256": "1e30f6091b05eeb7b0449735d749354b81ab429ab1449bae82a21e316db8eac3",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2024-10",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2024-10.zip",
+        "sha256": "13f7f9f9bed652fd152422246cfbcaefa6223692c5c37fb3ca4e72f45501e607",
+        "expected_sha256": "13f7f9f9bed652fd152422246cfbcaefa6223692c5c37fb3ca4e72f45501e607",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2024-11",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2024-11.zip",
+        "sha256": "c30a63bd0e8a77f2d18a2a019272b907f29a84fd5378796cf9333b041edcb12b",
+        "expected_sha256": "c30a63bd0e8a77f2d18a2a019272b907f29a84fd5378796cf9333b041edcb12b",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2024-12",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2024-12.zip",
+        "sha256": "58fef0b7c7abce7a0201efd04ed3732f236f607f3fcecf228fb8384cad1ae2c1",
+        "expected_sha256": "58fef0b7c7abce7a0201efd04ed3732f236f607f3fcecf228fb8384cad1ae2c1",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2025-01",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2025-01.zip",
+        "sha256": "8d028b2f91aad57d6b693d44449c93f9c4b7044f55f298c8a3ac40ab676dafac",
+        "expected_sha256": "8d028b2f91aad57d6b693d44449c93f9c4b7044f55f298c8a3ac40ab676dafac",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2025-02",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2025-02.zip",
+        "sha256": "26b3795072983a66bdbe8327e0d5e71069bdd5ca831d4da3850ba68ef7a991ef",
+        "expected_sha256": "26b3795072983a66bdbe8327e0d5e71069bdd5ca831d4da3850ba68ef7a991ef",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2025-03",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2025-03.zip",
+        "sha256": "e333601b6c721434f3cdd6670ffde2371bef7946572864c49ba6431a690ab1ca",
+        "expected_sha256": "e333601b6c721434f3cdd6670ffde2371bef7946572864c49ba6431a690ab1ca",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2025-04",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2025-04.zip",
+        "sha256": "4103d48887f9f5ec04144b190314ec31db9e3094674e5d53a3436b338854848f",
+        "expected_sha256": "4103d48887f9f5ec04144b190314ec31db9e3094674e5d53a3436b338854848f",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2025-05",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2025-05.zip",
+        "sha256": "7f95bf97e3ccfbb55cd002f124a54dc1726ced7cfd54e6fd200e59845ca95d5c",
+        "expected_sha256": "7f95bf97e3ccfbb55cd002f124a54dc1726ced7cfd54e6fd200e59845ca95d5c",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2025-06",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2025-06.zip",
+        "sha256": "f95f6169e253d38fb321c87984c827878634250cdcc3ff84fc3507f036bcabbd",
+        "expected_sha256": "f95f6169e253d38fb321c87984c827878634250cdcc3ff84fc3507f036bcabbd",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2025-07",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2025-07.zip",
+        "sha256": "3377e023fe252418cfaf46c9e23b3f0d1e56fb2fd89b4191fc66262b947a0ee2",
+        "expected_sha256": "3377e023fe252418cfaf46c9e23b3f0d1e56fb2fd89b4191fc66262b947a0ee2",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2025-08",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2025-08.zip",
+        "sha256": "11da1c7db8949cbdcbb757531756eda55f2a3d663cfac671c5d1a8a87911318f",
+        "expected_sha256": "11da1c7db8949cbdcbb757531756eda55f2a3d663cfac671c5d1a8a87911318f",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2025-09",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2025-09.zip",
+        "sha256": "52bb4a4a52afbcc0af77e3eb92c114bf810982ca63bf02f8fe15062e59c5f44b",
+        "expected_sha256": "52bb4a4a52afbcc0af77e3eb92c114bf810982ca63bf02f8fe15062e59c5f44b",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2025-10",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2025-10.zip",
+        "sha256": "985d878cacbfdde85c9e0da2e8830ab913fe01bfdcde6e488563d8194df11f6b",
+        "expected_sha256": "985d878cacbfdde85c9e0da2e8830ab913fe01bfdcde6e488563d8194df11f6b",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2025-11",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2025-11.zip",
+        "sha256": "c54159d1216ab07f040a96d6678748e8746ac4200cba373fb6b758f2cdd1e5e5",
+        "expected_sha256": "c54159d1216ab07f040a96d6678748e8746ac4200cba373fb6b758f2cdd1e5e5",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2025-12",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2025-12.zip",
+        "sha256": "7b47647352b01356dcd678a1438efb8baac03ed798785ed2179d428aab0cca9b",
+        "expected_sha256": "7b47647352b01356dcd678a1438efb8baac03ed798785ed2179d428aab0cca9b",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2026-01",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2026-01.zip",
+        "sha256": "d28b369da32a6ea84ba0af517b1847ab67b2fcc1e0e111c1b24d56ae07240cb9",
+        "expected_sha256": "d28b369da32a6ea84ba0af517b1847ab67b2fcc1e0e111c1b24d56ae07240cb9",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2026-02",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2026-02.zip",
+        "sha256": "cee2e913ed07e02834e2387c65ca430fe3576f620588bad8a02229238f385407",
+        "expected_sha256": "cee2e913ed07e02834e2387c65ca430fe3576f620588bad8a02229238f385407",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2026-03",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2026-03.zip",
+        "sha256": "a2c1e689d39aa7877e218f436f15162e9a4436778a377d32e9d9b81b081381cd",
+        "expected_sha256": "a2c1e689d39aa7877e218f436f15162e9a4436778a377d32e9d9b81b081381cd",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2026-04",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2026-04.zip",
+        "sha256": "318afd4f5acfbcfbb40fbe727a77eee8e9e7b54d8941589c78a32283d90b4a01",
+        "expected_sha256": "318afd4f5acfbcfbb40fbe727a77eee8e9e7b54d8941589c78a32283d90b4a01",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2026-05",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2026-05.zip",
+        "sha256": "62983d93c35e26ec6c29116c629e443b7ddfe3d301aca83331ff58112199d8d0",
+        "expected_sha256": "62983d93c35e26ec6c29116c629e443b7ddfe3d301aca83331ff58112199d8d0",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2026-06",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2026-06.zip",
+        "sha256": "c8e1d5e70b766dd2312fc9cd7085785bb25708e27e75c21a5a5aaba61a6d07f5",
+        "expected_sha256": "c8e1d5e70b766dd2312fc9cd7085785bb25708e27e75c21a5a5aaba61a6d07f5",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2026-07",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2026-07.zip",
+        "sha256": "3ef15c84353da48e1c7c5fd99b9751cb036bf8986ed47f7cd1be63359c0d4f6b",
+        "expected_sha256": "3ef15c84353da48e1c7c5fd99b9751cb036bf8986ed47f7cd1be63359c0d4f6b",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2026-08",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2026-08.zip",
+        "sha256": "acab442e02745177063031d402929703ae983715010064b40cf811c4beb843d4",
+        "expected_sha256": "acab442e02745177063031d402929703ae983715010064b40cf811c4beb843d4",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2026-09",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2026-09.zip",
+        "sha256": "7a021fb5981cfdb1a56457d68fa81360ab27350c981ddfe63112b2322df44b56",
+        "expected_sha256": "7a021fb5981cfdb1a56457d68fa81360ab27350c981ddfe63112b2322df44b56",
+        "ok": true
+      },
+      {
+        "kind": "monthly",
+        "key": "2026-10",
+        "path": "/tmp/mvc005_readiness/monthly/1m/BTCUSDT-1m-2026-10.zip",
+        "sha256": "17168f260306752e39177a6c038bb8952f52bf08ff20e36d8da6068732621f1c",
+        "expected_sha256": "17168f260306752e39177a6c038bb8952f52bf08ff20e36d8da6068732621f1c",
+        "ok": true
+      },
+      {
+        "kind": "daily",
+        "key": "2026-11-01",
+        "path": "/tmp/mvc005_readiness/daily/1m/BTCUSDT-1m-2026-11-01.zip",
+        "sha256": "166e586106dda5083a32dbcf68108a80465bea04a60ba05ca3327fab7768a208",
+        "expected_sha256": "166e586106dda5083a32dbcf68108a80465bea04a60ba05ca3327fab7768a208",
+        "ok": true
+      },
+      {
+        "kind": "daily",
+        "key": "2026-11-02",
+        "path": "/tmp/mvc005_readiness/daily/1m/BTCUSDT-1m-2026-11-02.zip",
+        "sha256": "0e75a73c1642747e22159cfb6a9059dd0556086fa74fabffe4f7f4166a3e7c65",
+        "expected_sha256": "0e75a73c1642747e22159cfb6a9059dd0556086fa74fabffe4f7f4166a3e7c65",
+        "ok": true
+      },
+      {
+        "kind": "daily",
+        "key": "2026-11-03",
+        "path": "/tmp/mvc005_readiness/daily/1m/BTCUSDT-1m-2026-11-03.zip",
+        "sha256": "52d48d43d5fe174481b09d7f81eee932739e8b6de41de0b905322dd62ea148fe",
+        "expected_sha256": "52d48d43d5fe174481b09d7f81eee932739e8b6de41de0b905322dd62ea148fe",
+        "ok": true
+      },
+      {
+        "kind": "daily",
+        "key": "2026-11-04",
+        "path": "/tmp/mvc005_readiness/daily/1m/BTCUSDT-1m-2026-11-04.zip",
+        "sha256": "44c7dfc10dff28bd3050f0129c201872994f3f09e2b2d00a76bd44fb419e509d",
+        "expected_sha256": "44c7dfc10dff28bd3050f0129c201872994f3f09e2b2d00a76bd44fb419e509d",
+        "ok": true
+      },
+      {
+        "kind": "daily",
+        "key": "2026-11-05",
+        "path": "/tmp/mvc005_readiness/daily/1m/BTCUSDT-1m-2026-11-05.zip",
+        "sha256": "593269bd48415848f3dac0d77d647f65e7a1c089d64af5b5192da1bb1e1079c0",
+        "expected_sha256": "593269bd48415848f3dac0d77d647f65e7a1c089d64af5b5192da1bb1e1079c0",
+        "ok": true
+      },
+      {
+        "kind": "daily",
+        "key": "2026-11-06",
+        "path": "/tmp/mvc005_readiness/daily/1m/BTCUSDT-1m-2026-11-06.zip",
+        "sha256": "b05f2db64ef66f9ae879525db6a4a4eedf5817bba5ccf4b607dba02b92701ae4",
+        "expected_sha256": "b05f2db64ef66f9ae879525db6a4a4eedf5817bba5ccf4b607dba02b92701ae4",
+        "ok": true
+      },
+      {
+        "kind": "daily",
+        "key": "2026-11-07",
+        "path": "/tmp/mvc005_readiness/daily/1m/BTCUSDT-1m-2026-11-07.zip",
+        "sha256": "d8e0793619a103b346b362b2192932937c76c50ae9c63dc0aae6833b7b5b2214",
+        "expected_sha256": "d8e0793619a103b346b362b2192932937c76c50ae9c63dc0aae6833b7b5b2214",
+        "ok": true
+      },
+      {
+        "kind": "daily",
+        "key": "2026-11-08",
+        "path": "/tmp/mvc005_readiness/daily/1m/BTCUSDT-1m-2026-11-08.zip",
+        "sha256": "c121fa19c503d42c44d73d9fdcee36c9de2e6b901bcefd4c8879f74323ff8926",
+        "expected_sha256": "c121fa19c503d42c44d73d9fdcee36c9de2e6b901bcefd4c8879f74323ff8926",
+        "ok": true
+      },
+      {
+        "kind": "daily",
+        "key": "2026-11-09",
+        "path": "/tmp/mvc005_readiness/daily/1m/BTCUSDT-1m-2026-11-09.zip",
+        "sha256": "a15a88522315affc04f617af6e09e5c53d0456f5531c66cabe54b5038222b8f9",
+        "expected_sha256": "a15a88522315affc04f617af6e09e5c53d0456f5531c66cabe54b5038222b8f9",
+        "ok": true
+      },
+      {
+        "kind": "daily",
+        "key": "2026-11-10",
+        "path": "/tmp/mvc005_readiness/daily/1m/BTCUSDT-1m-2026-11-10.zip",
+        "sha256": "8bd3e44fd27277977b0354d745639d37b07da218c0c8983d36bdb75392dc192f",
+        "expected_sha256": "8bd3e44fd27277977b0354d745639d37b07da218c0c8983d36bdb75392dc192f",
+        "ok": true
+      },
+      {
+        "kind": "daily",
+        "key": "2026-11-11",
+        "path": "/tmp/mvc005_readiness/daily/1m/BTCUSDT-1m-2026-11-11.zip",
+        "sha256": "c565c8f8c6c56789de44433ab01deca6d18eb7d1706f294ad09cf7f97b88cb95",
+        "expected_sha256": "c565c8f8c6c56789de44433ab01deca6d18eb7d1706f294ad09cf7f97b88cb95",
+        "ok": true
+      },
+      {
+        "kind": "daily",
+        "key": "2026-11-12",
+        "path": "/tmp/mvc005_readiness/daily/1m/BTCUSDT-1m-2026-11-12.zip",
+        "sha256": "01e27f2934eb168869dfb00b7b27c7ef46104702222caa83c562bc0f3cb54bec",
+        "expected_sha256": "01e27f2934eb168869dfb00b7b27c7ef46104702222caa83c562bc0f3cb54bec",
+        "ok": true
+      },
+      {
+        "kind": "daily",
+        "key": "2026-11-13",
+        "path": "/tmp/mvc005_readiness/daily/1m/BTCUSDT-1m-2026-11-13.zip",
+        "sha256": "b6f16d63c9fb5dba371c2ca005fcc8a0bf1e5d3bbc271932f54055c7d2ee4634",
+        "expected_sha256": "b6f16d63c9fb5dba371c2ca005fcc8a0bf1e5d3bbc271932f54055c7d2ee4634",
+        "ok": true
+      },
+      {
+        "kind": "daily",
+        "key": "2026-11-14",
+        "path": "/tmp/mvc005_readiness/daily/1m/BTCUSDT-1m-2026-11-14.zip",
+        "sha256": "46f5e3dd9d7a3381c1d6e87339aa462f8c9b6677fe82c020abe8768e5d4a327c",
+        "expected_sha256": "46f5e3dd9d7a3381c1d6e87339aa462f8c9b6677fe82c020abe8768e5d4a327c",
+        "ok": true
+      },
+      {
+        "kind": "daily",
+        "key": "2026-11-15",
+        "path": "/tmp/mvc005_readiness/daily/1m/BTCUSDT-1m-2026-11-15.zip",
+        "sha256": "8666e3cadcb0ce26a577ed35a05b1294ec8823d8ae0da88c39780d4ee783fc05",
+        "expected_sha256": "8666e3cadcb0ce26a577ed35a05b1294ec8823d8ae0da88c39780d4ee783fc05",
+        "ok": true
+      },
+      {
+        "kind": "daily",
+        "key": "2026-11-16",
+        "path": "/tmp/mvc005_readiness/daily/1m/BTCUSDT-1m-2026-11-16.zip",
+        "sha256": "7d9412a36208188d6bd1e0ed50d3dabcb0781e571b5dcee70c323428e59debc9",
+        "expected_sha256": "7d9412a36208188d6bd1e0ed50d3dabcb0781e571b5dcee70c323428e59debc9",
+        "ok": true
+      },
+      {
+        "kind": "daily",
+        "key": "2026-11-17",
+        "path": "/tmp/mvc005_readiness/daily/1m/BTCUSDT-1m-2026-11-17.zip",
+        "sha256": "56b6261da7b6a64c648b1113072e2895b24f8482e50ad2d3f29edef1db69d374",
+        "expected_sha256": "56b6261da7b6a64c648b1113072e2895b24f8482e50ad2d3f29edef1db69d374",
+        "ok": true
+      },
+      {
+        "kind": "daily",
+        "key": "2026-11-18",
+        "path": "/tmp/mvc005_readiness/daily/1m/BTCUSDT-1m-2026-11-18.zip",
+        "sha256": "777b0aa8a86bb97dcc12ce46e59f57a6abacb614d08d8034abe112f62338826d",
+        "expected_sha256": "777b0aa8a86bb97dcc12ce46e59f57a6abacb614d08d8034abe112f62338826d",
+        "ok": true
+      },
+      {
+        "kind": "daily",
+        "key": "2026-11-19",
+        "path": "/tmp/mvc005_readiness/daily/1m/BTCUSDT-1m-2026-11-19.zip",
+        "sha256": "a226e3346ee0fa7a5d5431df94e063a062194b8d3e7764383a9532d8b1a42b75",
+        "expected_sha256": "a226e3346ee0fa7a5d5431df94e063a062194b8d3e7764383a9532d8b1a42b75",
+        "ok": true
+      },
+      {
+        "kind": "daily",
+        "key": "2026-11-20",
+        "path": "/tmp/mvc005_readiness/daily/1m/BTCUSDT-1m-2026-11-20.zip",
+        "sha256": "5639f84d068dd27cae306b17ff265f979283cd93eb79643f9056611069e59bbb",
+        "expected_sha256": "5639f84d068dd27cae306b17ff265f979283cd93eb79643f9056611069e59bbb",
+        "ok": true
+      },
+      {
+        "kind": "daily",
+        "key": "2026-11-21",
+        "path": "/tmp/mvc005_readiness/daily/1m/BTCUSDT-1m-2026-11-21.zip",
+        "sha256": "cc899f1a6aa2e03d0096d2a28fb6e670ac3cb5be1e1c362f1f44097eec732970",
+        "expected_sha256": "cc899f1a6aa2e03d0096d2a28fb6e670ac3cb5be1e1c362f1f44097eec732970",
+        "ok": true
+      },
+      {
+        "kind": "daily",
+        "key": "2026-11-22",
+        "path": "/tmp/mvc005_readiness/daily/1m/BTCUSDT-1m-2026-11-22.zip",
+        "sha256": "aeb1f0c9e61fc7170f66a1e0442bb71fdb1a07cee6f35bcb2fafb0a1a4fad9f6",
+        "expected_sha256": "aeb1f0c9e61fc7170f66a1e0442bb71fdb1a07cee6f35bcb2fafb0a1a4fad9f6",
+        "ok": true
+      },
+      {
+        "kind": "daily",
+        "key": "2026-11-23",
+        "path": "/tmp/mvc005_readiness/daily/1m/BTCUSDT-1m-2026-11-23.zip",
+        "sha256": "998c27e11e772725e2dc372b6ad96246d8c49d04533572c4c7ec71d4be96027e",
+        "expected_sha256": "998c27e11e772725e2dc372b6ad96246d8c49d04533572c4c7ec71d4be96027e",
+        "ok": true
+      },
+      {
+        "kind": "daily",
+        "key": "2026-11-24",
+        "path": "/tmp/mvc005_readiness/daily/1m/BTCUSDT-1m-2026-11-24.zip",
+        "sha256": "40ef687c70c5fd5cd52a35e372dfdc1a6c01d098ec79320977c383dce14e5fbc",
+        "expected_sha256": "40ef687c70c5fd5cd52a35e372dfdc1a6c01d098ec79320977c383dce14e5fbc",
+        "ok": true
+      },
+      {
+        "kind": "daily",
+        "key": "2026-11-25",
+        "path": "/tmp/mvc005_readiness/daily/1m/BTCUSDT-1m-2026-11-25.zip",
+        "sha256": "d7a334ca0d0356820c85469688ea87d16b79454ad06a7b7a42e3de42f4222602",
+        "expected_sha256": "d7a334ca0d0356820c85469688ea87d16b79454ad06a7b7a42e3de42f4222602",
+        "ok": true
+      },
+      {
+        "kind": "daily",
+        "key": "2026-11-26",
+        "path": "/tmp/mvc005_readiness/daily/1m/BTCUSDT-1m-2026-11-26.zip",
+        "sha256": "84817af9170419ca0b7e48128069e2afbe64b01db00aedc3c6cac3944b849039",
+        "expected_sha256": "84817af9170419ca0b7e48128069e2afbe64b01db00aedc3c6cac3944b849039",
+        "ok": true
+      },
+      {
+        "kind": "daily",
+        "key": "2026-11-27",
+        "path": "/tmp/mvc005_readiness/daily/1m/BTCUSDT-1m-2026-11-27.zip",
+        "sha256": "89502bba262f05550c87ca1ec631fd84a2b0467a94c8cca7efcd740c186f9872",
+        "expected_sha256": "89502bba262f05550c87ca1ec631fd84a2b0467a94c8cca7efcd740c186f9872",
+        "ok": true
+      },
+      {
+        "kind": "daily",
+        "key": "2026-11-28",
+        "path": "/tmp/mvc005_readiness/daily/1m/BTCUSDT-1m-2026-11-28.zip",
+        "sha256": "d95172efd1fbe28a6f18748fb6afd6639ea6f0670c526e82f1cef56954c72463",
+        "expected_sha256": "d95172efd1fbe28a6f18748fb6afd6639ea6f0670c526e82f1cef56954c72463",
+        "ok": true
+      },
+      {
+        "kind": "daily",
+        "key": "2026-11-29",
+        "path": "/tmp/mvc005_readiness/daily/1m/BTCUSDT-1m-2026-11-29.zip",
+        "sha256": "44643021b40cd33a98b29696a1baaa1d85dd7938b25f46c5e46abb27626c95c8",
+        "expected_sha256": "44643021b40cd33a98b29696a1baaa1d85dd7938b25f46c5e46abb27626c95c8",
+        "ok": true
+      },
+      {
+        "kind": "daily",
+        "key": "2026-11-30",
+        "path": "/tmp/mvc005_readiness/daily/1m/BTCUSDT-1m-2026-11-30.zip",
+        "sha256": "3dcec522c97f0057e972537428a5df2baf45a35b561b98e8da34ea9faaddca69",
+        "expected_sha256": "3dcec522c97f0057e972537428a5df2baf45a35b561b98e8da34ea9faaddca69",
+        "ok": true
+      },
+      {
+        "kind": "daily",
+        "key": "2026-12-01",
+        "path": "/tmp/mvc005_readiness/daily/1m/BTCUSDT-1m-2026-12-01.zip",
+        "sha256": "a5cfcc32116a9f642448b8de20f0862878810deddc610a8d7c9256bf5bbf031c",
+        "expected_sha256": "a5cfcc32116a9f642448b8de20f0862878810deddc610a8d7c9256bf5bbf031c",
+        "ok": true
+      },
+      {
+        "kind": "daily",
+        "key": "2026-12-02",
+        "path": "/tmp/mvc005_readiness/daily/1m/BTCUSDT-1m-2026-12-02.zip",
+        "sha256": "5a0313902909538c81d4076f4e921d5bba88f49c29ed6b4f3f733c1b172a522f",
+        "expected_sha256": "5a0313902909538c81d4076f4e921d5bba88f49c29ed6b4f3f733c1b172a522f",
+        "ok": true
+      },
+      {
+        "kind": "daily",
+        "key": "2026-12-03",
+        "path": "/tmp/mvc005_readiness/daily/1m/BTCUSDT-1m-2026-12-03.zip",
+        "sha256": "a416d6ba4543906f3d28f7ffb39884520388c2b0b9b86c913a24243e11c433b1",
+        "expected_sha256": "a416d6ba4543906f3d28f7ffb39884520388c2b0b9b86c913a24243e11c433b1",
+        "ok": true
+      },
+      {
+        "kind": "daily",
+        "key": "2026-12-04",
+        "path": "/tmp/mvc005_readiness/daily/1m/BTCUSDT-1m-2026-12-04.zip",
+        "sha256": "9d21946bc7945200dc60cb88c7515b6e70e79c56552eec0a479728a4761a943c",
+        "expected_sha256": "9d21946bc7945200dc60cb88c7515b6e70e79c56552eec0a479728a4761a943c",
+        "ok": true
+      }
+    ]
+  },
+  "audits": [
+    {
+      "window": "previously-examined-2024-11-2026-10",
+      "horizon": "15m",
+      "n_scored": 64319,
+      "n_eligible": 64287,
+      "unique_scored_days": 670,
+      "n_origins_outside_declared_lo_hi": 0,
+      "n_scored_2022_10_31": 0,
+      "matches_q1_n_scored": true,
+      "first_scored_open_utc": "2024-12-31T00:00:00+00:00",
+      "last_scored_open_utc": "2026-10-31T23:30:00+00:00",
+      "thin_window": false,
+      "label": "DESCRIBED",
+      "ledger": {
+        "n_expected_slots": 70080,
+        "n_complete": 70080,
+        "n_incomplete": 0,
+        "n_missing": 0
+      }
+    },
+    {
+      "window": "previously-examined-2024-11-2026-10",
+      "horizon": "1h",
+      "n_scored": 16079,
+      "n_eligible": 16077,
+      "unique_scored_days": 670,
+      "n_origins_outside_declared_lo_hi": 0,
+      "n_scored_2022_10_31": 0,
+      "matches_q1_n_scored": true,
+      "first_scored_open_utc": "2024-12-31T00:00:00+00:00",
+      "last_scored_open_utc": "2026-10-31T22:00:00+00:00",
+      "thin_window": false,
+      "label": "DESCRIBED",
+      "ledger": {
+        "n_expected_slots": 17520,
+        "n_complete": 17520,
+        "n_incomplete": 0,
+        "n_missing": 0
+      }
+    },
+    {
+      "window": "previously-examined-forward",
+      "horizon": "15m",
+      "n_scored": 2937,
+      "n_eligible": 2936,
+      "unique_scored_days": 31,
+      "n_origins_outside_declared_lo_hi": 0,
+      "n_scored_2022_10_31": 0,
+      "matches_q1_n_scored": true,
+      "first_scored_open_utc": "2026-11-04T09:30:00+00:00",
+      "last_scored_open_utc": "2026-12-04T23:30:00+00:00",
+      "thin_window": true,
+      "label": "INCONCLUSIVE / thin",
+      "ledger": {
+        "n_expected_slots": 3264,
+        "n_complete": 3264,
+        "n_incomplete": 0,
+        "n_missing": 0
+      }
+    },
+    {
+      "window": "previously-examined-forward",
+      "horizon": "1h",
+      "n_scored": 734,
+      "n_eligible": 733,
+      "unique_scored_days": 31,
+      "n_origins_outside_declared_lo_hi": 0,
+      "n_scored_2022_10_31": 0,
+      "matches_q1_n_scored": true,
+      "first_scored_open_utc": "2026-11-04T09:00:00+00:00",
+      "last_scored_open_utc": "2026-12-04T22:00:00+00:00",
+      "thin_window": true,
+      "label": "INCONCLUSIVE / thin",
+      "ledger": {
+        "n_expected_slots": 816,
+        "n_complete": 816,
+        "n_incomplete": 0,
+        "n_missing": 0
+      }
+    },
+    {
+      "window": "previously-examined-backward",
+      "horizon": "15m",
+      "n_scored": 29375,
+      "n_eligible": 29362,
+      "unique_scored_days": 306,
+      "n_origins_outside_declared_lo_hi": 0,
+      "n_scored_2022_10_31": 0,
+      "matches_q1_n_scored": true,
+      "first_scored_open_utc": "2023-12-31T00:00:00+00:00",
+      "last_scored_open_utc": "2024-10-31T23:30:00+00:00",
+      "thin_window": false,
+      "label": "DESCRIBED",
+      "ledger": {
+        "n_expected_slots": 35136,
+        "n_complete": 35136,
+        "n_incomplete": 0,
+        "n_missing": 0
+      }
+    },
+    {
+      "window": "previously-examined-backward",
+      "horizon": "1h",
+      "n_scored": 7343,
+      "n_eligible": 7341,
+      "unique_scored_days": 306,
+      "n_origins_outside_declared_lo_hi": 0,
+      "n_scored_2022_10_31": 0,
+      "matches_q1_n_scored": true,
+      "first_scored_open_utc": "2023-12-31T00:00:00+00:00",
+      "last_scored_open_utc": "2024-10-31T22:00:00+00:00",
+      "thin_window": false,
+      "label": "DESCRIBED",
+      "ledger": {
+        "n_expected_slots": 8784,
+        "n_complete": 8784,
+        "n_incomplete": 0,
+        "n_missing": 0
+      }
+    },
+    {
+      "window": "previously-examined-historical",
+      "horizon": "15m",
+      "n_scored": 35032,
+      "n_eligible": 35003,
+      "unique_scored_days": 365,
+      "n_origins_outside_declared_lo_hi": 0,
+      "n_scored_2022_10_31": 0,
+      "matches_q1_n_scored": true,
+      "first_scored_open_utc": "2022-11-01T00:00:00+00:00",
+      "last_scored_open_utc": "2023-10-31T23:30:00+00:00",
+      "thin_window": false,
+      "label": "DESCRIBED",
+      "ledger": {
+        "n_expected_slots": 40896,
+        "n_complete": 40890,
+        "n_incomplete": 1,
+        "n_missing": 5
+      }
+    },
+    {
+      "window": "previously-examined-historical",
+      "horizon": "1h",
+      "n_scored": 8756,
+      "n_eligible": 8755,
+      "unique_scored_days": 365,
+      "n_origins_outside_declared_lo_hi": 0,
+      "n_scored_2022_10_31": 0,
+      "matches_q1_n_scored": true,
+      "first_scored_open_utc": "2022-11-01T00:00:00+00:00",
+      "last_scored_open_utc": "2023-10-31T22:00:00+00:00",
+      "thin_window": false,
+      "label": "DESCRIBED",
+      "ledger": {
+        "n_expected_slots": 10224,
+        "n_complete": 10222,
+        "n_incomplete": 1,
+        "n_missing": 1
+      }
+    }
+  ],
+  "windows_labels": {
+    "15m": {
+      "horizon": "15m",
+      "label": "WINDOWS-MIXED",
+      "forward_decides_label": false,
+      "parts": {
+        "ranking": true,
+        "shares": true,
+        "stage2_signs": false
+      },
+      "ranking_historical": [
+        "R+S",
+        "G+B",
+        "G+S",
+        "R+B"
+      ],
+      "ranking_backward": [
+        "R+S",
+        "G+B",
+        "G+S",
+        "R+B"
+      ],
+      "share_checks": {
+        "G+S": {
+          "hist": 0.1635574093649116,
+          "back": 0.1461072134050814,
+          "overlap_ci": false,
+          "abs_diff_le_0_02": true,
+          "ok": true
+        },
+        "R+B": {
+          "hist": 0.08893523412278947,
+          "back": 0.10864382535249642,
+          "overlap_ci": false,
+          "abs_diff_le_0_02": true,
+          "ok": true
+        }
+      },
+      "stage2_signs": {
+        "G+S": {
+          "median_z_rho": {
+            "historical": -1,
+            "backward": 1,
+            "same_sign": false
+          },
+          "median_z_sigma": {
+            "historical": -1,
+            "backward": -1,
+            "same_sign": true
+          },
+          "candle_persistence": {
+            "historical": 1,
+            "backward": 1,
+            "same_sign": true
+          }
+        },
+        "R+B": {
+          "median_z_rho": {
+            "historical": -1,
+            "backward": -1,
+            "same_sign": true
+          },
+          "median_z_sigma": {
+            "historical": -1,
+            "backward": -1,
+            "same_sign": true
+          },
+          "candle_persistence": {
+            "historical": 1,
+            "backward": 1,
+            "same_sign": true
+          }
+        }
+      },
+      "note": "Compares previously examined historical and backward windows only. Not an untouched-holdout confirmation."
+    },
+    "1h": {
+      "horizon": "1h",
+      "label": "WINDOWS-MIXED",
+      "forward_decides_label": false,
+      "parts": {
+        "ranking": true,
+        "shares": false,
+        "stage2_signs": true
+      },
+      "ranking_historical": [
+        "R+S",
+        "G+B",
+        "G+S",
+        "R+B"
+      ],
+      "ranking_backward": [
+        "R+S",
+        "G+B",
+        "G+S",
+        "R+B"
+      ],
+      "share_checks": {
+        "G+S": {
+          "hist": 0.1938320959451742,
+          "back": 0.162784361803569,
+          "overlap_ci": false,
+          "abs_diff_le_0_02": false,
+          "ok": false
+        },
+        "R+B": {
+          "hist": 0.07698458023986293,
+          "back": 0.10557144803160333,
+          "overlap_ci": false,
+          "abs_diff_le_0_02": false,
+          "ok": false
+        }
+      },
+      "stage2_signs": {
+        "G+S": {
+          "median_z_rho": {
+            "historical": 1,
+            "backward": 1,
+            "same_sign": true
+          },
+          "median_z_sigma": {
+            "historical": 1,
+            "backward": 1,
+            "same_sign": true
+          },
+          "candle_persistence": {
+            "historical": 1,
+            "backward": 1,
+            "same_sign": true
+          }
+        },
+        "R+B": {
+          "median_z_rho": {
+            "historical": -1,
+            "backward": -1,
+            "same_sign": true
+          },
+          "median_z_sigma": {
+            "historical": -1,
+            "backward": -1,
+            "same_sign": true
+          },
+          "candle_persistence": {
+            "historical": 1,
+            "backward": 1,
+            "same_sign": true
+          }
+        }
+      },
+      "note": "Compares previously examined historical and backward windows only. Not an untouched-holdout confirmation."
+    }
+  },
+  "q1_results_rewritten": false,
+  "predictive_model_fit": false,
+  "result_files": [
+    "stage2_previously-examined-2024-11-2026-10_15m.json",
+    "stage2_previously-examined-2024-11-2026-10_1h.json",
+    "stage2_previously-examined-backward_15m.json",
+    "stage2_previously-examined-backward_1h.json",
+    "stage2_previously-examined-forward_15m.json",
+    "stage2_previously-examined-forward_1h.json",
+    "stage2_previously-examined-historical_15m.json",
+    "stage2_previously-examined-historical_1h.json",
+    "stage2_windows_label.json"
+  ],
+  "result_sha256": {
+    "stage2_previously-examined-2024-11-2026-10_15m.json": "b705188a807c1da70c3a33cbb92f4a799b4a74a158919c187b5ce0a65b2420fc",
+    "stage2_previously-examined-2024-11-2026-10_1h.json": "95ec90b67ace39da0f93bb07bb9d57b6b206dd577520e0f3ab80a972a15a21a2",
+    "stage2_previously-examined-backward_15m.json": "f79bc92f90377a1a8ba716f85a07a0a8601e1f5560115af16fa72218012f7e54",
+    "stage2_previously-examined-backward_1h.json": "dfa6647984a88f2b82ad3f8e6f965f6dc98939a195a5c6edcf2130bb4cb3005f",
+    "stage2_previously-examined-forward_15m.json": "f0aedfdf25194aa237dfbd2945fe20587a885aaf54052f4aebca921140a2c9c1",
+    "stage2_previously-examined-forward_1h.json": "6b6cb7ecb8cb1cfe856ccb4487a320c090c8b724538106a1ed19c6acc2dc6d21",
+    "stage2_previously-examined-historical_15m.json": "dceb5f75280b591abf20b543bcb3df070fe4bc609df673b7648f09750036af4f",
+    "stage2_previously-examined-historical_1h.json": "0a3a36b2c30aa4411686ed673bd1ad2de90d98e6548fc70d35add204f834d440",
+    "stage2_windows_label.json": "c4252b4a860d045336b0eecc75a0916fd0e5a980cfc71847e8d09dabd2e7db24"
+  }
+}

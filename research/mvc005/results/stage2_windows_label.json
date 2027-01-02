@@ -1,0 +1,152 @@
+{
+  "15m": {
+    "horizon": "15m",
+    "label": "WINDOWS-MIXED",
+    "forward_decides_label": false,
+    "parts": {
+      "ranking": true,
+      "shares": true,
+      "stage2_signs": false
+    },
+    "ranking_historical": [
+      "R+S",
+      "G+B",
+      "G+S",
+      "R+B"
+    ],
+    "ranking_backward": [
+      "R+S",
+      "G+B",
+      "G+S",
+      "R+B"
+    ],
+    "share_checks": {
+      "G+S": {
+        "hist": 0.1635574093649116,
+        "back": 0.1461072134050814,
+        "overlap_ci": false,
+        "abs_diff_le_0_02": true,
+        "ok": true
+      },
+      "R+B": {
+        "hist": 0.08893523412278947,
+        "back": 0.10864382535249642,
+        "overlap_ci": false,
+        "abs_diff_le_0_02": true,
+        "ok": true
+      }
+    },
+    "stage2_signs": {
+      "G+S": {
+        "median_z_rho": {
+          "historical": -1,
+          "backward": 1,
+          "same_sign": false
+        },
+        "median_z_sigma": {
+          "historical": -1,
+          "backward": -1,
+          "same_sign": true
+        },
+        "candle_persistence": {
+          "historical": 1,
+          "backward": 1,
+          "same_sign": true
+        }
+      },
+      "R+B": {
+        "median_z_rho": {
+          "historical": -1,
+          "backward": -1,
+          "same_sign": true
+        },
+        "median_z_sigma": {
+          "historical": -1,
+          "backward": -1,
+          "same_sign": true
+        },
+        "candle_persistence": {
+          "historical": 1,
+          "backward": 1,
+          "same_sign": true
+        }
+      }
+    },
+    "note": "Compares previously examined historical and backward windows only. Not an untouched-holdout confirmation."
+  },
+  "1h": {
+    "horizon": "1h",
+    "label": "WINDOWS-MIXED",
+    "forward_decides_label": false,
+    "parts": {
+      "ranking": true,
+      "shares": false,
+      "stage2_signs": true
+    },
+    "ranking_historical": [
+      "R+S",
+      "G+B",
+      "G+S",
+      "R+B"
+    ],
+    "ranking_backward": [
+      "R+S",
+      "G+B",
+      "G+S",
+      "R+B"
+    ],
+    "share_checks": {
+      "G+S": {
+        "hist": 0.1938320959451742,
+        "back": 0.162784361803569,
+        "overlap_ci": false,
+        "abs_diff_le_0_02": false,
+        "ok": false
+      },
+      "R+B": {
+        "hist": 0.07698458023986293,
+        "back": 0.10557144803160333,
+        "overlap_ci": false,
+        "abs_diff_le_0_02": false,
+        "ok": false
+      }
+    },
+    "stage2_signs": {
+      "G+S": {
+        "median_z_rho": {
+          "historical": 1,
+          "backward": 1,
+          "same_sign": true
+        },
+        "median_z_sigma": {
+          "historical": 1,
+          "backward": 1,
+          "same_sign": true
+        },
+        "candle_persistence": {
+          "historical": 1,
+          "backward": 1,
+          "same_sign": true
+        }
+      },
+      "R+B": {
+        "median_z_rho": {
+          "historical": -1,
+          "backward": -1,
+          "same_sign": true
+        },
+        "median_z_sigma": {
+          "historical": -1,
+          "backward": -1,
+          "same_sign": true
+        },
+        "candle_persistence": {
+          "historical": 1,
+          "backward": 1,
+          "same_sign": true
+        }
+      }
+    },
+    "note": "Compares previously examined historical and backward windows only. Not an untouched-holdout confirmation."
+  }
+}
