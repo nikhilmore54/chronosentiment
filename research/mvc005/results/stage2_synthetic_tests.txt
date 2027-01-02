@@ -1,0 +1,36 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0 -- /usr/bin/python3
+cachedir: .pytest_cache
+rootdir: /agent/repos/chronosentiment
+collecting ... collected 28 items
+
+tests/test_mvc005_stage2.py::test_origin_classification_ignores_next_bar_outcomes PASSED [  3%]
+tests/test_mvc005_stage2.py::test_next_bar_return_uses_next_open_close_only PASSED [  7%]
+tests/test_mvc005_stage2.py::test_tail_threshold_is_prior_only_and_day_refit PASSED [ 10%]
+tests/test_mvc005_stage2.py::test_q5_green_balanced_flow_is_direction_eligible_only PASSED [ 14%]
+tests/test_mvc005_stage2.py::test_q5_does_not_skip_missing_scheduled_interval PASSED [ 17%]
+tests/test_mvc005_stage2.py::test_run_length_ends_on_gap_or_condition_change PASSED [ 21%]
+tests/test_mvc005_stage2.py::test_bowley_and_day_block_median_seed PASSED [ 25%]
+tests/test_mvc005_calendar_aggregate.py::test_complete_15m_and_1h_aggregation_ohlc_and_sums PASSED [ 28%]
+tests/test_mvc005_calendar_aggregate.py::test_missing_minutes_drop_incomplete_bar_and_keep_slot_visible PASSED [ 32%]
+tests/test_mvc005_calendar_aggregate.py::test_eighty_minute_gap_march_2023_slots PASSED [ 35%]
+tests/test_mvc005_calendar_aggregate.py::test_duplicates_and_out_of_order_are_order_independent PASSED [ 39%]
+tests/test_mvc005_calendar_aggregate.py::test_utc_hour_day_and_month_boundaries PASSED [ 42%]
+tests/test_mvc005_calendar_aggregate.py::test_imbalance_from_aggregated_volumes_not_mean_of_minute_ratios PASSED [ 46%]
+tests/test_mvc005_calendar_aggregate.py::test_no_artificial_or_shifted_bars_across_gap PASSED [ 50%]
+tests/test_mvc005_calendar_aggregate.py::test_immediate_next_interval_lookup_across_gap PASSED [ 53%]
+tests/test_mvc005_calendar_aggregate.py::test_synthetic_classification_cases PASSED [ 57%]
+tests/test_mvc005_calendar_aggregate.py::test_synthetic_causality_ignores_next_bar PASSED [ 60%]
+tests/test_mvc005_calendar_aggregate.py::test_synthetic_q5_green_next_bar_i_zero_and_gap PASSED [ 64%]
+tests/test_mvc005_synthetic_methodology.py::test_qc_invalid_volume_section_3b_cases PASSED [ 67%]
+tests/test_mvc005_synthetic_methodology.py::test_qc_invalid_candle_stays_out_of_four_conditions PASSED [ 71%]
+tests/test_mvc005_synthetic_methodology.py::test_activity_prior_only_expanding_median_and_utc_day_refit PASSED [ 75%]
+tests/test_mvc005_synthetic_methodology.py::test_activity_nmin_constants_and_unavailable_below_minimum PASSED [ 78%]
+tests/test_mvc005_synthetic_methodology.py::test_activity_relative_ratios_and_avpt_prior_filter PASSED [ 82%]
+tests/test_mvc005_synthetic_methodology.py::test_activity_n_bar_and_r_n_hand_values PASSED [ 85%]
+tests/test_mvc005_synthetic_methodology.py::test_activity_terciles_prior_only_p33_p67_and_min_obs PASSED [ 89%]
+tests/test_mvc005_synthetic_methodology.py::test_q5_four_condition_eligibility_and_direction_independent_of_flow PASSED [ 92%]
+tests/test_mvc005_synthetic_methodology.py::test_window_clip_half_open_boundaries_and_zero_outside_origins PASSED [ 96%]
+tests/test_mvc005_synthetic_methodology.py::test_bootstrap_seed_42_500_day_blocks_90_percent PASSED [100%]
+
+============================== 28 passed in 0.53s ==============================
